@@ -351,7 +351,8 @@
     const ant = mesesDoAno(anoAnt).map((m, i) => modelo.mensal(f, m, atual[i] && atual[i].parcial ? atual[i].du : null));
     const real = atual.map((x) => (x ? x.arr / 1e6 : null));
     const orcs = lista.map((m) => (temOrc ? orcRef(f, rf, m) : null));
-    const plan = orcs.map((o) => (o && o.total != null ? o.total / 1e6 : null));
+    const semOrc = orcs.map((o, i) => !!o && o.total == null && real[i] != null);
+    const plan = orcs.map((o, i) => (o && o.total != null ? o.total / 1e6 : semOrc[i] ? real[i] : null));
     const planComp = orcs.map((o) => (o && o.ateHoje != null ? o.ateHoje / 1e6 : null));
     $("#dicaHist").textContent = temOrc ? `Linha cheia = realizado · tracejada = ${rf} · ▲▼ = diferença no topo (R$ Mi)` : "Linha = realizado (R$ Mi)";
     const ds = [G.linha("Realizado", real, COR.real, { pointStyle: atual.map((x) => (x && x.parcial ? "rectRot" : "circle")) })];
@@ -359,7 +360,7 @@
     G.desenhar("gHist", {
       data: { labels: rotulosAno(ano), datasets: ds },
       plugins: [temOrc ? G.pluginDeltas((i) => real[i] != null && planComp[i] != null ? { texto: N1.format(Math.abs(real[i] - planComp[i])), positivo: real[i] >= planComp[i], forte: i === sel } : null) : { id: "nada" }],
-      options: opcoesLinha("Mi", 2, { padding: { top: temOrc ? 22 : 8 }, comeco: false, extraTooltip: (i) => atual[i] && atual[i].parcial ? "Mês parcial" : "" }),
+      options: opcoesLinha("Mi", 2, { padding: { top: temOrc ? 22 : 8 }, comeco: false, extraTooltip: (i) => [atual[i] && atual[i].parcial ? "Mês parcial" : "", semOrc[i] ? `Sem ${rf} neste mês: orçamento = realizado` : ""].filter(Boolean).join("\n") }),
     });
 
     const comp = (id, campo) => {
@@ -430,9 +431,9 @@
     const planAc = temOrc ? (() => { let s = 0; return planCheio.map((v) => (v == null ? null : (s += v))); })() : lista.map(() => null);
     const projAc = (() => { let s = realAc[sel] - (mSel.parcial ? real[sel] : 0); return lista.map((m, i) => { if (i < sel) return null; if (i === sel && !mSel.parcial) return realAc[sel]; s += projM[i] || 0; return s; }); })();
     const ac = F.visao === "acumulado";
-    const sReal = ac ? realAc : real, sPlan = ac ? planAc : plan, sProj = ac ? projAc : lista.map((m, i) => (i < sel ? null : i === sel && !mSel.parcial ? real[i] : projM[i]));
+    const sReal = ac ? realAc : real, sPlan = ac ? planAc : planCheio, sProj = ac ? projAc : lista.map((m, i) => (i < sel ? null : i === sel && !mSel.parcial ? real[i] : projM[i]));
     $("#tituloAcum").textContent = `${ac ? "Acumulado no ano" : "Visão mensal"} — Realizado × ${rf || "orçamento"} · ${F.sup}`;
-    $("#dicaAcum").textContent = `Barras = ${rf || "orçamento"} ${ac ? "acumulado" : "mensal"} · linha = realizado · tracejado = projeção até dezembro (média por dia útil dos últimos 3 meses fechados)`;
+    $("#dicaAcum").textContent = `Barras = ${rf || "orçamento"} ${ac ? "acumulado" : "mensal"}${temOrc && plan.some((v, i) => v == null && real[i] != null) ? " (meses sem " + rf + " usam o realizado)" : ""} · linha = realizado · tracejado = projeção até dezembro (média por dia útil dos últimos 3 meses fechados)`;
     const datasets = [G.linha("Realizado" + (ac ? " acumulado" : ""), sReal, COR.real, { order: 1 }),
       G.linha("Projeção", sProj, COR.projecao, { borderDash: [7, 5], pointRadius: 3, order: 1 })];
     if (temOrc) datasets.push(G.barra(rf + (ac ? " acumulado" : ""), sPlan, COR.orc, { order: 3 }));
@@ -440,8 +441,8 @@
     G.desenhar("gAcum", {
       data: { labels: rotulosAno(ano), datasets },
       plugins: [G.pluginRotulos(0, (i, v) => nf(dec).format(v)), G.pluginRotulos(1, (i, v) => (i > sel || (i === sel && mSel.parcial) ? nf(dec).format(v) : null), COR.projecao),
-        temOrc ? G.pluginDeltas((i) => sReal[i] != null && sPlan[i] != null && (i < sel || !mSel.parcial) ? { texto: N1.format(Math.abs(sReal[i] - sPlan[i])), positivo: sReal[i] >= sPlan[i], forte: i === sel } : null) : { id: "nada" }],
-      options: opcoesLinha("Mi", dec, { padding: { top: 24 } }),
+        temOrc ? G.pluginDeltas((i) => sReal[i] != null && sPlan[i] != null && (ac ? i >= plan.findIndex((v) => v != null) : plan[i] != null) && (i < sel || !mSel.parcial) ? { texto: N1.format(Math.abs(sReal[i] - sPlan[i])), positivo: sReal[i] >= sPlan[i], forte: i === sel } : null) : { id: "nada" }],
+      options: opcoesLinha("Mi", dec, { padding: { top: 24 }, extraTooltip: (i) => (temOrc && plan[i] == null && real[i] != null ? `Sem ${rf} neste mês: orçamento = realizado` : "") }),
     });
 
     // leitura e alvos
