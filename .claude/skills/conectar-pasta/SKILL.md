@@ -54,8 +54,10 @@ exemplo `assets/pasta-conectada.js`) em vez de reescrever: ele já trata os prob
 
 ## Neste projeto (DRE_ARREC)
 
-- Pasta de dados: **`HOST_BASES`**, no SharePoint "Comercial - Leste" (`General\Comercial\12 - HTML\HOST_BASES`),
-  sincronizada pelo OneDrive. O navegador não aceita caminho fixo: a pessoa escolhe a pasta no botão uma vez, e o site
-  passa a lembrar dela. Use `escopo: "dre_arrec"`.
-- **Os dados nunca vão para o repositório** (ele é público): CSV, XLSX e os JSON de ajustes ficam só na pasta
-  conectada. O `.gitignore` bloqueia esses arquivos.
+- Pasta de dados: **`HOST_BASES\DRE_ARREC`**, no SharePoint "Comercial - Leste" (`General\Comercial\12 - HTML\HOST_BASES`),
+  sincronizada pelo OneDrive. O navegador não aceita caminho fixo: a pessoa escolhe a pasta (HOST_BASES ou DRE_ARREC) no
+  botão uma vez, e o site lembra dela. Escopo: `dre_arrec`.
+- Regra de arquivo: usar sempre a planilha **mais recente fora da subpasta "Fechamentos"** (`assets/js/base.js`,
+  função `candidatos`). Os arquivos de "Fechamentos" aparecem no seletor só para consulta.
+- **Os dados nunca vão para o repositório** (ele é público): planilhas e JSON de ajustes ficam só na pasta conectada.
+  O `.gitignore` bloqueia esses arquivos.

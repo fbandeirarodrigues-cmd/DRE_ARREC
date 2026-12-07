@@ -1,0 +1,233 @@
+/*
+ * calculos.js
+ * Motor de cálculo do painel: replica a aba "Analise - Diarizado" a partir da base extraída.
+ *
+ * Filtro: { sup, car, cur, reaj, duMax }
+ *   sup  "LESTE" | "INTERIOR"
+ *   car / cur  "TODOS" ou o valor em MAIÚSCULAS
+ *   reaj true  = "Eq.: Reajustes: SIM" (usa as colunas de Reajuste para equalizar meses anteriores)
+ *   duMax null = mês completo; número = só até esse dia útil (como "Dias Uteis" da Diarizado)
+ */
+(function (raiz) {
+  "use strict";
+
+  const TODOS = "TODOS";
+  const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+  const rotuloMes = (ym) => MESES[+ym.slice(5, 7) - 1] + "/" + ym.slice(2, 4);
+  const somaMes = (ym, n) => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+  const ordemRF = (rf) => { const m = /RF(\d)T(\d\d)/.exec(rf); return m ? +m[2] * 10 + +m[1] : 0; };
+  const mediana = (a) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+  function criar(base) {
+    // ---------- prepara linhas ----------
+    const parse = (linhas, comDia) => Object.entries(linhas).map(([k, v]) => {
+      const p = k.split("|");
+      const o = { sup: p[0], du: +p[2], car: p[3], cur: p[4], extra: p[5], v };
+      if (comDia) { o.data = p[1]; o.ym = p[1].slice(0, 7); } else o.ym = p[1];
+      return o;
+    });
+    const ARREC = parse(base.ARREC.linhas, true);
+    const NOTA = parse(base.NOTA.linhas), CLUSTER = parse(base.CLUSTER.linhas);
+    const VENC = parse(base.VENC.linhas), DESC = parse(base.DESC.linhas);
+    const ORC = Object.entries(base.ORC.linhas).map(([k, v]) => { const p = k.split("|"); return { sup: p[0], data: p[1], ym: p[1].slice(0, 7), rf: p[2], v }; });
+    const CAL = base.CAL.dias;
+    const nomes = Object.assign({}, base.VENC.nomes, base.CLUSTER.nomes, base.NOTA.nomes, base.ARREC.nomes);
+
+    const passa = (r, f) => r.sup === f.sup && (f.car === TODOS || r.car === f.car) && (f.cur === TODOS || r.cur === f.cur);
+
+    // ---------- calendário ----------
+    const duMes = {};
+    for (const [d, du] of Object.entries(CAL)) { const ym = d.slice(0, 7); duMes[ym] = Math.max(duMes[ym] || 0, du); }
+    const diasUteis = (ym) => duMes[ym] || 0;
+
+    // ---------- data de corte (última atualização) por diretoria ----------
+    // Último dia com arrecadação relevante (>= 15% da mediana diária do mês). Linhas futuras
+    // pequenas (lançamentos programados) ficam de fora, como no painel antigo.
+    const cortes = {};
+    function corte(sup) {
+      if (cortes[sup]) return cortes[sup];
+      const porDia = {};
+      for (const r of ARREC) if (r.sup === sup) { const a = porDia[r.data] || (porDia[r.data] = { v: 0, du: r.du }); a.v += r.v[0]; }
+      const datas = Object.keys(porDia).sort();
+      const porMes = {};
+      for (const d of datas) (porMes[d.slice(0, 7)] = porMes[d.slice(0, 7)] || []).push(porDia[d].v);
+      let ult = datas[datas.length - 1];
+      for (let i = datas.length - 1; i >= 0; i--) {
+        const d = datas[i], ym = d.slice(0, 7);
+        // Referência: mediana diária do mês anterior (completo); o mês atual pode ter muitos dias "futuros" pequenos.
+        const ant = porMes[somaMes(ym, -1)];
+        const ref = mediana((ant && ant.length >= 10 ? ant : porMes[ym]).filter((x) => x > 0));
+        if (porDia[d].v >= 0.15 * ref) { ult = d; break; }
+      }
+      const ym = ult.slice(0, 7), du = porDia[ult].du;
+      return (cortes[sup] = { data: ult, ym, du, parcial: du < diasUteis(ym) });
+    }
+
+    // Limite de dia útil para um mês: o menor entre o corte escolhido e o corte da base (mês parcial).
+    function limiteDU(f, ym) {
+      const c = corte(f.sup);
+      let lim = f.duMax || Infinity;
+      if (ym === c.ym) lim = Math.min(lim, c.du);
+      return lim;
+    }
+
+    // ---------- meses disponíveis ----------
+    const mesesSup = {};
+    function meses(sup) {
+      if (mesesSup[sup]) return mesesSup[sup];
+      const c = corte(sup), s = new Set();
+      for (const r of ARREC) if (r.sup === sup && r.ym <= c.ym) s.add(r.ym);
+      return (mesesSup[sup] = [...s].sort());
+    }
+
+    // ---------- diário ----------
+    function diario(f, ym) {
+      const c = corte(f.sup), lim = limiteDU(f, ym);
+      const dias = {};
+      for (const r of ARREC) {
+        if (r.ym !== ym || !passa(r, f) || r.data > c.data || r.du > lim) continue;
+        const a = dias[r.data] || (dias[r.data] = { arr: 0, fat: 0, cli: 0, eco: 0, du: r.du });
+        a.arr += f.reaj ? r.v[1] : r.v[0]; a.fat += r.v[2]; a.cli += r.v[3]; a.eco += r.v[4];
+      }
+      return dias;
+    }
+
+    // ---------- mensal (indicadores da Diarizado) ----------
+    const cacheMensal = new Map();
+    function mensal(f, ym, duMaxExtra) {
+      const lim = Math.min(limiteDU(f, ym), duMaxExtra || Infinity);
+      const chave = [f.sup, f.car, f.cur, f.reaj, ym, lim].join("|");
+      if (cacheMensal.has(chave)) return cacheMensal.get(chave);
+      const c = corte(f.sup);
+      const m = { ym, arr: 0, fat: 0, cli: 0, eco: 0, nfc: 0, nfa: 0, parc: 0, ant: 0, dentro: 0, recup: 0,
+        venc: 0, vfat: 0, vcli: 0, veco: 0, desc: 0, temDados: false };
+      for (const r of ARREC) {
+        if (r.ym !== ym || !passa(r, f) || r.data > c.data || r.du > lim) continue;
+        m.arr += f.reaj ? r.v[1] : r.v[0]; m.fat += r.v[2]; m.cli += r.v[3]; m.eco += r.v[4]; m.temDados = true;
+      }
+      for (const r of NOTA) {
+        if (r.ym !== ym || !passa(r, f) || r.du > lim) continue;
+        if (r.extra.startsWith("1-")) m.nfc += r.v[0]; else if (r.extra.startsWith("2-")) m.nfa += r.v[0]; else if (r.extra.startsWith("3-")) m.parc += r.v[0];
+      }
+      for (const r of CLUSTER) {
+        if (r.ym !== ym || !passa(r, f) || r.du > lim) continue;
+        const v = f.reaj ? r.v[1] : r.v[0];
+        if (r.extra.startsWith("ANTECIPA")) m.ant += v; else if (r.extra.startsWith("DENTRO")) m.dentro += v; else if (r.extra.startsWith("RECUPERA")) m.recup += v;
+      }
+      for (const r of VENC) {
+        if (r.ym !== ym || !passa(r, f) || r.du > lim) continue;
+        m.venc += f.reaj ? r.v[1] : r.v[0]; m.vfat += r.v[2]; m.vcli += r.v[3]; m.veco += r.v[4];
+      }
+      for (const r of DESC) { if (r.ym === ym && passa(r, f) && r.du <= lim) m.desc -= r.v[0]; }
+      m.du = Math.min(diasUteis(ym), lim);
+      m.parcial = lim < diasUteis(ym);
+      const div = (a, b) => (b ? a / b : null);
+      m.arrFat = div(m.arr, m.fat); m.arrEco = div(m.arr, m.eco); m.arrCli = div(m.arr, m.cli);
+      m.pctVenc = div(m.arr + m.desc, m.venc);
+      m.arrDU = div(m.arr, m.du); m.ecoDU = div(m.eco, m.du); m.cliDU = div(m.cli, m.du);
+      cacheMensal.set(chave, m);
+      return m;
+    }
+
+    // ---------- orçamento (ARQUIVO): só existe para Carteira = Curva = TODOS ----------
+    const orcamentoDisponivel = (f) => f.car === TODOS && f.cur === TODOS;
+    function rfsDoAno(sup, ano) {
+      const n = {};
+      for (const o of ORC) if (o.sup === sup && o.ym.startsWith(ano + "-") && o.v) n[o.rf] = (n[o.rf] || new Set()).add(o.ym);
+      return Object.keys(n).sort((a, b) => ordemRF(a) - ordemRF(b)).map((rf) => ({ rf, meses: n[rf].size }));
+    }
+    // RF padrão do ano: o orçamento que cobre mais meses (o anual); empate = o mais antigo.
+    function rfPadrao(sup, ano) {
+      const l = rfsDoAno(sup, ano);
+      return l.length ? l.slice().sort((a, b) => b.meses - a.meses || ordemRF(a.rf) - ordemRF(b.rf))[0].rf : null;
+    }
+    function orcamentoDiario(f, rf, ym) {
+      const d = {};
+      if (!orcamentoDisponivel(f)) return d;
+      for (const o of ORC) if (o.sup === f.sup && o.rf === rf && o.ym === ym) d[o.data] = (d[o.data] || 0) + o.v;
+      return d;
+    }
+    function orcamentoMes(f, rf, ym, ateData) {
+      if (!orcamentoDisponivel(f)) return null;
+      let t = 0, achou = false;
+      for (const o of ORC) if (o.sup === f.sup && o.rf === rf && o.ym === ym && (!ateData || o.data <= ateData)) { t += o.v; achou = true; }
+      return achou && t ? t : null;
+    }
+
+    // ---------- comparações ----------
+    // Mês de comparação no mesmo ponto do mês (mesmo dia útil) quando o mês atual é parcial.
+    function comparavel(f, ym, ymComp) {
+      const atual = mensal(f, ym);
+      const comp = mensal(f, ymComp, atual.parcial ? atual.du : null);
+      return { atual, comp, mesmoDU: atual.parcial ? atual.du : null };
+    }
+
+    // Acumulado do ano até o mês (com o mês de referência possivelmente parcial).
+    function acumuladoAno(f, ym, duUltimo) {
+      const ano = ym.slice(0, 4);
+      let t = 0;
+      for (let i = 1; i <= +ym.slice(5, 7); i++) {
+        const m = ano + "-" + String(i).padStart(2, "0");
+        t += mensal(f, m, m === ym ? duUltimo : null).arr;
+      }
+      return t;
+    }
+
+    // ---------- projeção até dezembro ----------
+    // Ritmo = média por dia útil dos últimos 3 meses fechados; aplicado aos dias úteis restantes.
+    function projecao(f, ym) {
+      const sel = mensal(f, ym), ano = ym.slice(0, 4);
+      const fechados = [];
+      for (let k = sel.parcial ? 1 : 0; fechados.length < 3 && k < 15; k++) {
+        const m = somaMes(ym, -k), x = mensal(f, m);
+        if (x.temDados && !x.parcial) fechados.push(x);
+      }
+      const arr = fechados.reduce((a, x) => a + x.arr, 0), du = fechados.reduce((a, x) => a + x.du, 0);
+      const ritmoDia = du ? arr / du : 0;
+      const ritmoMes = fechados.length ? arr / fechados.length : 0;
+      const mensalProj = {};
+      if (sel.parcial) mensalProj[ym] = sel.arr + ritmoDia * Math.max(0, diasUteis(ym) - sel.du);
+      for (let m = somaMes(ym, 1); m.startsWith(ano); m = somaMes(m, 1)) mensalProj[m] = ritmoDia * diasUteis(m);
+      return { ritmoDia, ritmoMes, base: fechados.map((x) => x.ym), mensal: mensalProj };
+    }
+
+    // ---------- semanas do mês (segunda a sexta) ----------
+    function semanas(f, rf, ym) {
+      const dia = diario(f, ym), orc = orcamentoDiario(f, rf, ym), c = corte(f.sup);
+      const datas = [...new Set([...Object.keys(dia).filter((d) => dia[d].arr > 0), ...Object.keys(orc)])]
+        .filter((d) => { const w = new Date(d + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6; }).sort();
+      const out = [];
+      for (const d of datas) {
+        const dt = new Date(d + "T12:00:00Z"), seg = new Date(dt); seg.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7));
+        const k = seg.toISOString().slice(0, 10);
+        let s = out[out.length - 1];
+        if (!s || s.chave !== k) { s = { chave: k, dias: [], real: 0, orc: 0 }; out.push(s); }
+        const r = dia[d] ? dia[d].arr : 0, o = orc[d] || 0, futuro = d > c.data;
+        s.dias.push({ data: d, real: futuro ? null : r, orc: o, futuro });
+        if (!futuro) { s.real += r; s.orcAteHoje = (s.orcAteHoje || 0) + o; }
+        s.orc += o;
+      }
+      out.forEach((s, i) => {
+        s.n = i + 1; s.ini = s.dias[0].data; s.fim = s.dias[s.dias.length - 1].data;
+        s.aberta = s.dias.some((d) => d.futuro) || (ym === c.ym && s.fim >= c.data && c.parcial);
+      });
+      return out;
+    }
+
+    return {
+      TODOS, rotuloMes, somaMes, ordemRF,
+      diretorias: () => raiz.Extracao ? raiz.Extracao.DIRETORIAS.slice() : ["LESTE", "INTERIOR"],
+      opcoes(sup, campo) {
+        const s = new Set();
+        for (const r of ARREC) if (r.sup === sup) s.add(r[campo]);
+        return [...s].filter(Boolean).sort().map((v) => ({ valor: v, rotulo: nomes[v] || v }));
+      },
+      meses, corte, diasUteis, diario, mensal, comparavel, acumuladoAno, projecao, semanas,
+      orcamentoDisponivel, rfsDoAno, rfPadrao, orcamentoDiario, orcamentoMes,
+      meta: base.meta,
+    };
+  }
+
+  raiz.Modelo = { criar };
+  if (typeof module !== "undefined" && module.exports) module.exports = raiz.Modelo;
+})(typeof window !== "undefined" ? window : globalThis);
