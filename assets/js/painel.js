@@ -3,7 +3,7 @@
   "use strict";
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
-  const CHAVE_FILTROS = "dre_arrec::filtros";
+  const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
   const nf = (d) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -125,10 +125,10 @@
     } finally { carregando = false; }
   }
 
-  function mostrarBase(base) {
+  function mostrarBase(base, manterSelecao) {
     baseAtual = base;
     modelo = window.Modelo.criar(base);
-    window.__baseNova = true;
+    window.__baseNova = !manterSelecao;
     $("#vazio").hidden = true; $("#painel").hidden = false; $("#btnImprimir").hidden = false;
     $("#btnBaixar").hidden = !!window.__BASE_EMBUTIDA || typeof CompressionStream === "undefined";
     prepararFiltros();
@@ -177,7 +177,8 @@
       const gz = new Uint8Array(await new Response(new Blob([JSON.stringify(baseAtual)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
       const agora = new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
       const dados = doc.createElement("script");
-      dados.textContent = `window.__BASE_EMBUTIDA=${JSON.stringify({ geradoEm: agora, gz: await paraBase64(gz) })};`;
+      // leva junto a seleção atual (diretoria, mês, RF, reajuste, visão…): o arquivo abre exatamente como está na tela
+      dados.textContent = `window.__BASE_EMBUTIDA=${JSON.stringify({ geradoEm: agora, filtros: Object.assign({}, F), gz: await paraBase64(gz) })};`;
       const primeiro = doc.querySelector("script");
       primeiro.parentNode.insertBefore(dados, primeiro);
       const html = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
@@ -196,7 +197,8 @@
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     const base = JSON.parse(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
     for (const id of ["#btnPasta", "#btnArquivo", "#btnBaixar"]) $(id).hidden = true;
-    mostrarBase(base);
+    if (E.filtros) Object.assign(F, E.filtros);
+    mostrarBase(base, !!E.filtros);
   }
 
   $("#btnBaixar").addEventListener("click", baixarIndependente);
