@@ -20,7 +20,7 @@ A faixa no topo confere se as abas usadas (arrecadação diária, notas, perfil 
 | Antecipação / Dentro do mês / Recuperação | Cluster_Pag | Reajustes = SIM usa *Reajuste* |
 | Vencimentos | VENC_ARRECADAVEL | Reajustes = SIM usa *Reajuste* |
 | Desconto | Desconto | |
-| Orçamento (RF) | ARQUIVO | só com Carteira e Curva = TODOS |
+| Orçamento (RF) | ARQUIVO | só com Carteira e Curva = TODOS; SUP "LAGOS" conta como INTERIOR |
 | Dias úteis | Dia.Util | |
 
 Filtro fixo: Empresa = *Aguas do Rio*. Textos comparados sem diferenciar maiúsculas (como o SUMIFS): "Leste" = "LESTE".

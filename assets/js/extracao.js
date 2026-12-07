@@ -68,6 +68,8 @@
     return { linhas, nomes, ignoradas };
   }
 
+  const ALIAS_SUP = { LAGOS: "INTERIOR" };
+
   // Orçamento (aba ARQUIVO): SUP=B, Ajuste data=C, Orçado=F, RF=I. Chave "SUP|AAAA-MM-DD|RF".
   async function extrairOrcamento(zip, sst, aoProgresso) {
     const linhas = Object.create(null);
@@ -75,7 +77,8 @@
       if (n === 1) return;
       const rf = up(c[8]);
       if (!rf) return;
-      const sup = up(c[1]);
+      // Na ARQUIVO o Interior às vezes vem como "LAGOS" (ex.: dez/26 e RF1T26 jul/26).
+      const sup = ALIAS_SUP[up(c[1])] || up(c[1]);
       if (!DIRETORIAS.includes(sup)) return;
       const d = X.serialParaData(c[2]);
       if (!d) return;

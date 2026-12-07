@@ -6,7 +6,7 @@
 (function (raiz) {
   "use strict";
 
-  const VERSAO_EXTRACAO = 3; // mude quando as regras de extração mudarem (invalida o cache)
+  const VERSAO_EXTRACAO = 4; // mude quando as regras de extração mudarem (invalida o cache)
   const DB = "dre_arrec_cache", LOJA = "bases";
 
   // ---------- escolha do arquivo ----------
