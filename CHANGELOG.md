@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 2.2.0 — 07/12/2026
+- Card "Realizado no mês": delta comercial (C) e líquido (L) lado a lado contra o RF.
+
 ## 2.1.0 — 07/12/2026
 - Card "Realizado no mês": arrecadação líquida e desconto aplicado logo abaixo do valor.
 

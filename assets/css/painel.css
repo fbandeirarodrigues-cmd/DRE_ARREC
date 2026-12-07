@@ -256,3 +256,5 @@ body.modo-pendente .filtros { display:none; }
 .kpi-liq b { color:var(--cinza-4); }
 .kpi-liq .vneg { font-weight:700; }
 .kpi-liq .sem { color:var(--cinza-2); }
+.cl i { font-style:normal; color:var(--cinza-2); margin:0 2px; }
+.cl { white-space:nowrap; }
