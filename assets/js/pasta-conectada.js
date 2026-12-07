@@ -254,10 +254,14 @@
       return h;
     }
 
+    // nome pode ter subpastas ("Historico/arquivo.html"): elas são criadas se não existirem.
     api.gravarArquivo = async function (nome, conteudo) {
-      const h = await pastaGravavel();
+      let h = await pastaGravavel();
       if (!h) return false;
-      const fh = await h.getFileHandle(nome, { create: true });
+      const partes = nome.split("/").filter(Boolean);
+      const arq = partes.pop();
+      for (const p of partes) h = await h.getDirectoryHandle(p, { create: true });
+      const fh = await h.getFileHandle(arq, { create: true });
       const w = await fh.createWritable();
       await w.write(conteudo);
       await w.close();

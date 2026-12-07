@@ -1,0 +1,24 @@
+# Histórico de versões do painel
+
+Cada versão publicada fica no histórico do Git (branch `claude/nice-hypatia-t7216h`).
+As versões marcantes também ficam congeladas em `versoes/<nome>/`, com link próprio no GitHub Pages:
+`https://fbandeirarodrigues-cmd.github.io/DRE_ARREC/versoes/<nome>/`.
+
+Para congelar a versão atual: `tools/congelar-versao.sh v2.0-caixa`.
+A versão do código aparece no rodapé do painel ("Painel vX.Y.Z").
+
+Os **dados** não entram no repositório. O histórico diário dos números fica na pasta do OneDrive:
+ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
+`Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
+
+## 2.0.0 — 07/12/2026
+- Abas do relatório: DRE, DRE mês a mês, Receita e Drivers comerciais (aguardando o relatório de DRE/faturamento), **Caixa** e **Arrecadação**.
+- Nova aba **Caixa | Arrecadação**: mês e acumulado, realizado × RF, desvio R$ e %, troca LESTE/INTERIOR e RF.
+- Histórico diário do HTML independente na pasta `Historico_painel`.
+- Versão congelada: `versoes/v2.0-caixa`.
+
+## 1.x — até 07/12/2026
+- Dashboard de Arrecadação (replica a aba "Analise - Diarizado"), Eq.: Reajustes SIM/NÃO, semanas com detalhe diário,
+  tabela comparativa sem rolagem, negativos em vermelho, delta realizado × orçado em todos os meses,
+  faixa de conferência das bases, HTML independente com a seleção da tela, orçamento do Interior ("LAGOS" = INTERIOR).
+- Versão congelada: `versoes/v1-arrecadacao`.

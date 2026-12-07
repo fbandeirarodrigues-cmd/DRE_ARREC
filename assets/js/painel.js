@@ -3,6 +3,8 @@
   "use strict";
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
+  // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
+  const VERSAO_PAINEL = "2.0.0";
   const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
@@ -57,7 +59,7 @@
 
   // ---------------- estado ----------------
   let modelo = null, arquivoAtual = null, candidatos = [], baseAtual = null;
-  const F = Object.assign({ sup: "LESTE", ano: null, ym: null, car: "TODOS", cur: "TODOS", rf: null, reaj: true, duMax: null, visao: "acumulado" },
+  const F = Object.assign({ sup: "LESTE", ano: null, ym: null, car: "TODOS", cur: "TODOS", rf: null, reaj: true, duMax: null, visao: "acumulado", aba: "arrecadacao" },
     (() => { try { return JSON.parse(localStorage.getItem(CHAVE_FILTROS)) || {}; } catch (_) { return {}; } })());
   const salvaFiltros = () => { try { localStorage.setItem(CHAVE_FILTROS, JSON.stringify(F)); } catch (_) {} };
   const filtro = () => ({ sup: F.sup, car: F.car, cur: F.cur, reaj: F.reaj, duMax: F.duMax });
@@ -178,16 +180,24 @@
       const agora = new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
       const dados = doc.createElement("script");
       // leva junto a seleção atual (diretoria, mês, RF, reajuste, visão…): o arquivo abre exatamente como está na tela
-      dados.textContent = `window.__BASE_EMBUTIDA=${JSON.stringify({ geradoEm: agora, filtros: Object.assign({}, F), gz: await paraBase64(gz) })};`;
+      dados.textContent = `window.__BASE_EMBUTIDA=${JSON.stringify({ geradoEm: agora, versao: VERSAO_PAINEL, filtros: Object.assign({}, F), gz: await paraBase64(gz) })};`;
       const primeiro = doc.querySelector("script");
       primeiro.parentNode.insertBefore(dados, primeiro);
       const html = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
-      const nome = `Arrecadacao_${F.sup}_${(modelo.corte(F.sup).data || "").replaceAll("-", "")}.html`;
+      const nome = `Painel_Arrecadacao_${(modelo.corte(F.sup).data || "").replaceAll("-", "")}.html`;
+      // histórico diário: com a pasta conectada, guarda uma cópia em "Historico_painel", ao lado da planilha
+      let salvoNaPasta = "";
+      if (candidatos.length && pasta.gravarArquivo) {
+        const dir = candidatos[0].nome.split("/").slice(0, -1).join("/");
+        const caminho = (dir ? dir + "/" : "") + "Historico_painel/" + nome;
+        try { if (await pasta.gravarArquivo(caminho, html)) salvoNaPasta = ` Cópia guardada em "${caminho}".`; }
+        catch (e) { console.warn("Histórico não gravado:", e); }
+      }
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
       a.download = nome; document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      avisar(`"${nome}" gerado (${(html.length / 1048576).toFixed(1)} MB). Abre em qualquer navegador, sem conectar pasta.`);
+      avisar(`"${nome}" gerado (${(html.length / 1048576).toFixed(1)} MB). Abre em qualquer navegador, sem conectar pasta.${salvoNaPasta}`);
     } catch (e) { avisar("Não foi possível gerar o HTML: " + (e.message || e), true); }
     finally { btn.disabled = false; btn.textContent = rot; }
   }
@@ -275,8 +285,33 @@
   }
 
   // ---------------- render ----------------
+  // ---------------- abas ----------------
+  const PENDENTES = {
+    dre: ["DRE", "relatório de DRE"], dremes: ["DRE mês a mês", "relatório de DRE"],
+    receita: ["Receita", "relatório de faturamento"], drivers: ["Drivers comerciais", "relatório de DRE"],
+  };
+  $("#abas").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-aba]");
+    if (b && b.dataset.aba !== F.aba) { F.aba = b.dataset.aba; salvaFiltros(); render(); window.scrollTo({ top: 0 }); }
+  });
+  function aplicarAba() {
+    const aba = F.aba || "arrecadacao", pend = PENDENTES[aba];
+    document.querySelectorAll("#abas button").forEach((b) => { b.classList.toggle("ativo", b.dataset.aba === aba); b.setAttribute("aria-selected", b.dataset.aba === aba); });
+    $("#abaArrec").hidden = aba !== "arrecadacao";
+    $("#abaCaixa").hidden = aba !== "caixa";
+    $("#abaPendente").hidden = !pend;
+    document.body.classList.toggle("modo-caixa", aba === "caixa");
+    document.body.classList.toggle("modo-pendente", !!pend);
+    if (pend) $("#pendenteMsg").innerHTML = `<h2>${pend[0]}</h2><p>Esta aba depende do <b>${pend[1]}</b>, que vamos conectar na próxima etapa.
+      Por enquanto estão prontas as abas <b>Arrecadação</b> e <b>Caixa</b>, que usam a planilha de Arrecadação Diária.</p>`;
+    return aba;
+  }
+
   function render() {
     if (!modelo || !F.ym) return;
+    const aba = aplicarAba();
+    if (aba === "caixa") { renderFrescor(); renderCaixa(); return; }
+    if (aba !== "arrecadacao") { renderFrescor(); return; }
     const f = filtro(), ym = F.ym, rf = F.rf, c = modelo.corte(F.sup);
     const m = modelo.mensal(f, ym), orc = orcRef(f, rf, ym), temOrc = modelo.orcamentoDisponivel(f) && orc.total != null;
     const anoAnt = (+ym.slice(0, 4) - 1) + ym.slice(4);
@@ -577,6 +612,65 @@
     } else { $("#alvoDelta").hidden = $("#alvoMedia").hidden = true; }
   }
 
+  // ---------------- aba Caixa ----------------
+  function renderCaixa() {
+    const fc = { sup: F.sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null };
+    const ym = F.ym, ano = ym.slice(0, 4), sel = +ym.slice(5, 7), c = modelo.corte(F.sup);
+    const rfs = modelo.rfsDoAno(F.sup, ano).map((x) => x.rf);
+    const rf = rfs.includes(F.rf) ? F.rf : modelo.rfPadrao(F.sup, ano);
+    const mesCurto = modelo.rotuloMes(ym).slice(0, 3);
+    pilulas($("#cxSup"), modelo.diretorias(), F.sup, (v) => { F.sup = v; mudou(); });
+    pilulas($("#cxRF"), rfs, rf, (v) => { F.rf = v; mudou(); });
+    $("#titulo").textContent = `${F.sup} · Caixa | Arrecadação`;
+    const mi = (v) => (ok(v) ? "R$ " + N2.format(v / 1e6) + " Mi" : "—");
+    const pctS = (v) => (ok(v) ? (v >= 0 ? "+" : "") + N1.format(v * 100) + "%" : "—");
+    const pilula = (v) => (ok(v) ? `<span class="cx-pill ${v >= 0 ? "p" : "n"}">${pctS(v)}</span>` : "—");
+    const desvio = (v) => (ok(v) ? `<span class="${v >= 0 ? "cx-p" : "cx-n"}">${v >= 0 ? "+" : "−"}R$ ${N2.format(Math.abs(v) / 1e6)} Mi</span>` : "—");
+
+    if (!rf || !modelo.orcamentoDisponivel(fc)) {
+      $("#cxKpis").innerHTML = ""; $("#tCaixa").innerHTML = "";
+      $("#cxTitulo").textContent = `Sem referência (RF) para ${F.sup} em ${ano}`; $("#cxNota").textContent = "";
+      return;
+    }
+    const linhas = [];
+    let aR = 0, aO = 0, semRF = false, parcial = null;
+    for (let i = 1; i <= sel; i++) {
+      const k = ano + "-" + String(i).padStart(2, "0");
+      const m = modelo.mensal(fc, k), o = orcRef(fc, rf, k);
+      const falta = o.total == null, ref = falta ? m.arr : o.ateHoje;
+      if (falta) semRF = true;
+      if (m.parcial) parcial = m;
+      aR += m.arr; aO += ref;
+      linhas.push({ k, r: m.arr, o: ref, aR, aO, falta, parcial: m.parcial });
+    }
+    const u = linhas[linhas.length - 1];
+    const ref2 = (x) => `${rf}${x.falta ? "*" : ""}`;
+    $("#cxKpis").innerHTML = [
+      ["Arrecadação realizada | " + mesCurto, mi(u.r), `Acumulado: ${mi(u.aR)}`],
+      [`${ref2(u)} | ${mesCurto}${u.parcial ? " até " + diaMes(c.data) : ""}`, mi(u.o), `Acumulado: ${mi(u.aO)}`],
+      ["Atingimento | " + mesCurto, pct(u.r / u.o), `Acumulado: ${pct(u.aR / u.aO)}`],
+      ["Desvio acumulado", desvio(u.aR - u.aO), `${pctS(u.aR / u.aO - 1)} versus ${rf}`],
+    ].map(([r, v, d], i) => `<div class="cx-kpi${i === 3 ? (u.aR >= u.aO ? " bom" : " ruim") : ""}"><div class="rot">${r}</div><div class="val">${v}</div><div class="det">${d}</div></div>`).join("");
+
+    $("#cxTitulo").textContent = `Jan a ${modelo.rotuloMes(ym).replace("/", "/20")} | Acumulado progressivo por mês · ${F.sup}`;
+    const cab = `<thead>
+      <tr class="g"><th rowspan="2" class="c-mes">Mês</th><th colspan="4">Mês</th><th colspan="4" class="ac">Acumulado até o mês</th></tr>
+      <tr><th>${rf}</th><th>Realizado</th><th>Desvio R$</th><th>Desvio %</th><th class="ac sep">${rf}</th><th class="ac">Realizado</th><th class="ac">Desvio R$</th><th class="ac">Desvio %</th></tr></thead>`;
+    const corpo = linhas.map((x, i) => `<tr class="${i === linhas.length - 1 ? "total" : ""}">
+      <td class="c-mes">${modelo.rotuloMes(x.k).replace("/", "/20")}${x.falta || x.parcial ? " *" : ""}</td>
+      <td>${mi(x.o)}</td><td>${mi(x.r)}</td><td>${desvio(x.r - x.o)}</td><td>${pilula(x.r / x.o - 1)}</td>
+      <td class="ac sep">${mi(x.aO)}</td><td class="ac">${mi(x.aR)}</td><td class="ac">${desvio(x.aR - x.aO)}</td><td class="ac">${pilula(x.aR / x.aO - 1)}</td></tr>`).join("");
+    const at = `<tr class="grupo"><td colspan="9">Atingimento</td></tr>
+      <tr><td class="c-mes">${modelo.rotuloMes(ym).replace("/", "/20")}${u.parcial ? " (parcial)" : ""}</td><td>100,0%</td><td>${pct(u.r / u.o)}</td><td>${pctS(u.r / u.o - 1)}</td><td>${pctS(u.r / u.o - 1)}</td>
+      <td class="ac sep">100,0%</td><td class="ac">${pct(u.aR / u.aO)}</td><td class="ac">${pctS(u.aR / u.aO - 1)}</td><td class="ac">${pctS(u.aR / u.aO - 1)}</td></tr>`;
+    $("#tCaixa").innerHTML = `<colgroup><col class="c-mes"><col span="4"><col span="4"></colgroup>` + cab + `<tbody><tr class="grupo"><td colspan="9">Arrecadação</td></tr>${corpo}${at}</tbody>`;
+    const notas = [];
+    if (parcial) notas.push(`* ${modelo.rotuloMes(parcial.ym || ym)} parcial: realizado até ${dataBR(c.data)} (${parcial.du}º dia útil), comparado com o ${rf} até a mesma data.`);
+    if (semRF) notas.push(`* Meses sem ${rf} usam o realizado como referência (desvio zero), como no acumulado do painel de Arrecadação.`);
+    notas.push(`Eq.: Reajustes ${F.reaj ? "SIM" : "NÃO"} · Carteira e Curva = TODOS (o orçamento só existe no total).`);
+    $("#cxNota").innerHTML = notas.join("<br>");
+  }
+
   // Unidades compactas para a tabela caber sem rolagem: "Mi" = R$ milhões, "mil" = R$ milhares.
   const INDICADORES = [
     ["Arrecadação", null],
@@ -634,7 +728,7 @@
         <li><b>Mês parcial:</b> a base vai até ${dataBR(c.data)} (${c.du}º dia útil). Comparações com outros meses usam o mesmo dia útil. Lançamentos com data posterior ficam de fora.</li>
         <li>Texto comparado sem diferenciar maiúsculas (como o SUMIFS do Excel): "Leste" e "LESTE" contam juntos.</li>
       </ul>`;
-    $("#rodape").textContent = `Águas do Rio · Dashboard de Arrecadação · base ${meta.arquivo}${meta.modificado ? " (salva em " + new Date(meta.modificado).toLocaleString("pt-BR") + ")" : ""} · lida no navegador, nenhum dado sai do computador.`;
+    $("#rodape").textContent = `Águas do Rio · Painel v${VERSAO_PAINEL} · base ${meta.arquivo}${meta.modificado ? " (salva em " + new Date(meta.modificado).toLocaleString("pt-BR") + ")" : ""} · lida no navegador, nenhum dado sai do computador.`;
     void f;
   }
 

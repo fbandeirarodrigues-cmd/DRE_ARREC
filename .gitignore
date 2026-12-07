@@ -21,3 +21,5 @@ Thumbs.db
 
 # HTML independente gerado pelo painel (contém dados)
 Arrecadacao_*.html
+Painel_Arrecadacao_*.html
+Historico_painel/

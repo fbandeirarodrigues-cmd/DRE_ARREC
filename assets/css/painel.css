@@ -1,3 +1,4 @@
+[hidden] { display:none !important; }
 /* Paleta institucional Aegea / Águas do Rio (skill cores-aguas) */
 :root {
   --azul-mar:#0027BD; --azul-mar-sombra:#111799; --turquesa:#17E3CB; --turquesa-sombra:#9DEEE7;
@@ -204,3 +205,49 @@ main { padding:18px 28px 32px; max-width:1680px; margin:0 auto; display:flex; fl
 .fr-item.falta { color:#8A4B00; }
 .fr-item.emb { font-weight:400; opacity:.85; }
 @media print { .frescor { display:none; } }
+
+/* Abas do relatório */
+.abas { display:flex; gap:4px; padding:0 28px; background:#fff; border-bottom:1px solid var(--cinza-1); overflow-x:auto; }
+.abas button { border:0; background:transparent; padding:12px 16px 10px; font:700 13px Arial, Helvetica, sans-serif; color:var(--cinza-3); border-bottom:3px solid transparent; cursor:pointer; white-space:nowrap; }
+.abas button:hover { color:var(--azul-mar); }
+.abas button.ativo { color:var(--azul-mar); border-bottom-color:var(--azul-mar); }
+.abas button.pendente { color:var(--cinza-2); }
+body.modo-caixa .filtros .so-arrec { display:none; }
+body.modo-pendente .filtros { display:none; }
+.pendente-msg { max-width:760px; margin:30px auto; border-top:5px solid var(--cinza-2); }
+.pendente-msg p { margin:10px 0 0; }
+
+/* Aba Caixa */
+.aba-caixa { padding-top:18px; }
+.cx-cab { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; }
+.cx-titulo { font-size:22px; }
+.cx-controles { display:flex; gap:10px; flex-wrap:wrap; }
+.cx-kpis { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:14px; }
+.cx-kpi { background:#fff; border:1px solid var(--cinza-1); border-left:5px solid var(--azul-mar); border-radius:var(--raio); padding:14px 18px; }
+.cx-kpi.bom { border-left-color:var(--turquesa); }
+.cx-kpi.ruim { border-left-color:var(--pitanga); }
+.cx-kpi .rot { font-size:12.5px; font-weight:700; color:var(--cinza-3); }
+.cx-kpi .val { font-size:24px; font-weight:800; color:var(--azul-mar-sombra); margin:6px 0 4px; font-variant-numeric:tabular-nums; }
+.cx-kpi .det { font-size:12px; color:var(--cinza-3); }
+.cx-sub { font-size:16px; color:var(--cinza-4); margin:6px 0 10px; }
+.tabela.caixa { table-layout:fixed; }
+.tabela.caixa col.c-mes { width:13%; }
+.tabela.caixa thead th { background:#fff; color:var(--cinza-3); font-size:10.5px; letter-spacing:.5px; text-transform:uppercase; text-align:right; border-bottom:2px solid var(--cinza-1); }
+.tabela.caixa thead tr.g th { background:var(--azul-mar-sombra); color:#fff; text-align:center; font-size:12px; border-bottom:0; }
+.tabela.caixa thead tr.g th.c-mes { background:#fff; color:var(--cinza-3); text-align:left; vertical-align:bottom; font-size:10.5px; }
+.tabela.caixa thead tr.g th.ac { background:#0B1060; }
+.tabela.caixa th.c-mes, .tabela.caixa td.c-mes { text-align:left; }
+.tabela.caixa td { text-align:right; font-variant-numeric:tabular-nums; }
+.tabela.caixa td.ac, .tabela.caixa th.ac:not([colspan]) { background:#F1F4FF; }
+.tabela.caixa .sep { border-left:2px dashed #8FA2E8; }
+.tabela.caixa tr.grupo td { background:var(--azul-mar-sombra); color:#fff; font-weight:700; font-size:11px; letter-spacing:.6px; text-transform:uppercase; text-align:left; }
+.tabela.caixa tr.total td { font-weight:700; background:#E8EDFF; border-top:2px solid #8FA2E8; }
+.cx-p { color:#0E7A57; font-weight:700; }
+.cx-n { color:var(--pitanga-texto); font-weight:700; }
+.cx-pill { display:inline-block; padding:2px 7px; border-radius:6px; font-weight:700; font-size:.92em; }
+.cx-pill.p { background:#DDF7EC; color:#0E6B4C; }
+.cx-pill.n { background:#FDE3E4; color:#B4262C; }
+#cxNota { margin-top:10px; }
+@media (max-width:900px) { .cx-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+@media print { .abas { display:none; } }
+.tabela.caixa tbody tr.grupo td { background:var(--azul-mar-sombra) !important; color:#fff !important; }
