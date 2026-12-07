@@ -311,13 +311,14 @@
     const ano = ym.slice(0, 4), mesSel = +ym.slice(5, 7);
     $("#tituloTri").textContent = `${ano} · desempenho trimestral e acumulado — realizado × ${rf || "orçamento"}`;
     const card = (nome, ms, cls) => {
-      let r = 0, o = 0, faltou = false;
-      ms.forEach((x) => { const mm = modelo.mensal(f, x), ob = orcRef(f, rf, x); r += mm.arr; if (ob.total == null) { o += mm.arr; faltou = true; } else o += ob.ateHoje; });
+      let r = 0, o = 0, faltou = false, parcial = null;
+      ms.forEach((x) => { const mm = modelo.mensal(f, x), ob = orcRef(f, rf, x); r += mm.arr; if (mm.parcial) parcial = mm; if (ob.total == null) { o += mm.arr; faltou = true; } else o += ob.ateHoje; });
       const temOrc = modelo.orcamentoDisponivel(f) && rf;
+      const dMi = r - o, txtD = (dMi >= 0 ? "+" : "−") + "R$ " + N2.format(Math.abs(dMi) / 1e6) + " Mi · " + pctSinal(var_(r, o));
       return `<div class="tri ${cls}"><b>${nome}</b>
         <div class="l"><span>Realizado</span><span>${moeda(r)}</span></div>
         <div class="l"><span>${rf || "Orçamento"}${faltou ? "*" : ""}</span><span>${temOrc ? moeda(o) : "—"}</span></div>
-        <div class="l"><span>Δ</span><span>${temOrc ? sinal(var_(r, o)) : "—"}</span></div></div>`;
+        <div class="l"><span>Δ</span><span>${temOrc ? sinal(var_(r, o), txtD) : "—"}</span></div>${parcial && temOrc ? `<div class="tri-nota">${modelo.rotuloMes(ms[ms.length - 1])} parcial: orçamento até o ${parcial.du}º dia útil</div>` : ""}</div>`;
     };
     const out = [];
     for (let q = 0; q < 4; q++) {

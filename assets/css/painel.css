@@ -188,3 +188,6 @@ main { padding:18px 28px 32px; max-width:1680px; margin:0 auto; display:flex; fl
 /* Números negativos sempre em vermelho */
 .vneg { color:var(--pitanga-texto); }
 @media print { .vneg { color:#D93A3F !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
+.tri .l small { font-weight:400; color:var(--cinza-3, #6B7080); font-size:10px; }
+.tri .l .pos, .tri .l .neg { white-space:nowrap; font-size:11px; }
+.tri .tri-nota { margin-top:3px; font-size:10px; color:var(--cinza-3, #6B7080); }
