@@ -18,3 +18,6 @@ HOST_BASES/
 ~$*
 .DS_Store
 Thumbs.db
+
+# HTML independente gerado pelo painel (contém dados)
+Arrecadacao_*.html

@@ -192,3 +192,15 @@ main { padding:18px 28px 32px; max-width:1680px; margin:0 auto; display:flex; fl
 .tri .l .pos, .tri .l .neg { white-space:nowrap; font-size:11px; }
 .tri .tri-nota { margin-top:3px; font-size:10px; color:var(--cinza-3, #6B7080); }
 .bm-obs { font-weight:400; color:var(--cinza-3, #6B7080); font-size:.9em; }
+
+/* Conferência das bases (faixa no topo) */
+.frescor { position:relative; z-index:1; display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; margin:0 0 12px; padding:7px 14px; border-radius:8px; font-size:12.5px; font-weight:700; }
+.frescor.ok { background:#E3F9EC; color:#13663A; border:1px solid #9FE0B9; }
+.frescor.atencao { background:#FFF3E0; color:#8A4B00; border:1px solid #FFC98A; }
+.frescor.velha { background:#FDE7E8; color:#A3262B; border:1px solid #F4A8AB; }
+.fr-item { display:inline-flex; align-items:center; gap:6px; font-weight:600; }
+.fr-item i { width:9px; height:9px; border-radius:50%; background:#1FA35B; display:inline-block; }
+.fr-item.falta i { background:#E8A21B; }
+.fr-item.falta { color:#8A4B00; }
+.fr-item.emb { font-weight:400; opacity:.85; }
+@media print { .frescor { display:none; } }

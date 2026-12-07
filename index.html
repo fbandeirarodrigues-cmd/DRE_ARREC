@@ -8,6 +8,7 @@
 </head>
 <body>
 <header class="topo">
+  <div class="frescor" id="frescor" hidden></div>
   <div class="topo-linha">
     <div>
       <div class="sobretitulo">Águas do Rio · Superintendência Leste</div>
@@ -15,9 +16,9 @@
       <div class="sub" id="infoBase">Realizado · Orçamento · Faturas · Economias</div>
     </div>
     <div class="acoes">
-      <select id="selBase" class="sel-topo" title="Planilha de arrecadação em uso. Abre automaticamente a mais recente fora de Fechamentos; troque aqui para ver uma base de fechamento." hidden></select>
       <button id="btnPasta" class="btn-topo">📁 Conectar pasta</button>
       <button id="btnArquivo" class="btn-topo">📄 Abrir arquivo</button>
+      <button id="btnBaixar" class="btn-topo" hidden title="Gera um arquivo .html com os dados de hoje embutidos, que abre sem conectar a pasta (para compartilhar)">⬇ Baixar HTML independente</button>
       <button id="btnImprimir" class="btn-topo" hidden>Imprimir / PDF</button>
       <input type="file" id="inpArquivo" accept=".xlsx,.xlsm" hidden>
     </div>

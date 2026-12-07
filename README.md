@@ -4,7 +4,9 @@ Painel de acompanhamento da arrecadação (SCAE) e, depois, da DRE (Power BI) ·
 ## Dashboard de Arrecadação (`index.html`)
 Abra o site (GitHub Pages ou `python -m http.server`) no Chrome ou Edge e clique em **📁 Conectar pasta**, escolhendo
 `HOST_BASES` (ou `HOST_BASES\DRE_ARREC`) no OneDrive. O painel usa sempre a planilha *Arrecadação Diária* mais recente
-**fora** da pasta `Fechamentos`; as de `Fechamentos` ficam no seletor para consulta. Em outro navegador, use **📄 Abrir arquivo**.
+**fora** da pasta `Fechamentos` (as de `Fechamentos` são ignoradas). Em outro navegador, use **📄 Abrir arquivo**.
+
+A faixa no topo confere se as abas usadas (arrecadação diária, notas, perfil de pagamento, vencimentos, descontos, orçamento e calendário) chegam até o último dia útil da base. O botão **⬇ Baixar HTML independente** gera um único arquivo `.html` com os dados embutidos (compactados), que abre em qualquer navegador sem conectar pasta, para compartilhar. Esse arquivo contém dados: não suba para o repositório.
 
 - A planilha (~230 MB) é lida **no navegador**, só nas abas necessárias, em ~5 s; depois fica guardada (IndexedDB) e abre na hora.
   Nenhum dado sai do computador nem entra no repositório.

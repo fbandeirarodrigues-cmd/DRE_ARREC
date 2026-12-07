@@ -56,7 +56,7 @@
   }).observe(document.body, { childList: true, subtree: true, characterData: false });
 
   // ---------------- estado ----------------
-  let modelo = null, arquivoAtual = null, candidatos = [];
+  let modelo = null, arquivoAtual = null, candidatos = [], baseAtual = null;
   const F = Object.assign({ sup: "LESTE", ano: null, ym: null, car: "TODOS", cur: "TODOS", rf: null, reaj: true, duMax: null, visao: "acumulado" },
     (() => { try { return JSON.parse(localStorage.getItem(CHAVE_FILTROS)) || {}; } catch (_) { return {}; } })());
   const salvaFiltros = () => { try { localStorage.setItem(CHAVE_FILTROS, JSON.stringify(F)); } catch (_) {} };
@@ -93,20 +93,10 @@
 
   function processaPasta(r) {
     candidatos = window.Base.candidatos(r.arquivos);
-    const sel = $("#selBase");
     if (!candidatos.length) {
-      sel.hidden = true;
-      avisar("Nenhuma planilha .xlsx encontrada na pasta conectada. Escolha a pasta HOST_BASES ou HOST_BASES › DRE_ARREC.", true);
+      avisar("Nenhuma planilha de Arrecadação Diária encontrada fora da pasta Fechamentos. Escolha a pasta HOST_BASES ou HOST_BASES › DRE_ARREC.", true);
       return;
     }
-    const dt = (c) => c.modificado ? new Date(c.modificado).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
-    const atuais = candidatos.filter((c) => !c.fechamento), fech = candidatos.filter((c) => c.fechamento);
-    const opt = (c) => `<option value="${esc(c.nome)}">${esc(c.arquivo)} · ${dt(c)}</option>`;
-    sel.innerHTML = (atuais.length ? `<optgroup label="Base atual">${atuais.map(opt).join("")}</optgroup>` : "") +
-      (fech.length ? `<optgroup label="Fechamentos (meses anteriores)">${fech.map(opt).join("")}</optgroup>` : "");
-    // o seletor só aparece quando há mais de uma planilha de arrecadação para escolher
-    sel.hidden = candidatos.length < 2;
-    sel.value = candidatos[0].nome;
     abrirCandidato(candidatos[0]);
   }
 
@@ -126,11 +116,7 @@
       progresso(null);
       arquivoAtual = file;
       base.meta.caminho = caminho || file.name;
-      modelo = window.Modelo.criar(base);
-      window.__baseNova = true;
-      $("#vazio").hidden = true; $("#painel").hidden = false; $("#btnImprimir").hidden = false;
-      prepararFiltros();
-      render();
+      mostrarBase(base);
       avisar(base.meta.doCache ? `Base "${file.name}" aberta (já lida antes neste navegador).` : `Base "${file.name}" lida em ${base.meta.segundos}s.`);
     } catch (e) {
       progresso(null);
@@ -139,13 +125,88 @@
     } finally { carregando = false; }
   }
 
+  function mostrarBase(base) {
+    baseAtual = base;
+    modelo = window.Modelo.criar(base);
+    window.__baseNova = true;
+    $("#vazio").hidden = true; $("#painel").hidden = false; $("#btnImprimir").hidden = false;
+    $("#btnBaixar").hidden = !!window.__BASE_EMBUTIDA || typeof CompressionStream === "undefined";
+    prepararFiltros();
+    render();
+  }
+
+  // ---------------- conferência das bases (faixa no topo) ----------------
+  function renderFrescor() {
+    const el = $("#frescor");
+    if (!modelo) { el.hidden = true; return; }
+    const meta = modelo.meta, itens = modelo.frescor(F.sup);
+    const hoje = new Date(), mod = meta.modificado ? new Date(meta.modificado) : null;
+    const dia = (d) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+    const mesmoDia = mod && mod.toDateString() === hoje.toDateString();
+    const dias = mod ? Math.floor((new Date(hoje.toDateString()) - new Date(mod.toDateString())) / 864e5) : 99;
+    // fim de semana: base de sexta ainda vale na segunda
+    const recente = mesmoDia || dias === 1 || (dias <= 3 && hoje.getDay() === 1);
+    const tudoOk = itens.every((x) => x.ok);
+    const estado = mesmoDia && tudoOk ? "ok" : recente ? "atencao" : "velha";
+    const titulo = estado === "ok" ? "Bases de hoje ✓" : mod ? `Planilha salva em ${dia(mod)}${mesmoDia ? "" : " · não é de hoje"}` : "Data da planilha desconhecida";
+    el.className = "frescor " + estado;
+    el.innerHTML = `<b>${titulo}</b>` + itens.map((x) => `<span class="fr-item ${x.ok ? "ok" : "falta"}" title="${esc(x.nome)}: ${esc(x.texto)}"><i></i>${esc(x.nome)} ${esc(x.texto)}</span>`).join("")
+      + (window.__BASE_EMBUTIDA ? `<span class="fr-item emb">Arquivo independente gerado em ${esc(window.__BASE_EMBUTIDA.geradoEm)}</span>` : "");
+    el.hidden = false;
+  }
+
+  // ---------------- HTML independente (para compartilhar) ----------------
+  async function paraBase64(bytes) {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  async function baixarIndependente() {
+    if (!baseAtual) return;
+    const btn = $("#btnBaixar"), rot = btn.textContent;
+    btn.disabled = true; btn.textContent = "Gerando…";
+    try {
+      const texto = async (u) => { const r = await fetch(u, { cache: "no-cache" }); if (!r.ok) throw new Error("não consegui ler " + u); return r.text(); };
+      const doc = new DOMParser().parseFromString(await texto("index.html"), "text/html");
+      for (const l of [...doc.querySelectorAll('link[rel="stylesheet"]')]) {
+        const st = doc.createElement("style"); st.textContent = await texto(l.getAttribute("href")); l.replaceWith(st);
+      }
+      for (const sc of [...doc.querySelectorAll("script[src]")]) {
+        const n = doc.createElement("script"); n.textContent = (await texto(sc.getAttribute("src"))).replace(/<\/script/gi, "<\\/script"); sc.replaceWith(n);
+      }
+      const gz = new Uint8Array(await new Response(new Blob([JSON.stringify(baseAtual)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+      const agora = new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+      const dados = doc.createElement("script");
+      dados.textContent = `window.__BASE_EMBUTIDA=${JSON.stringify({ geradoEm: agora, gz: await paraBase64(gz) })};`;
+      const primeiro = doc.querySelector("script");
+      primeiro.parentNode.insertBefore(dados, primeiro);
+      const html = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+      const nome = `Arrecadacao_${F.sup}_${(modelo.corte(F.sup).data || "").replaceAll("-", "")}.html`;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+      a.download = nome; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      avisar(`"${nome}" gerado (${(html.length / 1048576).toFixed(1)} MB). Abre em qualquer navegador, sem conectar pasta.`);
+    } catch (e) { avisar("Não foi possível gerar o HTML: " + (e.message || e), true); }
+    finally { btn.disabled = false; btn.textContent = rot; }
+  }
+  async function abrirEmbutida() {
+    const E = window.__BASE_EMBUTIDA;
+    const bin = atob(E.gz), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const base = JSON.parse(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    for (const id of ["#btnPasta", "#btnArquivo", "#btnBaixar"]) $(id).hidden = true;
+    mostrarBase(base);
+  }
+
+  $("#btnBaixar").addEventListener("click", baixarIndependente);
   $("#btnPasta").addEventListener("click", async () => { const r = await pasta.escolher(); if (r) processaPasta(r); });
   $("#btnArquivo").addEventListener("click", () => $("#inpArquivo").click());
   $("#inpArquivo").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) carregarArquivo(f); e.target.value = ""; });
-  $("#selBase").addEventListener("change", (e) => { const c = candidatos.find((x) => x.nome === e.target.value); if (c) abrirCandidato(c); });
   $("#btnImprimir").addEventListener("click", () => window.print());
   if (!pasta.suportado) $("#btnPasta").title = "Este navegador não permite conectar pasta: use Abrir arquivo.";
-  pasta.reconectarAoAbrir(processaPasta, "#btnPasta");
+  if (window.__BASE_EMBUTIDA) abrirEmbutida().catch((e) => avisar("Não foi possível abrir os dados embutidos: " + (e.message || e), true));
+  else pasta.reconectarAoAbrir(processaPasta, "#btnPasta");
 
   // ---------------- filtros ----------------
   function opcoes(sel, lista, valor) {
@@ -227,6 +288,7 @@
       selo.textContent = ym === c.ym && !F.duMax ? `Mês parcial · até ${dataBR(c.data)} · ${m.du} de ${modelo.diasUteis(ym)} dias úteis` : `Corte: até o ${m.du}º dia útil de ${modelo.diasUteis(ym)}`;
     } else selo.hidden = true;
 
+    renderFrescor();
     renderKpis(f, ym, m, orc, temOrc, anoAnt);
     renderBarrasMeta(m, orc, temOrc, c);
     renderDiario(f, ym, rf, m, temOrc);

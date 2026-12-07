@@ -20,7 +20,9 @@
     // só as planilhas de arrecadação diária (a pasta tem outras bases, como saldo de contas e cobrança)
     const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     const arrec = todos.filter((a) => /arrecadacao/i.test(semAcento(a.arquivo)));
-    const xls = arrec.length ? arrec : todos;
+    const pool = arrec.length ? arrec : todos;
+    // só a planilha atual: o que está dentro de "Fechamentos" não entra
+    const xls = pool.filter((a) => !emFechamentos(a.nome));
     const temSub = xls.some((a) => /(^|\/)DRE_ARREC\//i.test(a.nome));
     const peso = (a) => {
       let p = 0;

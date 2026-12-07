@@ -63,6 +63,35 @@
       return (cortes[sup] = { data: ult, ym, du, parcial: du < diasUteis(ym) });
     }
 
+    // ---------- frescor das bases (abas da planilha) ----------
+    // Último dia útil "relevante" de uma aba no mês de corte: mesma regra do corte (>= 15% da mediana do mês anterior).
+    function ultimoDU(L, sup, ym) {
+      const por = {};
+      for (const r of L) if (r.sup === sup && (r.ym === ym || r.ym === somaMes(ym, -1))) {
+        const k = r.ym + "|" + r.du; por[k] = (por[k] || 0) + (Array.isArray(r.v) ? r.v[0] : r.v);
+      }
+      const ant = Object.entries(por).filter(([k]) => k.startsWith(somaMes(ym, -1))).map(([, v]) => v).filter((v) => v > 0);
+      const ref = mediana(ant);
+      let du = 0;
+      for (const [k, v] of Object.entries(por)) if (k.startsWith(ym + "|") && v > 0 && v >= 0.15 * ref) du = Math.max(du, +k.split("|")[1]);
+      return du;
+    }
+    function frescor(sup) {
+      const c = corte(sup), mes = MESES[+c.ym.slice(5, 7) - 1].toLowerCase();
+      const temMes = (L) => L.some((r) => r.sup === sup && r.ym === c.ym);
+      const itens = [{ nome: "Arrecadação diária", texto: `até ${c.data.slice(8, 10)}/${c.data.slice(5, 7)} (${c.du}º DU)`, ok: true }];
+      for (const [nome, L] of [["Notas pagas", NOTA], ["Perfil de pagamento", CLUSTER]]) {
+        const du = ultimoDU(L, sup, c.ym);
+        itens.push({ nome, texto: du ? `até ${du}º DU de ${mes}` : `sem ${mes}`, ok: du >= c.du });
+      }
+      itens.push({ nome: "Vencimentos", texto: temMes(VENC) ? mes : `sem ${mes}`, ok: temMes(VENC) });
+      itens.push({ nome: "Descontos", texto: temMes(DESC) ? mes : `sem ${mes}`, ok: temMes(DESC) });
+      const rfs = [...new Set(ORC.filter((r) => r.sup === sup && r.ym === c.ym).map((r) => r.rf))].sort((a, b) => ordemRF(b) - ordemRF(a));
+      itens.push({ nome: "Orçamento", texto: rfs.length ? rfs[0] : `sem ${mes}`, ok: rfs.length > 0 });
+      itens.push({ nome: "Calendário D.U.", texto: duMes[c.ym] ? `${duMes[c.ym]} DU em ${mes}` : `sem ${mes}`, ok: !!duMes[c.ym] });
+      return itens;
+    }
+
     // Limite de dia útil para um mês: o menor entre o corte escolhido e o corte da base (mês parcial).
     function limiteDU(f, ym) {
       const c = corte(f.sup);
@@ -222,7 +251,7 @@
         for (const r of ARREC) if (r.sup === sup) s.add(r[campo]);
         return [...s].filter(Boolean).sort().map((v) => ({ valor: v, rotulo: nomes[v] || v }));
       },
-      meses, corte, diasUteis, diario, mensal, comparavel, acumuladoAno, projecao, semanas,
+      meses, corte, frescor, diasUteis, diario, mensal, comparavel, acumuladoAno, projecao, semanas,
       orcamentoDisponivel, rfsDoAno, rfPadrao, orcamentoDiario, orcamentoMes,
       meta: base.meta,
     };
