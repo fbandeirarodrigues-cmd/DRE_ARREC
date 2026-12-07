@@ -173,3 +173,14 @@ main { padding:18px 28px 32px; max-width:1680px; margin:0 auto; display:flex; fl
 .sem-acoes { display:flex; justify-content:flex-end; margin-top:-2px; }
 .link-btn { border:0; background:none; color:var(--azul-mar); font-weight:700; font-size:12px; cursor:pointer; padding:2px 0; }
 .link-btn:hover { text-decoration:underline; }
+
+/* ---------- tabela comparativa: cabe na largura, sem rolagem ---------- */
+.tabela.comparativa { table-layout:fixed; font-size:clamp(10px, 0.78vw, 12.5px); }
+.tabela.comparativa col.c-ind { width:clamp(150px, 15%, 230px); }
+.tabela.comparativa col.c-delta { width:clamp(58px, 5.5%, 80px); }
+.tabela.comparativa th, .tabela.comparativa td { padding:6px 5px; overflow:hidden; text-overflow:ellipsis; }
+.tabela.comparativa th { font-size:clamp(9px, 0.68vw, 11px); letter-spacing:.2px; }
+.tabela.comparativa td:first-child { white-space:normal; line-height:1.25; }
+.tabela.comparativa td:first-child .un { display:inline-block; font-size:.85em; color:var(--cinza-2); font-weight:400; }
+.tabela.comparativa tr.grupo td { padding-top:5px; padding-bottom:5px; }
+@media print { .tabela.comparativa { font-size:8.5px; } .tabela.comparativa th { font-size:8px; } }

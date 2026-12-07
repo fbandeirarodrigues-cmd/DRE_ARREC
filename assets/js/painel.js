@@ -469,21 +469,23 @@
     } else { $("#alvoDelta").hidden = $("#alvoMedia").hidden = true; }
   }
 
+  // Unidades compactas para a tabela caber sem rolagem: "Mi" = R$ milhões, "mil" = R$ milhares.
   const INDICADORES = [
     ["Arrecadação", null],
-    ["Arrecadação", "R$", "arr"], ["Desconto", "R$", "desc"], ["Arrecadação líquida", "R$", (m) => m.arr + m.desc],
+    ["Arrecadação", "Mi", "arr"], ["Desconto", "mil", "desc"], ["Arrecadação líquida", "Mi", (m) => m.arr + m.desc],
     ["Pagamentos", null],
-    ["Qtde Clientes Pagantes", "Qtde", "cli"], ["Qtde Faturas Pagas", "Qtde", "fat"], ["Qtde NFC Pagas", "Qtde", "nfc"],
-    ["Qtde NFA Pagas", "Qtde", "nfa"], ["Qtde Parcelas Pagas", "Qtde", "parc"], ["Qtde Economias Pagantes", "Qtde", "eco"],
+    ["Clientes pagantes", "Qtde", "cli"], ["Faturas pagas", "Qtde", "fat"], ["NFC pagas", "Qtde", "nfc"],
+    ["NFA pagas", "Qtde", "nfa"], ["Parcelas pagas", "Qtde", "parc"], ["Economias pagantes", "Qtde", "eco"],
     ["Vencimentos (arrecadáveis)", null],
-    ["Vencimentos", "R$", "venc"], ["Qtde Clientes vencidos no mês", "Qtde", "vcli"], ["Qtde Faturas vencidas no mês", "Qtde", "vfat"],
-    ["Qtde Economias vencidas no mês", "Qtde", "veco"], ["% Arrecadação sobre vencido", "%", "pctVenc"],
+    ["Vencimentos", "Mi", "venc"], ["Clientes vencidos no mês", "Qtde", "vcli"], ["Faturas vencidas no mês", "Qtde", "vfat"],
+    ["Economias vencidas no mês", "Qtde", "veco"], ["% Arrecadação sobre vencido", "%", "pctVenc"],
     ["Perfil do pagamento", null],
-    ["Arrecadado por Antecipação de Pagamento", "R$", "ant"], ["Arrecadado dentro do mês de vencimento", "R$", "dentro"], ["Arrecadado por Recuperação de Débitos", "R$", "recup"],
+    ["Antecipação de pagamento", "Mi", "ant"], ["Dentro do mês de vencimento", "Mi", "dentro"], ["Recuperação de débitos", "Mi", "recup"],
     ["Indicadores", null],
     ["Arrecadação x Pagantes", "R$", "arrCli"], ["Arrecadação x Faturas", "R$", "arrFat"], ["Arrecadação x Economia", "R$", "arrEco"],
-    ["Dias Úteis", "Qtde", "du"], ["Arrecadação / D.U.", "R$", "arrDU"], ["Clientes Pagantes / D.U.", "Qtde", "cliDU"], ["Economias Pagantes / D.U.", "Qtde", "ecoDU"],
+    ["Dias úteis", "Qtde", "du"], ["Arrecadação / D.U.", "mil", "arrDU"], ["Clientes pagantes / D.U.", "Qtde", "cliDU"], ["Economias pagantes / D.U.", "Qtde", "ecoDU"],
   ];
+  const ROT_UN = { Mi: "R$ Mi", mil: "R$ mil", "R$": "R$", Qtde: "qtde", "%": "%" };
 
   function renderComparativa(f, ym, anoAnt) {
     const ano = ym.slice(0, 4), sel = +ym.slice(5, 7);
@@ -492,18 +494,26 @@
     for (let i = 1; i <= sel; i++) { const k = ano + "-" + String(i).padStart(2, "0"); cols.push({ ym: k, x: modelo.mensal(f, k) }); }
     $("#tituloComp").textContent = `Tabela comparativa — ${modelo.rotuloMes(anoAnt)} e Jan a ${modelo.rotuloMes(ym)}`;
     const v = (x, k) => (typeof k === "function" ? k(x) : x[k]);
-    const fmt = (val, un) => !ok(val) || (val === 0 && un !== "Qtde") ? "—" : un === "R$" ? moedaInt(val) : un === "%" ? pct(val) : inteiro(val);
-    let h = `<thead><tr><th>Indicador</th><th style="text-align:left">Un.</th>${cols.map((c, i) => `<th class="${i === cols.length - 1 ? "atual" : ""}">${modelo.rotuloMes(c.ym)}${c.x.parcial ? "*" : ""}</th>`).join("")}<th>Δ vs ${modelo.rotuloMes(anoAnt)}</th></tr></thead><tbody>`;
+    const fmt = (val, un) => {
+      if (!ok(val) || (val === 0 && un !== "Qtde")) return "—";
+      if (un === "Mi") return N2.format(val / 1e6);
+      if (un === "mil") return N1.format(val / 1e3);
+      if (un === "%") return pct(val);
+      return inteiro(val);
+    };
+    const ultimo = cols.length - 1;
+    let h = `<colgroup><col class="c-ind">${cols.map(() => "<col>").join("")}<col class="c-delta"></colgroup>`;
+    h += `<thead><tr><th>Indicador</th>${cols.map((c, i) => `<th class="${i === ultimo ? "atual" : ""}">${modelo.rotuloMes(c.ym)}${c.x.parcial ? "*" : ""}</th>`).join("")}<th>Δ vs ${modelo.rotuloMes(anoAnt)}</th></tr></thead><tbody>`;
     for (const [nome, un, k] of INDICADORES) {
-      if (!un) { h += `<tr class="grupo"><td colspan="${cols.length + 3}">${nome}</td></tr>`; continue; }
+      if (!un) { h += `<tr class="grupo"><td colspan="${cols.length + 2}">${nome}</td></tr>`; continue; }
       const vals = cols.map((c) => v(c.x, k));
-      const d = un === "%" ? null : var_(vals[vals.length - 1], vals[0]);
-      h += `<tr><td>${nome}</td><td class="un">${un}</td>${vals.map((x, i) => `<td class="${i === vals.length - 1 ? "atual" : ""}">${fmt(x, un)}</td>`).join("")}<td>${k === "desc" ? "—" : sinal(d)}</td></tr>`;
+      const d = un === "%" ? null : var_(vals[ultimo], vals[0]);
+      h += `<tr><td>${nome} <span class="un">${ROT_UN[un]}</span></td>${vals.map((x, i) => `<td class="${i === ultimo ? "atual" : ""}">${fmt(x, un)}</td>`).join("")}<td>${k === "desc" ? "—" : sinal(d)}</td></tr>`;
     }
     h += "</tbody>";
-    const notas = [];
+    const notas = ["Valores em R$ milhões (R$ Mi) ou R$ milhares (R$ mil), como indicado ao lado de cada indicador"];
     if (m.parcial) notas.push(`* ${modelo.rotuloMes(ym)} e ${modelo.rotuloMes(anoAnt)} até o ${m.du}º dia útil, para comparar no mesmo ponto do mês`);
-    $("#tComp").innerHTML = h + (notas.length ? `<caption style="caption-side:bottom;text-align:left;padding-top:8px" class="dica">${notas.join(" · ")}</caption>` : "");
+    $("#tComp").innerHTML = h + `<caption style="caption-side:bottom;text-align:left;padding-top:8px" class="dica">${notas.join(" · ")}</caption>`;
   }
 
   function renderMetodologia(f, c) {
