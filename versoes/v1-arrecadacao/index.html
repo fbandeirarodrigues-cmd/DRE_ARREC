@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acompanhamento de Arrecadação · Águas do Rio</title>
+<link rel="stylesheet" href="assets/css/painel.css">
+</head>
+<body>
+<header class="topo">
+  <div class="frescor" id="frescor" hidden></div>
+  <div class="topo-linha">
+    <div>
+      <div class="sobretitulo">Águas do Rio · Superintendência Leste</div>
+      <h1 id="titulo">Acompanhamento de Arrecadação</h1>
+      <div class="sub" id="infoBase">Realizado · Orçamento · Faturas · Economias</div>
+    </div>
+    <div class="acoes">
+      <button id="btnPasta" class="btn-topo">📁 Conectar pasta</button>
+      <button id="btnArquivo" class="btn-topo">📄 Abrir arquivo</button>
+      <button id="btnBaixar" class="btn-topo" hidden title="Gera um arquivo .html com os dados de hoje embutidos, que abre sem conectar a pasta (para compartilhar)">⬇ Baixar HTML independente</button>
+      <button id="btnImprimir" class="btn-topo" hidden>Imprimir / PDF</button>
+      <input type="file" id="inpArquivo" accept=".xlsx,.xlsm" hidden>
+    </div>
+  </div>
+  <div class="progresso" id="progresso" hidden><div class="progresso-barra" id="progressoBarra"></div><span id="progressoTexto"></span></div>
+</header>
+
+<div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
+
+<section class="vazio" id="vazio">
+  <h2>Conecte a pasta das bases</h2>
+  <p>Clique em <b>📁 Conectar pasta</b> e escolha a pasta <b>HOST_BASES</b> (ou <b>HOST_BASES › DRE_ARREC</b>) no OneDrive.
+  O painel usa sempre a planilha de Arrecadação Diária mais recente que estiver <b>fora</b> da pasta "Fechamentos".</p>
+  <p>Tudo é lido no seu navegador: nenhum dado sai do computador. A primeira leitura de cada versão da planilha leva alguns segundos;
+  depois ela fica guardada e o painel abre na hora.</p>
+  <p class="dica">Use Chrome ou Edge no computador. Em outro navegador, use <b>📄 Abrir arquivo</b>.</p>
+</section>
+
+<div id="painel" hidden>
+<nav class="filtros" aria-label="Filtros">
+  <label class="f"><span>1 · Diretoria</span><select id="fSup"></select></label>
+  <label class="f"><span>2 · Ano</span><select id="fAno"></select></label>
+  <label class="f"><span>3 · Mês</span><select id="fMes"></select></label>
+  <label class="f"><span>4 · Carteira</span><select id="fCar"></select></label>
+  <label class="f"><span>5 · Curva</span><select id="fCur"></select></label>
+  <div class="f"><span>6 · Referência</span><div class="pilulas" id="fRF" role="group" aria-label="Orçamento de referência"></div></div>
+  <div class="f destaque"><span>7 · Eq.: Reajustes</span><div class="pilulas" id="fReaj" role="group" aria-label="Equalizar reajustes">
+    <button data-v="SIM" class="ativo">SIM</button><button data-v="NÃO">NÃO</button></div></div>
+  <label class="f"><span>8 · Dias úteis</span><select id="fDU"></select></label>
+  <div class="selo-parcial" id="seloParcial" hidden></div>
+</nav>
+
+<main>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grade-2">
+    <article class="cartao">
+      <div id="barrasMeta" class="barras-meta"></div>
+      <div class="cab"><h2>Arrecadação diária × orçamento</h2><span class="dica" id="dicaDiario"></span></div>
+      <div class="grafico alto"><canvas id="gDiario" aria-label="Arrecadação diária e orçamento"></canvas></div>
+      <h3 class="subtitulo" id="tituloTri"></h3>
+      <div class="trimestres" id="trimestres"></div>
+    </article>
+    <article class="cartao">
+      <div class="cab"><h2>Acompanhamento semanal</h2></div>
+      <div class="dica" id="dicaSemanal"></div>
+      <div id="semanas" class="semanas"></div>
+    </article>
+  </section>
+
+  <section class="mini" id="mini"></section>
+
+  <section class="grade-4">
+    <article class="cartao"><div class="cab"><h2>Arrecadação · histórico mensal</h2></div><div class="dica" id="dicaHist"></div><div class="grafico"><canvas id="gHist"></canvas></div></article>
+    <article class="cartao"><div class="cab"><h2>Faturas pagas</h2></div><div class="dica">Barras = ano anterior · linha = ano selecionado</div><div class="grafico"><canvas id="gFat"></canvas></div></article>
+    <article class="cartao"><div class="cab"><h2>Economias pagantes</h2></div><div class="dica">Barras = ano anterior · linha = ano selecionado</div><div class="grafico"><canvas id="gEco"></canvas></div></article>
+    <article class="cartao"><div class="cab"><h2>Ganho real de arrecadação</h2></div><div class="dica" id="dicaGanho"></div><div class="grafico"><canvas id="gGanho"></canvas></div></article>
+  </section>
+
+  <section class="cartao">
+    <div class="cab"><h2>Resumo mensal do ano</h2><span class="dica" id="dicaResumo"></span></div>
+    <div class="tabela-rolagem"><table class="tabela" id="tResumo"></table></div>
+  </section>
+
+  <section class="cartao acumulado">
+    <div class="cab">
+      <div><div class="sobretitulo escuro">Acumulado no ano</div><h2 id="tituloAcum"></h2></div>
+      <div class="pilulas claro" id="fVisao" role="group" aria-label="Visão"><button data-v="acumulado" class="ativo">Acumulado</button><button data-v="mensal">Mensal</button></div>
+    </div>
+    <div class="grade-acum">
+      <div><div class="dica" id="dicaAcum"></div><div class="grafico alto"><canvas id="gAcum"></canvas></div></div>
+      <aside class="leitura">
+        <div class="sobretitulo escuro">Leitura do gráfico</div>
+        <ul id="leitura"></ul>
+        <div class="alvo" id="alvoDelta"></div>
+        <div class="alvo verde" id="alvoMedia"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="cartao">
+    <div class="cab"><h2 id="tituloComp">Tabela comparativa</h2><span class="dica">Mesmos indicadores e regras da aba "Analise - Diarizado"</span></div>
+    <div class="tabela-rolagem"><table class="tabela comparativa" id="tComp"></table></div>
+  </section>
+
+  <section class="nota" id="metodologia"></section>
+</main>
+<footer class="rodape" id="rodape"></footer>
+</div>
+
+<script src="assets/vendor/chart.umd.js"></script>
+<script src="assets/js/pasta-conectada.js"></script>
+<script src="assets/js/xlsx-stream.js"></script>
+<script src="assets/js/extracao.js"></script>
+<script src="assets/js/base.js"></script>
+<script src="assets/js/calculos.js"></script>
+<script src="assets/js/graficos.js"></script>
+<script src="assets/js/painel.js"></script>
+</body>
+</html>
