@@ -18,6 +18,12 @@
     C.defaults.plugins.tooltip.padding = 10;
     C.defaults.plugins.tooltip.titleFont = { weight: "700" };
     C.defaults.animation.duration = 250;
+    // Negativos em vermelho: rótulos dos eixos e linhas do tooltip
+    C.defaults.scale.ticks.color = (c) => (c.tick && typeof c.tick.value === "number" && c.tick.value < 0 && c.scale && c.scale.axis === "y" ? COR.neg : COR.texto);
+    C.defaults.plugins.tooltip.callbacks.labelTextColor = (c) => {
+      const v = c.parsed && (c.chart.options.indexAxis === "y" ? c.parsed.x : c.parsed.y);
+      return v != null && v < 0 ? "#FF8F93" : "#FFFFFF";
+    };
   }
 
   const ativos = {};
@@ -66,7 +72,7 @@
           ctx.save();
           ctx.font = "700 10px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
           ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.strokeText(t, pt.x, pt.y - 7);
-          ctx.fillStyle = cor; ctx.fillText(t, pt.x, pt.y - 7);
+          ctx.fillStyle = v < 0 ? COR.neg : cor; ctx.fillText(t, pt.x, pt.y - 7);
           ctx.restore();
         });
       },

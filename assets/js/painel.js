@@ -20,6 +20,41 @@
   const diaMes = (d) => d.slice(8, 10) + "/" + d.slice(5, 7);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+  // Todo número negativo exibido no relatório fica em vermelho (texto em .neg já é vermelho).
+  const RE_NEG = /(?<![\w\d.,])(R\$\s?)?[-−]\s?\d[\d.,]*(\s?(Mi|mil|%|p\.p\.))?/g;
+  function marcaNegativos(raiz) {
+    const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => {
+        const pai = n.parentElement;
+        if (!pai || pai.closest(".neg, .vneg, script, style, select, option, canvas, input, textarea")) return NodeFilter.FILTER_REJECT;
+        RE_NEG.lastIndex = 0;
+        return RE_NEG.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      },
+    });
+    const nos = [];
+    while (w.nextNode()) nos.push(w.currentNode);
+    for (const n of nos) {
+      const t = n.nodeValue, frag = document.createDocumentFragment();
+      let ult = 0;
+      t.replace(RE_NEG, (achado, ...r) => {
+        const pos = r[r.length - 2];
+        if (pos > ult) frag.append(t.slice(ult, pos));
+        const sp = document.createElement("span");
+        sp.className = "vneg"; sp.textContent = achado;
+        frag.append(sp); ult = pos + achado.length;
+        return achado;
+      });
+      if (ult < t.length) frag.append(t.slice(ult));
+      n.replaceWith(frag);
+    }
+  }
+  new MutationObserver((muts) => {
+    for (const m of muts) for (const n of m.addedNodes) {
+      if (n.nodeType === 1 && !n.classList.contains("vneg")) marcaNegativos(n);
+      else if (n.nodeType === 3 && n.parentElement) marcaNegativos(n.parentElement);
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: false });
+
   // ---------------- estado ----------------
   let modelo = null, arquivoAtual = null, candidatos = [];
   const F = Object.assign({ sup: "LESTE", ano: null, ym: null, car: "TODOS", cur: "TODOS", rf: null, reaj: true, duMax: null, visao: "acumulado" },
@@ -433,7 +468,7 @@
     const ac = F.visao === "acumulado";
     const sReal = ac ? realAc : real, sPlan = ac ? planAc : planCheio, sProj = ac ? projAc : lista.map((m, i) => (i < sel ? null : i === sel && !mSel.parcial ? real[i] : projM[i]));
     $("#tituloAcum").textContent = `${ac ? "Acumulado no ano" : "Visão mensal"} — Realizado × ${rf || "orçamento"} · ${F.sup}`;
-    $("#dicaAcum").textContent = `Barras = ${rf || "orçamento"} ${ac ? "acumulado" : "mensal"}${temOrc && plan.some((v, i) => v == null && real[i] != null) ? " (meses sem " + rf + " usam o realizado)" : ""} · linha = realizado · tracejado = projeção até dezembro (média por dia útil dos últimos 3 meses fechados)`;
+    $("#dicaAcum").textContent = `Barras = ${rf || "orçamento"} ${ac ? "acumulado" : "mensal"}${temOrc && plan.some((v, i) => v == null && real[i] != null) ? " (meses sem " + rf + " usam o realizado)" : ""}${temOrc ? " · ▲▼ = realizado − " + rf + " em R$ Mi" + (mSel.parcial ? " (mês parcial: vs orçamento até a data)" : "") : ""} · linha = realizado · tracejado = projeção até dezembro (média por dia útil dos últimos 3 meses fechados)`;
     const datasets = [G.linha("Realizado" + (ac ? " acumulado" : ""), sReal, COR.real, { order: 1 }),
       G.linha("Projeção", sProj, COR.projecao, { borderDash: [7, 5], pointRadius: 3, order: 1 })];
     if (temOrc) datasets.push(G.barra(rf + (ac ? " acumulado" : ""), sPlan, COR.orc, { order: 3 }));
@@ -441,7 +476,14 @@
     G.desenhar("gAcum", {
       data: { labels: rotulosAno(ano), datasets },
       plugins: [G.pluginRotulos(0, (i, v) => nf(dec).format(v)), G.pluginRotulos(1, (i, v) => (i > sel || (i === sel && mSel.parcial) ? nf(dec).format(v) : null), COR.projecao),
-        temOrc ? G.pluginDeltas((i) => sReal[i] != null && sPlan[i] != null && (ac ? i >= plan.findIndex((v) => v != null) : plan[i] != null) && (i < sel || !mSel.parcial) ? { texto: N1.format(Math.abs(sReal[i] - sPlan[i])), positivo: sReal[i] >= sPlan[i], forte: i === sel } : null) : { id: "nada" }],
+        temOrc ? G.pluginDeltas((i) => {
+          if (i > sel || sReal[i] == null || sPlan[i] == null) return null;
+          // mês parcial: compara com o orçamento até a mesma data
+          let ref = sPlan[i];
+          if (i === sel && mSel.parcial && plan[i] != null) ref -= plan[i] - (orcRef(f, rf, ym).ateHoje || 0) / 1e6;
+          const d = sReal[i] - ref;
+          return { texto: N1.format(Math.abs(d)), positivo: d >= 0, forte: i === sel };
+        }) : { id: "nada" }],
       options: opcoesLinha("Mi", dec, { padding: { top: 24 }, extraTooltip: (i) => (temOrc && plan[i] == null && real[i] != null ? `Sem ${rf} neste mês: orçamento = realizado` : "") }),
     });
 
