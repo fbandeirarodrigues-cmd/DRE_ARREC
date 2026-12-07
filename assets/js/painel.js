@@ -312,8 +312,14 @@
         <div class="sem-dias"><table><thead><tr><th>Dia</th><th>${temOrc ? rf : "Orçamento"}</th><th>Realizado</th><th>Δ</th></tr></thead><tbody>${dias}</tbody></table></div>
       </div>`;
     }).join("");
-    $("#semanas").innerHTML = `<div class="sem-cab"><span>Semana</span><span>${temOrc ? rf : "Orçamento"}</span><span>Realizado</span><span>Δ</span></div>${linhas || '<div class="dica">Sem dias com arrecadação neste mês.</div>'}`;
+    $("#semanas").innerHTML = `<div class="sem-acoes"><button type="button" class="link-btn" id="semTodas">Abrir todas</button></div><div class="sem-cab"><span>Semana</span><span>${temOrc ? rf : "Orçamento"}</span><span>Realizado</span><span>Δ</span></div>${linhas || '<div class="dica">Sem dias com arrecadação neste mês.</div>'}`;
     $("#semanas").onclick = (e) => {
+      if (e.target.id === "semTodas") {
+        const todas = [...document.querySelectorAll("#semanas .semana")], abrir = todas.some((x) => !x.classList.contains("expandida"));
+        todas.forEach((x) => { x.classList.toggle("expandida", abrir); x.querySelector(".sem-linha").setAttribute("aria-expanded", abrir); });
+        e.target.textContent = abrir ? "Fechar todas" : "Abrir todas";
+        return;
+      }
       const b = e.target.closest(".sem-linha"); if (!b) return;
       const s = b.parentElement; s.classList.toggle("expandida"); b.setAttribute("aria-expanded", s.classList.contains("expandida"));
     };
