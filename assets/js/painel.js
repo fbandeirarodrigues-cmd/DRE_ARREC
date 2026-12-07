@@ -102,9 +102,10 @@
     const dt = (c) => c.modificado ? new Date(c.modificado).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
     const atuais = candidatos.filter((c) => !c.fechamento), fech = candidatos.filter((c) => c.fechamento);
     const opt = (c) => `<option value="${esc(c.nome)}">${esc(c.arquivo)} · ${dt(c)}</option>`;
-    sel.innerHTML = (atuais.length ? `<optgroup label="Mais recente">${atuais.map(opt).join("")}</optgroup>` : "") +
-      (fech.length ? `<optgroup label="Fechamentos">${fech.map(opt).join("")}</optgroup>` : "");
-    sel.hidden = false;
+    sel.innerHTML = (atuais.length ? `<optgroup label="Base atual">${atuais.map(opt).join("")}</optgroup>` : "") +
+      (fech.length ? `<optgroup label="Fechamentos (meses anteriores)">${fech.map(opt).join("")}</optgroup>` : "");
+    // o seletor só aparece quando há mais de uma planilha de arrecadação para escolher
+    sel.hidden = candidatos.length < 2;
     sel.value = candidatos[0].nome;
     abrirCandidato(candidatos[0]);
   }

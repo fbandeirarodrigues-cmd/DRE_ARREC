@@ -16,7 +16,11 @@
   // Candidatos: Excel fora de "Fechamentos"; se a pasta conectada for HOST_BASES, prioriza a subpasta DRE_ARREC.
   // Ordem: mais recente primeiro. Os de "Fechamentos" vêm depois, para consulta.
   function candidatos(arquivos) {
-    const xls = arquivos.filter((a) => ehExcel(a.nome));
+    const todos = arquivos.filter((a) => ehExcel(a.nome));
+    // só as planilhas de arrecadação diária (a pasta tem outras bases, como saldo de contas e cobrança)
+    const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const arrec = todos.filter((a) => /arrecadacao/i.test(semAcento(a.arquivo)));
+    const xls = arrec.length ? arrec : todos;
     const temSub = xls.some((a) => /(^|\/)DRE_ARREC\//i.test(a.nome));
     const peso = (a) => {
       let p = 0;
