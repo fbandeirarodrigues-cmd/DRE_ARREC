@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "2.2.0";
+  const VERSAO_PAINEL = "2.3.0";
   const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
@@ -339,6 +339,10 @@
     renderMetodologia(f, c);
   }
 
+  // Card com dois indicadores complementares lado a lado
+  function kpiDuplo(cls, partes) {
+    return `<div class="kpi duplo ${cls}">${partes.map(([r, v, d]) => `<div><div class="rot">${r}</div><div class="val">${v}</div><div class="det">${d}</div></div>`).join("")}</div>`;
+  }
   function kpi(rot, val, det, cls = "") {
     return `<div class="kpi ${cls}"><div class="rot">${rot}</div><div class="val">${val}</div><div class="det">${det}</div></div>`;
   }
@@ -357,16 +361,21 @@
     const ganho = var_(ytd, ytdAnt);
     const semOrc = !modelo.orcamentoDisponivel(f) ? "Orçamento só existe com Carteira e Curva = TODOS" : "Sem orçamento neste mês";
     const det = (a, b) => `${sinal(var_(a, b.comp ? b.comp : null))} vs M-1`;
+    const varios = (a, b, c) => `${sinal(var_(a, b))} M-1 · ${sinal(var_(a, c))} ano ant.`;
     const html = [
       kpi("Realizado no mês (C)", moeda(m.arr), liquida(m) + (temOrc
         ? `<span class="cl" title="C = arrecadação comercial (bruta) · L = arrecadação líquida (comercial + desconto), ambas comparadas com o ${F.rf}${m.parcial ? " até a data" : ""}">C: ${sinal(at - 1)} <i>|</i> L: ${sinal((m.arr + (m.desc || 0)) / ref - 1)}</span> vs ${F.rf}${m.parcial ? " até a data" : ""}`
         : semOrc)),
-      kpi(F.rf || "Orçamento", temOrc ? moeda(orc.total) : "—", temOrc ? (m.parcial ? `Até a data: <b>${moeda(orc.ateHoje)}</b>` : "Orçamento do mês") : semOrc),
-      kpi("Atingimento " + (F.rf || ""), temOrc ? pct(at) : "—", temOrc ? (m.parcial ? `Mês inteiro: ${pct(m.arr / orc.total)}` : "Realizado ÷ orçamento") : semOrc, temOrc ? (at >= 1 ? "bom" : "ruim") : ""),
+      kpiDuplo(temOrc ? (at >= 1 ? "bom" : "ruim") : "", [
+        [F.rf || "Orçamento", temOrc ? moeda(orc.total) : "—", temOrc ? (m.parcial ? `Até a data: <b>${moeda(orc.ateHoje)}</b>` : "Orçamento do mês") : semOrc],
+        ["Atingimento", temOrc ? pct(at) : "—", temOrc ? (m.parcial ? `Mês inteiro: ${pct(m.arr / orc.total)}` : "Realizado ÷ orçamento") : ""],
+      ]),
       kpi("Ganho real acumulado", ok(ganho) ? `<span class="${ganho >= 0 ? "pos" : "neg"}">${pctSinal(ganho)}</span>` : "—", `Jan–${modelo.rotuloMes(ym).slice(0, 3)}: ${moeda(ytd)} vs ${moeda(ytdAnt)}`, ok(ganho) ? (ganho >= 0 ? "bom" : "ruim") : ""),
-      kpi("Faturas pagas", inteiro(m.fat), `${sinal(var_(m.fat, ant.comp.fat))} vs M-1 · ${sinal(var_(m.fat, yoy.comp.fat))} vs ano ant.`),
-      kpi("Clientes pagantes", inteiro(m.cli), `${sinal(var_(m.cli, ant.comp.cli))} vs M-1 · ${sinal(var_(m.cli, yoy.comp.cli))} vs ano ant.`),
-      kpi("Economias pagantes", inteiro(m.eco), `${sinal(var_(m.eco, ant.comp.eco))} vs M-1 · ${sinal(var_(m.eco, yoy.comp.eco))} vs ano ant.`),
+      kpi("Faturas pagas", inteiro(m.fat), varios(m.fat, ant.comp.fat, yoy.comp.fat)),
+      kpiDuplo("", [
+        ["Clientes pagantes", inteiro(m.cli), varios(m.cli, ant.comp.cli, yoy.comp.cli)],
+        ["Economias pagantes", inteiro(m.eco), varios(m.eco, ant.comp.eco, yoy.comp.eco)],
+      ]),
     ];
     void det;
     $("#kpis").innerHTML = html.join("");

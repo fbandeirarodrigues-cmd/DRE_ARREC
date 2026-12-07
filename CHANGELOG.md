@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 2.3.0 — 07/12/2026
+- Cards do topo: 5 em vez de 7. RF + Atingimento e Clientes + Economias pagantes juntos, lado a lado.
+
 ## 2.2.0 — 07/12/2026
 - Card "Realizado no mês": delta comercial (C) e líquido (L) lado a lado contra o RF.
 

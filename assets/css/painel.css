@@ -258,3 +258,10 @@ body.modo-pendente .filtros { display:none; }
 .kpi-liq .sem { color:var(--cinza-2); }
 .cl i { font-style:normal; color:var(--cinza-2); margin:0 2px; }
 .cl { white-space:nowrap; }
+/* KPIs: 5 cards, os complementares juntos */
+.kpis { grid-template-columns:1.25fr 1.6fr 1fr 1fr 1.6fr; }
+.kpi.duplo { display:grid; grid-template-columns:1fr 1fr; gap:0; }
+.kpi.duplo > div { min-width:0; }
+.kpi.duplo > div + div { border-left:1px solid var(--cinza-1); padding-left:14px; margin-left:4px; }
+@media (max-width:1280px) { .kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+.kpi.duplo .rot { white-space:nowrap; letter-spacing:.2px; font-size:clamp(9px, 0.7vw, 10.5px); }
