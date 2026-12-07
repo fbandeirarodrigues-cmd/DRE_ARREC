@@ -267,11 +267,11 @@
     const el = $("#barrasMeta");
     if (!temOrc || !m.parcial) { el.innerHTML = ""; return; }
     const p1 = m.arr / orc.ateHoje, p2 = m.arr / orc.total;
-    const rot = F.duMax ? `Até o ${m.du}º dia útil` : `Parcial · 01 a ${diaMes(c.data)} (${m.du} dias úteis)`;
+    const rot = (F.duMax ? `Até o ${m.du}º dia útil` : `Parcial · 01 a ${diaMes(c.data)} (${m.du} dias úteis)`) + ` · realizado ÷ ${F.rf} previsto até a data`;
     el.innerHTML = `
       <div><div class="bm-cab"><span>${rot}</span><span class="num">${moeda(m.arr)} de ${moeda(orc.ateHoje)} · ${pct(p1)}</span></div>
       <div class="bm-trilho"><div class="bm-barra" style="width:${Math.min(100, p1 * 100)}%"></div></div></div>
-      <div><div class="bm-cab"><span>Meta final do mês (${F.rf})</span><span class="num">${moeda(m.arr)} de ${moeda(orc.total)} · ${pct(p2)}</span></div>
+      <div><div class="bm-cab"><span>Meta final do mês · realizado ÷ ${F.rf} do mês inteiro <small class="bm-obs">(o previsto até a data é ${pct(orc.ateHoje / orc.total)} do mês)</small></span><span class="num">${moeda(m.arr)} de ${moeda(orc.total)} · ${pct(p2)}</span></div>
       <div class="bm-trilho"><div class="bm-barra clara" style="width:${Math.min(100, p2 * 100)}%"></div></div></div>`;
   }
 
