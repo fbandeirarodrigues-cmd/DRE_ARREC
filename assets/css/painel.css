@@ -251,3 +251,8 @@ body.modo-pendente .filtros { display:none; }
 @media (max-width:900px) { .cx-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } }
 @media print { .abas { display:none; } }
 .tabela.caixa tbody tr.grupo td { background:var(--azul-mar-sombra) !important; color:#fff !important; }
+.kpi-liq { display:grid; grid-template-columns:auto 1fr; gap:1px 8px; font-size:11.5px; color:var(--cinza-3); padding:1px 0 5px; margin-bottom:4px; border-bottom:1px dashed var(--cinza-1); }
+.kpi-liq > :nth-child(even) { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.kpi-liq b { color:var(--cinza-4); }
+.kpi-liq .vneg { font-weight:700; }
+.kpi-liq .sem { color:var(--cinza-2); }

@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 2.1.0 — 07/12/2026
+- Card "Realizado no mês": arrecadação líquida e desconto aplicado logo abaixo do valor.
+
 ## 2.0.0 — 07/12/2026
 - Abas do relatório: DRE, DRE mês a mês, Receita e Drivers comerciais (aguardando o relatório de DRE/faturamento), **Caixa** e **Arrecadação**.
 - Nova aba **Caixa | Arrecadação**: mês e acumulado, realizado × RF, desvio R$ e %, troca LESTE/INTERIOR e RF.
