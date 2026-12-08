@@ -60,6 +60,7 @@
       return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes));
     } catch (e) { return s; }
   };
+  const mesSeg = (ym) => { let [a, m] = ym.split("-").map(Number); m++; if (m > 12) { m = 1; a++; } return `${a}-${p2(m)}`; };
   const mesAnt = (ym) => { let [a, m] = ym.split("-").map(Number); m--; if (!m) { m = 12; a--; } return `${a}-${p2(m)}`; };
   const supDe = (s) => { const n = norm(s); return n === "leste" ? "LESTE" : n === "interior" || n === "lagos" ? "INTERIOR" : null; };
   const nomeArq = (c) => String(c).replace(/\\/g, "/").split("/").pop();
@@ -335,8 +336,9 @@
     const L = res && res.top[sup] && res.top[sup][mes];
     return L ? L.slice(0, n || 5) : null;
   }
-  // hoje: "aaaa-mm-dd". Faturas das referências M-1 e M vencidas até ontem (vencimento < hoje) e SEM pagamento
-  // daquela referência com crédito em M-1 ou em M. O valor do cliente é a soma dessas faturas em aberto.
+  // hoje: "aaaa-mm-dd". Débito vencido em aberto: faturas das referências M-1 e M (Fatura de ciclo) vencidas até
+  // ontem e SEM pagamento daquela referência em nenhum Acomp. de Arrecadação lido (crédito em qualquer mês até hoje).
+  // O valor do cliente é a soma dessas faturas em aberto.
   function naoPagantes(res, sup, mes, hoje, n) {
     if (!res) return null;
     const refs = [mesAnt(mes), mes];
@@ -344,13 +346,15 @@
     const out = [];
     for (const [l, c] of Object.entries(res.cand)) {
       if (c.s !== sup) continue;
-      const pago = (r) => refs.some((m) => c.pg.includes(`${r}@${m}`));
+      const pago = (r) => c.pg.some((k) => k.startsWith(r + "@") && k.slice(-7) <= hoje.slice(0, 7));
       const venc = refs.filter((r) => c.ft[r] && c.ft[r][0] > 0.5 && c.ft[r][1] && c.ft[r][1] < hoje && !pago(r));
       if (!venc.length) continue;
       out.push({ l: +l, n: c.n, c: c.c, k: c.k, v: venc.reduce((a, r) => a + c.ft[r][0], 0), f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])) });
     }
     out.sort((a, b) => b.v - a.v);
-    const faltamArr = refs.filter((m) => !(res.mesesArr || []).includes(m));
+    // arrecadação necessária: de M-1 até o mês de hoje (pagamentos feitos depois do mês analisado também contam)
+    const precisa = []; for (let m = refs[0]; m <= hoje.slice(0, 7); m = mesSeg(m)) precisa.push(m);
+    const faltamArr = precisa.filter((m) => !(res.mesesArr || []).includes(m));
     return { lista: out.slice(0, n || 5), total: out.length, refs, faltam, faltamArr };
   }
 

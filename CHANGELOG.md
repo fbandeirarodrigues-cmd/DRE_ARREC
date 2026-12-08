@@ -11,6 +11,11 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.8.2 — 08/12/2026
+- One Page, Top 5 inadimplentes = **débito vencido em aberto hoje**: fatura das referências M-1 e M vencida até ontem
+  e sem pagamento daquela referência em nenhum Acomp. de Arrecadação lido (crédito em qualquer mês até hoje).
+  Nos meses anteriores, quem pagou depois sai da lista.
+
 ## 3.8.1 — 08/12/2026
 - One Page, regra do Top 5 inadimplentes ajustada: faturas das referências M-1 e M **vencidas até ontem** (qualquer
   data de vencimento) e **sem pagamento daquela referência** com crédito em M-1 ou M. A conta é por fatura: o cliente
