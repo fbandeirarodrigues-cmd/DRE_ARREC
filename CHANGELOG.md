@@ -12,6 +12,7 @@ ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia 
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
 ## 3.8.3 — 08/12/2026
+- Versão congelada em `versoes/v3.8-onepage/` (One Page Arrecadação com Top 5 pagantes e inadimplentes).
 - Fatura de ciclo: linhas com ";" dentro do endereço (arquivo sem aspas) eram descartadas porque as colunas
   saíam do lugar; agora são realinhadas e entram na conta dos inadimplentes.
 
