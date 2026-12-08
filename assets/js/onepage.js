@@ -23,7 +23,7 @@
   const semana = (d) => SEM[new Date(d + "T12:00:00Z").getUTCDay()];
   const mesAbrev = (ym) => `${MESES[+ym.slice(5, 7) - 1]}./${ym.slice(2, 4)}`;
   const ultimoDia = (ym) => { const [a, m] = ym.split("-").map(Number); return `${ym}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, "0")}`; };
-  const FONTE_G = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  const FONTE_G = "Arial, Helvetica, sans-serif"; // tipografia Águas do Rio: Arial
   const SANFONA = new Map(); // "SUP|aaaa-mm" -> semanas abertas
   const somaMes = (ym, n) => { let [a, m] = ym.split("-").map(Number); m += n; while (m < 1) { m += 12; a--; } while (m > 12) { m -= 12; a++; } return `${a}-${String(m).padStart(2, "0")}`; };
 
@@ -35,7 +35,8 @@
     const o = ctx.orcRef(f, rf, ym), temOrc = M.orcamentoDisponivel(f) && rf && o.total != null;
     const ref = temOrc ? o.ateHoje : null, dRef = temOrc ? m.arr / ref - 1 : null;
     const ymAnt = somaMes(ym, -1), mAnt = M.mensal(f, ymAnt), oAnt = ctx.orcRef(f, rf, ymAnt);
-    const titulo = `${sup}: ${parcial ? "ARRECADAÇÃO DIÁRIA" : "FECHAMENTO DO MÊS"} – ${dm(dataRef)}/${dataRef.slice(2, 4)}`;
+    const nomeSup = sup.charAt(0) + sup.slice(1).toLowerCase();
+    const titulo = `${esc(nomeSup)}: <em>${parcial ? "Arrecadação diária" : "Fechamento do mês"}</em> – ${dm(dataRef)}/${dataRef.slice(2, 4)}`;
 
     // RFs do ano com orçamento no mês
     const rfs = M.rfsDoAno(sup, ym.slice(0, 4)).map((x) => x.rf).filter((r) => ctx.orcRef(f, r, ym).total != null).reverse();
@@ -101,8 +102,8 @@
         <button type="button" class="btn-op" id="opImprimir">🖨 Imprimir / salvar PDF</button>
       </div>
       <article class="op-pagina">
-        <header class="op-tit"><h1>${esc(titulo)}</h1></header>
-        <div class="op-sec"><span>➤ ARRECADAÇÃO</span><small>${MESES_L[+ymAnt.slice(5, 7) - 1]}/${ymAnt.slice(2, 4)}: ${mi(mAnt.arr)}${oAnt.total != null && temOrc ? ` (<span class="op-${mAnt.arr / oAnt.total - 1 >= 0 ? "pos" : "neg"}">${pctS(mAnt.arr / oAnt.total - 1)}</span> vs ${esc(rf)})` : ""}</small></div>
+        <header class="op-tit"><h1>${titulo}</h1></header>
+        <div class="op-sec"><span>➤ Arrecadação</span><small>${MESES_L[+ymAnt.slice(5, 7) - 1]}/${ymAnt.slice(2, 4)}: ${mi(mAnt.arr)}${oAnt.total != null && temOrc ? ` (<span class="op-${mAnt.arr / oAnt.total - 1 >= 0 ? "pos" : "neg"}">${pctS(mAnt.arr / oAnt.total - 1)}</span> vs ${esc(rf)})` : ""}</small></div>
         <section class="op-hero">
           <div class="op-hero-l"><div class="op-rot">Realizado ${parcial ? "até " + dm(dataRef) : "no mês"}</div><div class="op-hero-v">${mi(m.arr)}</div></div>
           <div class="op-hero-r"><div class="op-hero-p">${seta(dRef)}</div>${temOrc ? `<div class="op-hero-n">vs ${esc(rf)} ${parcial ? "no período" : "no mês"}: ${mi(m.arr - ref)} (meta ${mi(ref)})</div>` : `<div class="op-hero-n">Sem orçamento ${esc(rf || "")} neste mês</div>`}</div>
@@ -119,8 +120,8 @@
         <div class="op-cmps">${comp}</div>
         <div class="op-sec2"><b>Top 5 pagantes e inadimplentes</b></div>
         <div class="op-tops">
-          <div class="op-top bom"><div class="op-top-c">MAIORES PAGANTES – ${mesAbrev(ym).toUpperCase()}${parcial ? ` (ATÉ ${dm(dataRef)})` : ""}</div><ol>${topP}</ol></div>
-          <div class="op-top ruim"><div class="op-top-c">MAIORES INADIMPLENTES – ${refsNp.toUpperCase()}</div><ol>${topN}</ol></div>
+          <div class="op-top bom"><div class="op-top-c">Maiores pagantes – ${mesAbrev(ym)}${parcial ? ` (até ${dm(dataRef)})` : ""}</div><ol>${topP}</ol></div>
+          <div class="op-top ruim"><div class="op-top-c">Maiores inadimplentes – ${refsNp}</div><ol>${topN}</ol></div>
         </div>
         <footer class="op-fonte">${fonte}</footer>
       </article>`;

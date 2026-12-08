@@ -1,6 +1,6 @@
 # DRE_ARREC
 
-Abas: **DRE**, **DRE mês a mês** e **Receita** (CSVs do BI na pasta `DRE_ARREC/DRE - BI`: `DRE_LESTE_MM.AA.csv`, `DRE_INTERIOR_MM.AA.csv`, mais a planilha do RF), **Caixa** e **Arrecadação** (planilha Arrecadação Diária). Drivers comerciais ainda não foi construída. Versões: veja `CHANGELOG.md`.
+Abas: **DRE**, **DRE mês a mês** e **Receita** (CSVs do BI na pasta `DRE_ARREC/DRE - BI`: `DRE_LESTE_MM.AA.csv`, `DRE_INTERIOR_MM.AA.csv`, mais a planilha do RF), **Caixa**, **Arrecadação** e **One Page Arrecadação** (planilha Arrecadação Diária; Top 5 com as bases da pasta HTML_ANL_PG). Versões: veja `CHANGELOG.md`.
 Painel de acompanhamento da arrecadação (SCAE) e, depois, da DRE (Power BI) · Águas do Rio · Superintendência Leste.
 
 ## Dashboard de Arrecadação (`index.html`)

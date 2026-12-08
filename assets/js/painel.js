@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.6.2";
+  const VERSAO_PAINEL = "3.7.0";
   const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
@@ -439,15 +439,15 @@
 
   // ---------------- render ----------------
   // ---------------- abas ----------------
-  const PENDENTES = {
-    drivers: ["Drivers comerciais", "relatório de DRE"],
-  };
+  const PENDENTES = {};
   $("#abas").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-aba]");
     if (b && b.dataset.aba !== F.aba) { F.aba = b.dataset.aba; salvaFiltros(); render(); window.scrollTo({ top: 0 }); }
   });
   const ABAS_DRE = ["dre", "dremes", "receita"];
   function aplicarAba() {
+    // aba salva que não existe mais (ex.: "drivers", retirada na 3.7.0) volta para Arrecadação
+    if (F.aba && !document.querySelector(`#abas button[data-aba="${F.aba}"]`)) F.aba = "arrecadacao";
     const aba = F.aba || "arrecadacao", pend = PENDENTES[aba];
     document.querySelectorAll("#abas button").forEach((b) => { b.classList.toggle("ativo", b.dataset.aba === aba); b.setAttribute("aria-selected", b.dataset.aba === aba); });
     $("#abaArrec").hidden = aba !== "arrecadacao";
@@ -821,7 +821,7 @@
     if (!cli.res && cli.estado !== "lendo" && cli.estado !== "erro") carregarClientes();
     const f = { sup: F.sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null };
     const E = window.__BASE_EMBUTIDA;
-    $("#titulo").textContent = `${F.sup} · OnePage de Arrecadação`;
+    $("#titulo").textContent = `${F.sup} · One Page Arrecadação`;
     // OnePage: RF próprio; padrão = o mais recente com orçamento no mês (ex.: RF3T26)
     const rfsOp = modelo.rfsDoAno(F.sup, F.ym.slice(0, 4)).map((x) => x.rf);
     const comOrc = rfsOp.filter((r) => orcRef(f, r, F.ym).total != null);

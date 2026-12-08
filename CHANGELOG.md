@@ -11,6 +11,12 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.7.0 — 08/12/2026
+- Aba "OnePage" passa a se chamar **One Page Arrecadação**; a aba **Drivers comerciais** saiu do painel.
+- One Page: tipografia do guia Águas do Rio: Arial (negrito em títulos e subtítulos), destaque do título em
+  Georgia itálico ("Leste: *Arrecadação diária* – 08/12/26") e sem textos em maiúsculas (só siglas).
+- One Page: valor realizado da arrecadação em negrito.
+
 ## 3.6.2 — 08/12/2026
 - OnePage: título do mês em andamento passa a ser "ARRECADAÇÃO DIÁRIA" (o mês fechado continua "FECHAMENTO DO MÊS").
 
