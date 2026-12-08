@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.7.1";
+  const VERSAO_PAINEL = "3.7.2";
   const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
@@ -215,7 +215,9 @@
   }
   function mostrarBase(base, manterSelecao) {
     baseAtual = base;
-    modelo = window.Modelo.criar(base);
+    // mês corrente travado em hoje (no HTML independente, o "hoje" de quando foi gerado)
+    const E = window.__BASE_EMBUTIDA;
+    modelo = window.Modelo.criar(base, { hoje: E && E.hoje ? E.hoje : isoLocal(new Date()) });
     window.__baseNova = !manterSelecao;
     mostrarPainel();
     prepararFiltros();

@@ -18,7 +18,9 @@
   const ordemRF = (rf) => { const m = /RF(\d)T(\d\d)/.exec(rf); return m ? +m[2] * 10 + +m[1] : 0; };
   const mediana = (a) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
-  function criar(base) {
+  // opcoes.hoje ("aaaa-mm-dd"): o corte nunca passa de hoje (créditos com data futura na planilha ficam de fora).
+  function criar(base, opcoes = {}) {
+    const HOJE = opcoes.hoje || null;
     // ---------- prepara linhas ----------
     const parse = (linhas, comDia) => Object.entries(linhas).map(([k, v]) => {
       const p = k.split("|");
@@ -65,7 +67,8 @@
       if (cortes[sup]) return cortes[sup];
       const porDia = {};
       for (const r of ARREC) if (r.sup === sup) { const a = porDia[r.data] || (porDia[r.data] = { v: 0, du: r.du }); a.v += r.v[0]; }
-      const datas = Object.keys(porDia).sort();
+      const todas = Object.keys(porDia).sort(), ateHoje = HOJE ? todas.filter((d) => d <= HOJE) : todas;
+      const datas = ateHoje.length ? ateHoje : todas;
       const porMes = {};
       for (const d of datas) (porMes[d.slice(0, 7)] = porMes[d.slice(0, 7)] || []).push(porDia[d].v);
       let ult = datas[datas.length - 1];

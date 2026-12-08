@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.7.2 — 08/12/2026
+- Mês corrente **travado em hoje**: créditos com data futura na planilha (ex.: 09/12 vista em 08/12) ficam de fora
+  em todas as abas de arrecadação (Arrecadação, Caixa e One Page). No HTML independente vale o dia em que foi gerado.
+
 ## 3.7.1 — 08/12/2026
 - One Page: as Faturas de ciclo no formato novo (sem a linha "sep=;", sem aspas, referência "set/26" e vencimento
   "dd/mm/aaaa") passam a ser lidas; o BOM no início do arquivo não atrapalha mais o nome da primeira coluna.
