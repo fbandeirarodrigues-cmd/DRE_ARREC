@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.6.2 — 08/12/2026
+- OnePage: título do mês em andamento passa a ser "ARRECADAÇÃO DIÁRIA" (o mês fechado continua "FECHAMENTO DO MÊS").
+
 ## 3.6.1 — 08/12/2026
 - OnePage: o RF mais recente (ex.: **RF3T26**) é o padrão e o primeiro card; cards e botões do mais novo para o mais antigo.
 - OnePage: fonte trocada (Segoe UI, sem serifa e sem itálico no título).

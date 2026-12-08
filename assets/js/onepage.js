@@ -35,7 +35,7 @@
     const o = ctx.orcRef(f, rf, ym), temOrc = M.orcamentoDisponivel(f) && rf && o.total != null;
     const ref = temOrc ? o.ateHoje : null, dRef = temOrc ? m.arr / ref - 1 : null;
     const ymAnt = somaMes(ym, -1), mAnt = M.mensal(f, ymAnt), oAnt = ctx.orcRef(f, rf, ymAnt);
-    const titulo = `${sup}: ${parcial ? "ACOMPANHAMENTO DIÁRIO" : "FECHAMENTO DO MÊS"} – ${dm(dataRef)}/${dataRef.slice(2, 4)}`;
+    const titulo = `${sup}: ${parcial ? "ARRECADAÇÃO DIÁRIA" : "FECHAMENTO DO MÊS"} – ${dm(dataRef)}/${dataRef.slice(2, 4)}`;
 
     // RFs do ano com orçamento no mês
     const rfs = M.rfsDoAno(sup, ym.slice(0, 4)).map((x) => x.rf).filter((r) => ctx.orcRef(f, r, ym).total != null).reverse();
