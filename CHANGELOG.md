@@ -11,6 +11,15 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.6.0 — 08/12/2026
+- Nova aba **OnePage** (relatório de uma página, A4 retrato para imprimir/PDF), por superintendência e mês:
+  realizado vs RF, barras de parcial e meta, cartões dos RFs, tabela semanal/diária, gráfico diário com deltas
+  e comparação com o mês anterior no mesmo número de dias úteis (arrecadação, pagantes, faturas, economias).
+- **Top 5 pagantes**: soma do valor autenticado dos pagamentos quitados com crédito no mês ("Acomp. de Arrecadação").
+- **Top 5 inadimplentes**: carteiras 1. Empresarial, 3. Público, 5. MCMV e 7. Privado (Base_Mat), faturas das
+  referências M e M-1 ("Fatura de ciclo MM-AAAA") vencidas até ontem e sem pagamento.
+- Bases por cliente lidas da pasta `HOST_BASES\HTML_ANL_PG`, com cache no navegador. Em teste com os dados oficiais.
+
 ## 3.5.1 — 08/12/2026
 - Projeção da Receita em **Turquesa Rio** (#17E3CB) no lugar do laranja, que lembrava resultado negativo.
 
