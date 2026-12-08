@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.1.1 — 08/12/2026
+- Nota de rodapé nas abas DRE e DRE mês a mês (Cancelamentos e Faturamento Líquido): cancelamento em massa de set/2026,
+  não previsto no orçamento, com o valor de cada superintendência. Novos eventos entram na lista `EVENTOS` de `assets/js/dre.js`.
+
 ## 3.1.0 — 08/12/2026
 - DRE lê o orçamento da planilha **RF3T26** (`DRE - BI/i. RF3T26 AdR - RECEITA_*.xlsx`): aba CONSOLIDAÇÃO_DRE,
   **moeda Nominal**, superintendência Leste/Interior; orça de out/2026 a dez/2031. O RF3T26 aparece nos botões de RF.

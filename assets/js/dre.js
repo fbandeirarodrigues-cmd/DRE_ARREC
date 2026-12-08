@@ -13,6 +13,12 @@
 (function (raiz) {
   "use strict";
 
+  // Eventos conhecidos que explicam desvios fora do comum (nota no rodapé). O valor vem dos dados.
+  // afeta: indicadores em que a nota aparece na aba DRE mês a mês.
+  const EVENTOS = [
+    { ym: "2026-09", k: "Cancelamentos", afeta: ["Cancelamentos", "Faturamento Líquido"],
+      titulo: "cancelamento em massa", texto: "não previsto no orçamento. Puxa o acumulado de Cancelamentos e do Faturamento Líquido." },
+  ];
   const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
   const rotuloMes = (ym) => MESES[+ym.slice(5, 7) - 1] + "/" + ym.slice(0, 4);
   const ordemRF = (rf) => { const m = /RF(\d)T(\d\d)/.exec(rf); return m ? +m[2] * 10 + +m[1] : 0; };
@@ -291,6 +297,14 @@
     };
   }
 
+  function notasEventos(modelo, sup, ano, ym, ind) {
+    return EVENTOS.filter((e) => e.ym.startsWith(ano) && e.ym <= ym && (!ind || e.afeta.includes(ind)))
+      .map((e) => {
+        const v = modelo.mes(sup, null, e.k, e.ym).r;
+        return v == null ? "" : `<b>${rotuloMes(e.ym)}:</b> ${esc(e.titulo)} de ${v < 0 ? "-" : ""}R$ ${N1.format(Math.abs(v) / 1e6)} Mi no ${esc(sup)}, ${esc(e.texto)}`;
+      }).filter(Boolean);
+  }
+
   function renderDRE(el, modelo, est, aoMudar) {
     const { sup, rf, ym } = est, ano = ym.slice(0, 4);
     const ms = modelo.meses(sup).filter((m) => m.startsWith(ano));
@@ -310,6 +324,7 @@
     const notas = [
       ini > ano + "-01" ? `O ${rf} orça a partir de ${rotuloMes(ini)}: nos meses anteriores o realizado vale como meta.` : "",
       "Volume médio (m³/economia) e tarifa média (R$/m³) recalculados a partir do volume, economias e faturamento. No acumulado, economias = média do período.",
+      ...notasEventos(modelo, sup, ano, ym),
       faltou || semOrcMes ? `* Sem orçado no ${rf}, o realizado vale como meta (desvio zero nesses meses).` : "",
     ].filter(Boolean);
     el.innerHTML = `
@@ -356,7 +371,7 @@
           <colgroup><col class="c-mes"><col span="4"><col class="c-ating"></colgroup>
           <thead><tr><th class="c-mes">Mês</th><th>Orçado ${esc(rf)}</th><th>Realizado</th><th>Desvio</th><th>Desvio %</th><th>Atingimento</th></tr></thead>
           <tbody>${linhas}<tr class="total"><td class="c-mes">Acumulado${a.faltou ? " *" : ""}</td><td>${fmt(d.t, a.o)}</td><td>${fmt(d.t, a.r)}</td>${da}${pa}<td>${barra(a.r, a.o)}</td></tr></tbody></table></div>
-        <div class="dica dre-nota">${[a.faltou || ms.some((m) => modelo.mes(sup, rf, ind, m).semOrc) ? `* Meses sem orçado no ${esc(rf)}${ini > ano + "-01" ? ` (antes de ${rotuloMes(ini)})` : ""} usam o realizado como meta: desvio zero nesses meses.` : ""].filter(Boolean).join("<br>")}</div>
+        <div class="dica dre-nota">${[...notasEventos(modelo, sup, ano, ym, ind), a.faltou || ms.some((m) => modelo.mes(sup, rf, ind, m).semOrc) ? `* Meses sem orçado no ${esc(rf)}${ini > ano + "-01" ? ` (antes de ${rotuloMes(ini)})` : ""} usam o realizado como meta: desvio zero nesses meses.` : ""].filter(Boolean).join("<br>")}</div>
       </section>`;
     el.querySelectorAll(".chips").forEach((c) => {
       c.onclick = (e) => {
