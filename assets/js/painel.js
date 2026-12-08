@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.2.0";
+  const VERSAO_PAINEL = "3.3.0";
   const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
@@ -251,7 +251,8 @@
     const itens = checkBases();
     const pior = itens.some((x) => x.estado === "velha") ? "velha" : itens.some((x) => x.estado !== "ok") ? "atencao" : "ok";
     const acoes = itens.filter((x) => x.estado === "velha" || x.estado === "atencao").map((x) => x.nome);
-    const titulo = pior === "ok" ? "Bases em dia ✓" : `Atualizar: ${acoes.join(", ")}`;
+    const faltam = itens.filter((x) => x.estado === "falta").map((x) => x.nome);
+    const titulo = pior === "ok" ? "Bases em dia ✓" : [acoes.length ? `Atualizar: ${acoes.join(", ")}` : "", faltam.length ? `Não carregada: ${faltam.join(", ")}` : ""].filter(Boolean).join(" · ");
     el.className = "frescor " + pior;
     el.innerHTML = `<b class="fr-tit">${esc(titulo)}</b>` + itens.map((x) =>
       `<span class="fr-item ${x.estado}" title="${esc(x.dica)}"><i></i><b>${esc(x.nome)}</b><em>${esc(x.freq)}</em>${x.texto ? `<span>${esc(x.texto)}</span>` : ""}${x.alerta ? `<strong>${esc(x.alerta)}</strong>` : ""}</span>`).join("")
@@ -402,18 +403,19 @@
   // ---------------- render ----------------
   // ---------------- abas ----------------
   const PENDENTES = {
-    receita: ["Receita", "relatório de faturamento"], drivers: ["Drivers comerciais", "relatório de DRE"],
+    drivers: ["Drivers comerciais", "relatório de DRE"],
   };
   $("#abas").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-aba]");
     if (b && b.dataset.aba !== F.aba) { F.aba = b.dataset.aba; salvaFiltros(); render(); window.scrollTo({ top: 0 }); }
   });
+  const ABAS_DRE = ["dre", "dremes", "receita"];
   function aplicarAba() {
     const aba = F.aba || "arrecadacao", pend = PENDENTES[aba];
     document.querySelectorAll("#abas button").forEach((b) => { b.classList.toggle("ativo", b.dataset.aba === aba); b.setAttribute("aria-selected", b.dataset.aba === aba); });
     $("#abaArrec").hidden = aba !== "arrecadacao";
     $("#abaCaixa").hidden = aba !== "caixa";
-    const ehDre = aba === "dre" || aba === "dremes";
+    const ehDre = ABAS_DRE.includes(aba);
     $("#abaDre").hidden = !ehDre;
     // abas de arrecadação sem a planilha carregada (ex.: só a DRE foi lida)
     const semArrec = !modelo && (aba === "arrecadacao" || aba === "caixa");
@@ -444,13 +446,13 @@
     };
     $("#titulo").textContent = `${est.sup} · DRE Comercial e Receita`;
     window.DRE.renderControles($("#dreControles"), dre, est, muda);
-    (aba === "dre" ? window.DRE.renderDRE : window.DRE.renderMesAMes)($("#dreConteudo"), dre, est, muda);
+    ({ dre: window.DRE.renderDRE, dremes: window.DRE.renderMesAMes, receita: window.DRE.renderReceita })[aba]($("#dreConteudo"), dre, est, muda);
   }
 
   function render() {
     if (!modelo && !dre) return;
     const aba = aplicarAba();
-    if ((aba === "dre" || aba === "dremes") && dre) { renderFrescor(); renderDREAba(aba); return; }
+    if (ABAS_DRE.includes(aba) && dre) { renderFrescor(); renderDREAba(aba); return; }
     if (!modelo || !F.ym) { renderFrescor(); return; }
     if (aba === "caixa") { renderFrescor(); renderCaixa(); return; }
     if (aba !== "arrecadacao") { renderFrescor(); return; }

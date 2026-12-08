@@ -11,6 +11,14 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.3.0 — 08/12/2026
+- Aba **Receita** (mesma base da DRE): cards do acumulado (bruto, líquido, direto, indireto) com desvio contra o RF;
+  receita líquida mês a mês (orçado × realizado, desvio % do mês acima das barras); leitura executiva montada com os
+  números da base (água e esgoto abertos em economias, volume e tarifa; indireto; cancelamentos; pior mês);
+  eventos relevantes; composição do desvio líquido (direto + indireto + cancelamentos).
+- Check de bases: arquivo não carregado aparece como "Não carregada" no título.
+- Percentuais muito próximos de zero aparecem como 0,0% (sem "-0,0%" em vermelho).
+
 ## 3.2.0 — 08/12/2026
 - Check de bases no topo: **um item por arquivo** (Arrecadação, DRE Leste, DRE Interior, Orçamento RF), com a regra de cada um:
   - Arrecadação: **diária**. Salva no dia útil de hoje = em dia; 1 dia útil de atraso = "atualizar hoje" (amarelo); 2 ou mais = vermelho.

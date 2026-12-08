@@ -263,7 +263,7 @@
     if (t === "tar") return `${s}R$ ${N2.format(a)}`;
     return s + N0.format(a);
   }
-  const pctS = (v) => (ok(v) ? (v >= 0 ? "+" : "") + N1.format(v * 100) + "%" : "—");
+  const pctS = (v) => (!ok(v) ? "—" : Math.abs(v) < 0.0005 ? "0,0%" : (v > 0 ? "+" : "") + N1.format(v * 100) + "%");
   // desvio relativo sobre o orçado em módulo: o sinal acompanha o desvio em R$ (positivo = favorável), inclusive em linhas negativas como Cancelamentos
   const relativo = (r, o) => (ok(r) && ok(o) && o !== 0 ? (r - o) / Math.abs(o) : null);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -382,6 +382,108 @@
     });
   }
 
-  raiz.DRE = { criar, extrairRF, nomeRF, numero, linhasCsv, renderControles, renderDRE, renderMesAMes };
+
+  // ---------- aba Receita ----------
+  // Visão executiva da receita a partir da mesma DRE do BI: cards do acumulado, receita líquida mês a mês,
+  // leitura automática (frases montadas com os números da base), eventos e composição do desvio.
+  const mi = (v, delta) => (ok(v) ? `${v < 0 ? "-" : delta && v > 0 ? "+" : ""}R$ ${N1.format(Math.abs(v) / 1e6)} Mi` : "—");
+  const classe = (d) => (!ok(d) || Math.abs(d) < 1e-9 ? "neutro" : d > 0 ? "bom" : "ruim");
+
+  function renderReceita(el, modelo, est, aoMudar) {
+    const { sup, rf, ym } = est, ano = ym.slice(0, 4);
+    const ac = (k) => modelo.acumulado(sup, rf, k, ym);
+    const ms = modelo.meses(sup).filter((m) => m.startsWith(ano));
+    const ate = ms.filter((m) => m <= ym);
+    const periodo = `Jan a ${rotuloMes(ym)}`;
+
+    // cards
+    const KPIS = [["Faturamento Bruto", "Faturamento bruto"], ["Faturamento Líquido", "Faturamento líquido"],
+      ["Faturamento Direto", "Faturamento direto"], ["Faturamento Indireto", "Faturamento indireto"]];
+    let faltou = false;
+    const cards = KPIS.map(([k, nome]) => {
+      const a = ac(k), d = ok(a.r) && ok(a.o) ? a.r - a.o : null, p = relativo(a.r, a.o);
+      if (a.faltou) faltou = true;
+      return `<div class="kpi rc-kpi ${classe(d)}"><div class="rot">${nome} · acumulado</div><div class="val">${mi(a.r)}</div>
+        <div class="rc-delta ${classe(d)}">${pctS(p)} vs ${esc(rf)} <span>(${mi(d, true)})</span></div>
+        <div class="det">Orçado: ${mi(a.o)}${a.faltou ? "*" : ""}</div></div>`;
+    }).join("");
+
+    // leitura executiva
+    const var_ = (k) => { const a = ac(k); return { a, d: ok(a.r) && ok(a.o) ? a.r - a.o : null, p: relativo(a.r, a.o) }; };
+    const L = var_("Faturamento Líquido"), I = var_("Faturamento Indireto"), C = var_("Cancelamentos");
+    const frases = [];
+    frases.push({ c: classe(L.d), t: "Receita líquida acumulada", x: `${mi(L.a.r)}, desvio de ${pctS(L.p)} (${mi(L.d, true)}) frente ao ${esc(rf)}.` });
+    for (const [nome, rs, vol, eco, tar] of [["Água", "Diretas Água", "Volume - Água", "Economias - Água", "Tarifa Média - Água"],
+      ["Esgoto", "Diretas - Esgoto", "Volume - Esgoto", "Economias - Esgoto", "Tarifa Média - Esgoto"]]) {
+      const R = var_(rs), V = var_(vol), E = var_(eco), T = var_(tar);
+      const tit = !ok(R.d) || Math.abs(R.d) < 1 ? `${nome}: receita direta no orçado` : R.d < 0 ? `${nome} pressiona a receita direta` : `${nome} sustenta a receita direta`;
+      frases.push({ c: classe(R.d), t: tit, x: `Receita direta de ${nome.toLowerCase()} em ${pctS(R.p)} (${mi(R.d, true)}): economias ${pctS(E.p)}, volume ${pctS(V.p)} e tarifa média ${pctS(T.p)}.` });
+    }
+    frases.push({ c: classe(I.d), t: "Faturamento indireto", x: `Acumulado em ${pctS(I.p)}, equivalente a ${mi(I.d, true)} versus orçamento.` });
+    if (ok(C.d) && Math.abs(C.d) >= 1e5) frases.push({ c: classe(C.d), t: "Cancelamentos", x: `${mi(C.a.r)} no acumulado, ${mi(C.d, true)} versus orçamento (${pctS(C.p)}).` });
+    // mês de maior desvio negativo na receita líquida (só meses com orçado no RF)
+    const mesesL = ate.map((m) => ({ m, v: modelo.mes(sup, rf, "Faturamento Líquido", m) })).filter((x) => !x.v.semOrc && ok(x.v.r) && ok(x.v.o));
+    const pior = mesesL.map((x) => ({ ...x, p: relativo(x.v.r, x.v.o) })).sort((a, b) => a.p - b.p)[0];
+    if (pior) frases.push({ c: pior.p < 0 ? "alerta" : "bom", t: pior.p < 0 ? "Mês de maior desvio na receita líquida" : "Todos os meses no orçado ou acima",
+      x: pior.p < 0 ? `${rotuloMes(pior.m)}: ${pctS(pior.p)}, com realizado de ${mi(pior.v.r)} contra ${mi(pior.v.o)} orçado.` : `Menor desvio em ${rotuloMes(pior.m)}: ${pctS(pior.p)}.` });
+
+    // eventos
+    const evs = EVENTOS.filter((e) => e.ym.startsWith(ano) && e.ym <= ym).map((e) => {
+      const v = modelo.mes(sup, null, e.k, e.ym).r;
+      return v == null ? "" : `<div class="rc-evento"><span class="rc-ev-ic" aria-hidden="true">i</span><div><b>Evento relevante | ${esc(e.titulo[0].toUpperCase() + e.titulo.slice(1))} (${rotuloMes(e.ym).toLowerCase()})</b>
+        <p>${esc(rot(modelo.DEF[semAcento(e.k)]))} de ${mi(v)} em ${rotuloMes(e.ym)} no ${esc(sup)}, ${esc(e.texto)}</p></div></div>`;
+    }).join("");
+
+    // composição do desvio da receita líquida
+    const D = var_("Faturamento Direto");
+    const partes = [["Faturamento direto", D.d], ["Faturamento indireto", I.d], ["Cancelamentos", C.d]];
+    const comp = partes.map(([n, d]) => `<div class="rc-bloco ${classe(d)}"><div class="rot">${n}</div><div class="val">${mi(d, true)}</div>
+        <div class="det">Realizado menos ${esc(rf)}</div><div class="rc-part">Participação no desvio líquido: <b>${ok(d) && L.d ? N1.format((d / L.d) * 100) + "%" : "—"}</b></div></div>`).join("")
+      + `<div class="rc-bloco total ${classe(L.d)}"><div class="rot">Desvio líquido consolidado</div><div class="val">${mi(L.d, true)}</div>
+        <div class="det">Faturamento líquido realizado menos orçamento</div><div class="rc-part">Bruto ${mi(var_("Faturamento Bruto").d, true)} + cancelamentos ${mi(C.d, true)}</div></div>`;
+
+    const semOrcMeses = ate.filter((m) => modelo.mes(sup, rf, "Faturamento Líquido", m).semOrc);
+    el.innerHTML = `
+      <section class="cartao rc-topo">
+        <div class="cab"><div><h2>Receita</h2><div class="dica">Acumulado de ${periodo} · ${esc(sup)} · contra ${esc(rf)}</div></div></div>
+        <div class="chips" role="group" aria-label="Até o mês">${chips(ms.map((m) => [m, rotuloMes(m)]), ym, "ym")}</div>
+      </section>
+      <div class="rc-kpis">${cards}</div>
+      <div class="rc-grade">
+        <section class="cartao"><div class="cab"><div><h2>Receita líquida mensal</h2><div class="dica">Orçado ${esc(rf)} × realizado, em R$ milhões · ▲▼ desvio % do mês</div></div></div>
+          <div class="rc-graf"><canvas id="gReceita" role="img" aria-label="Receita líquida mensal, orçado e realizado"></canvas></div></section>
+        <section class="cartao"><div class="cab"><div><h2>Leitura executiva</h2><div class="dica">Frases montadas com os números da própria base</div></div></div>
+          <div class="rc-leitura">${frases.map((f) => `<div class="rc-ins ${f.c}"><b>${f.t}</b><p>${f.x}</p></div>`).join("")}</div></section>
+      </div>
+      ${evs}
+      <section class="cartao"><div class="cab"><div><h2>Composição do desvio de receita</h2><div class="dica">Quanto cada bloco explica do desvio do faturamento líquido no acumulado</div></div></div>
+        <div class="rc-comp">${comp}</div></section>
+      <div class="dica dre-nota">Fonte: ${esc(Object.values(modelo.meta.nomes || {}).join(" e ") || "DRE do BI")}${modelo.extras.some((e) => e.rf === rf) ? ` e planilha do ${esc(rf)} (moeda nominal)` : ""}. Valores acumulados de ${periodo}.
+        ${faltou || semOrcMeses.length ? `<br>* Sem orçado no ${esc(rf)}${semOrcMeses.length ? ` (${semOrcMeses.map((m) => MESES[+m.slice(5, 7) - 1]).join(", ")})` : ""}, o realizado vale como meta: desvio zero nesses meses.` : ""}</div>`;
+
+    el.querySelector(".chips").onclick = (e) => { const b = e.target.closest("button"); if (b && b.dataset.ym) aoMudar("ym", b.dataset.ym); };
+
+    // gráfico: barras orçado × realizado; desvio % do mês numa faixa acima (sem segundo eixo)
+    const G = raiz.Graficos;
+    if (!G) return;
+    const vs = ate.map((m) => modelo.mes(sup, rf, "Faturamento Líquido", m));
+    const o = vs.map((v) => (ok(v.o) ? v.o / 1e6 : null)), r = vs.map((v) => (ok(v.r) ? v.r / 1e6 : null));
+    G.desenhar("gReceita", {
+      type: "bar",
+      data: { labels: ate.map((m) => MESES[+m.slice(5, 7) - 1]), datasets: [
+        G.barra(`Orçado ${rf}`, o, G.COR.anterior), G.barra("Realizado", r, G.COR.real)] },
+      options: {
+        maintainAspectRatio: false, layout: { padding: { top: 24 } }, interaction: { mode: "index", intersect: false },
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: {
+          label: (c) => (c.parsed.y == null ? null : `${c.dataset.label}: R$ ${N1.format(c.parsed.y)} Mi`),
+          afterBody: (it) => { const v = vs[it[0].dataIndex], p = relativo(v.r, v.o); return [ok(p) ? `Desvio: ${pctS(p)} (${mi(v.r - v.o, true)})` : "", v.semOrc ? `Sem ${rf} neste mês: orçado = realizado` : ""].filter(Boolean).join("\n"); },
+        } } },
+        scales: { y: { beginAtZero: true, grace: "8%", ticks: { callback: (v) => N0.format(v) + " Mi" }, grid: { color: G.COR.grade }, border: { display: false } }, x: { grid: { display: false } } },
+      },
+      plugins: [G.pluginDeltas((i) => { const v = vs[i], p = relativo(v.r, v.o); return !ok(p) || v.semOrc ? null : { texto: N1.format(Math.abs(p) * 100) + "%", positivo: p >= 0 }; }, { dataset: 1 })],
+    });
+  }
+
+  raiz.DRE = { criar, extrairRF, nomeRF, numero, linhasCsv, renderControles, renderDRE, renderMesAMes, renderReceita };
   if (typeof module !== "undefined" && module.exports) module.exports = raiz.DRE;
 })(typeof window !== "undefined" ? window : globalThis);
