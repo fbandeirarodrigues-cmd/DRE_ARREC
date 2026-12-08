@@ -11,6 +11,12 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.6.1 — 08/12/2026
+- OnePage: o RF mais recente (ex.: **RF3T26**) é o padrão e o primeiro card; cards e botões do mais novo para o mais antigo.
+- OnePage: fonte trocada (Segoe UI, sem serifa e sem itálico no título).
+- OnePage: semanas em **sanfona** (clique abre/fecha os dias); a semana vigente e a anterior começam abertas.
+- OnePage: números do gráfico maiores; nos meses com muitos dias os deltas alternam em duas linhas para não se sobrepor.
+
 ## 3.6.0 — 08/12/2026
 - Nova aba **OnePage** (relatório de uma página, A4 retrato para imprimir/PDF), por superintendência e mês:
   realizado vs RF, barras de parcial e meta, cartões dos RFs, tabela semanal/diária, gráfico diário com deltas

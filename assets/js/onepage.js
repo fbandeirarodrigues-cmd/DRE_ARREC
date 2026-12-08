@@ -23,6 +23,8 @@
   const semana = (d) => SEM[new Date(d + "T12:00:00Z").getUTCDay()];
   const mesAbrev = (ym) => `${MESES[+ym.slice(5, 7) - 1]}./${ym.slice(2, 4)}`;
   const ultimoDia = (ym) => { const [a, m] = ym.split("-").map(Number); return `${ym}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, "0")}`; };
+  const FONTE_G = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  const SANFONA = new Map(); // "SUP|aaaa-mm" -> semanas abertas
   const somaMes = (ym, n) => { let [a, m] = ym.split("-").map(Number); m += n; while (m < 1) { m += 12; a--; } while (m > 12) { m -= 12; a++; } return `${a}-${String(m).padStart(2, "0")}`; };
 
   // ctx: { modelo, f, ym, rf, orcRef(f, rf, ym), clientes: { res, estado, msg, frac }, sups, meses, aoMudar(k, v), hoje }
@@ -36,27 +38,27 @@
     const titulo = `${sup}: ${parcial ? "ACOMPANHAMENTO DIÁRIO" : "FECHAMENTO DO MÊS"} – ${dm(dataRef)}/${dataRef.slice(2, 4)}`;
 
     // RFs do ano com orçamento no mês
-    const rfs = M.rfsDoAno(sup, ym.slice(0, 4)).map((x) => x.rf).filter((r) => ctx.orcRef(f, r, ym).total != null);
+    const rfs = M.rfsDoAno(sup, ym.slice(0, 4)).map((x) => x.rf).filter((r) => ctx.orcRef(f, r, ym).total != null).reverse();
     const cardsRf = rfs.map((r) => {
       const x = ctx.orcRef(f, r, ym), d = m.arr / x.ateHoje - 1;
       return `<div class="op-rf ${r === rf ? "sel" : ""}"><div class="op-rot">${esc(r)} – ${parcial ? "até " + dm(dataRef) : "mês"}</div>
         <div class="op-rf-v">${mi(x.ateHoje)}</div><div class="op-rf-d">${seta(d)} realizado vs orçado</div><div class="op-rf-t">Total: ${mi(x.total)}</div></div>`;
     }).join("");
 
-    // semanas: as duas últimas com dias realizados abertas por dia; as anteriores resumidas
+    // semanas em "sanfona": a vigente e a anterior abertas por padrão; o clique abre/fecha (lembrado por diretoria e mês)
     const sem = M.semanas(f, temOrc ? rf : null, ym).filter((s) => s.dias.some((d) => !d.futuro));
-    const abertas = new Set(sem.slice(-2).map((s) => s.n));
+    const chaveSem = `${sup}|${ym}`;
+    if (!SANFONA.has(chaveSem)) SANFONA.set(chaveSem, new Set(sem.slice(-2).map((s) => s.n)));
+    const abertas = SANFONA.get(chaveSem);
     const linhasSem = sem.map((s) => {
       const oS = s.orcAteHoje != null ? s.orcAteHoje : s.orc, dS = temOrc && oS ? s.real / oS - 1 : null;
       const fechada = !s.dias.some((d) => d.futuro) && !(parcial && s.fim >= c.data);
-      const cab = `<tr class="op-sem"><td><b>Semana ${s.n}</b><small>${dm(s.ini).slice(0, 2)} a ${dm(s.dias.filter((d) => !d.futuro).slice(-1)[0].data)} · ${fechada ? "fechada" : "parcial até " + dm(c.data)}</small></td>
+      const cab = `<tr class="op-sem" title="Clique para abrir ou fechar os dias"><td><b>Semana ${s.n}</b><small>${dm(s.ini).slice(0, 2)} a ${dm(s.dias.filter((d) => !d.futuro).slice(-1)[0].data)} · ${fechada ? "fechada" : "parcial até " + dm(c.data)}</small></td>
         <td class="op-orc">${temOrc ? `${esc(rf.slice(0, 3))} ${miC(oS)}` : "—"}</td><td class="op-real">${miC(s.real)}</td><td>${seta(dS)}</td></tr>`;
-      if (!abertas.has(s.n)) return cab;
-      return cab + s.dias.filter((d) => !d.futuro).map((d) => `<tr class="op-dia"><td>${dmAbrev(d.data)} – ${semana(d.data)}</td>
-        <td class="op-orc">${temOrc ? miC(d.orc) : "—"}</td><td class="op-real">${miC(d.real)}</td><td>${temOrc && d.orc ? seta(d.real / d.orc - 1) : "—"}</td></tr>`).join("");
+      return `<tbody class="op-semg ${abertas.has(s.n) ? "aberta" : ""}" data-n="${s.n}">` + cab + s.dias.filter((d) => !d.futuro).map((d) => `<tr class="op-dia"><td>${dmAbrev(d.data)} – ${semana(d.data)}</td>
+        <td class="op-orc">${temOrc ? miC(d.orc) : "—"}</td><td class="op-real">${miC(d.real)}</td><td>${temOrc && d.orc ? seta(d.real / d.orc - 1) : "—"}</td></tr>`).join("") + "</tbody>";
     }).join("");
-    const nRes = sem.length - abertas.size;
-    const dicaSem = sem.length > 2 ? `semanas 1${nRes > 1 ? " a " + nRes : ""} resumidas · ${[...abertas].join(" e ")} abertas` : "";
+    const dicaSem = sem.length > 1 ? `<span class="no-print">clique na semana para abrir ou fechar os dias</span>` : "";
 
     // comparação no mesmo número de dias úteis com o mês anterior
     const cp = M.comparavel(f, ym, ymAnt), A = cp.atual, B = cp.comp;
@@ -94,7 +96,7 @@
     el.innerHTML = `
       <div class="op-controles no-print">
         <div class="pilulas claro" role="group" aria-label="Diretoria">${ctx.sups.map((s) => `<button type="button" data-sup="${s}" class="${s === sup ? "ativo" : ""}">${s}</button>`).join("")}</div>
-        <div class="pilulas claro" role="group" aria-label="Referência">${M.rfsDoAno(sup, ym.slice(0, 4)).map((x) => `<button type="button" data-rf="${x.rf}" class="${x.rf === rf ? "ativo" : ""}">${x.rf}</button>`).join("")}</div>
+        <div class="pilulas claro" role="group" aria-label="Referência">${M.rfsDoAno(sup, ym.slice(0, 4)).reverse().map((x) => `<button type="button" data-rf="${x.rf}" class="${x.rf === rf ? "ativo" : ""}">${x.rf}</button>`).join("")}</div>
         <label class="op-mes">Mês <select id="opMes">${ctx.meses.map((x) => `<option value="${x}" ${x === ym ? "selected" : ""}>${MESES_L[+x.slice(5, 7) - 1]}/${x.slice(0, 4)}</option>`).join("")}</select></label>
         <button type="button" class="btn-op" id="opImprimir">🖨 Imprimir / salvar PDF</button>
       </div>
@@ -111,7 +113,7 @@
         </section>
         <div class="op-rfs">${cardsRf}</div>
         <div class="op-sec2"><b>Acompanhamento semanal e diário – ${esc(rf || "")} x realizado</b><small>${dicaSem}</small></div>
-        <table class="op-tab"><tbody>${linhasSem}</tbody></table>
+        <table class="op-tab">${linhasSem}</table>
         <div class="op-graf"><span class="op-delta-rot">Delta</span><canvas id="gOnePage" role="img" aria-label="Arrecadação diária: orçado e realizado"></canvas></div>
         <div class="op-faixa">${faixa}</div>
         <div class="op-cmps">${comp}</div>
@@ -129,6 +131,12 @@
       else if (b.dataset.rf) ctx.aoMudar("rf", b.dataset.rf);
       else if (b.id === "opImprimir") raiz.print();
     };
+    el.querySelector(".op-tab").onclick = (e) => {
+      const tr = e.target.closest(".op-sem"); if (!tr) return;
+      const g = tr.parentElement, n = +g.dataset.n;
+      g.classList.toggle("aberta");
+      if (g.classList.contains("aberta")) abertas.add(n); else abertas.delete(n);
+    };
     el.querySelector("#opMes").onchange = (e) => ctx.aoMudar("ym", e.target.value);
 
     // gráfico diário: barras = orçado do dia, linha = realizado, delta acima
@@ -139,12 +147,12 @@
       data: { labels: dias.map((d) => dmAbrev(d.data)), datasets: [
         G.linha("Realizado", r, G.COR.real, { tension: 0, order: 1, pointRadius: 3 }),
         G.barra(`Orçado ${rf || ""}`, p, "#C9CEDD", { order: 2 })] },
-      plugins: [G.pluginRotulos(0, (i, v) => N2.format(v)),
-        temOrc ? G.pluginDeltas((i) => (ok(r[i]) && ok(p[i]) ? { texto: N2.format(Math.abs(r[i] - p[i])), positivo: r[i] >= p[i] } : null), { dataset: 1, alto: 6 }) : { id: "nada" }],
+      plugins: [G.pluginRotulos(0, (i, v) => N2.format(v), undefined, `700 ${dias.length > 16 ? 12 : 14}px ${FONTE_G}`),
+        temOrc ? G.pluginDeltas((i) => (ok(r[i]) && ok(p[i]) ? { texto: N2.format(Math.abs(r[i] - p[i])), positivo: r[i] >= p[i] } : null), { dataset: 1, alto: 6, alternar: dias.length > 12 ? 15 : 0, fonte: `700 ${dias.length > 16 ? 11.5 : 14}px ${FONTE_G}` }) : { id: "nada" }],
       options: {
-        maintainAspectRatio: false, animation: false, layout: { padding: { top: 22 } }, interaction: { mode: "index", intersect: false },
-        plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 10 } } }, tooltip: { callbacks: { label: (x) => `${x.dataset.label}: R$ ${N2.format(x.parsed.y)} Mi` } } },
-        scales: { y: { display: false, beginAtZero: true, grace: "12%" }, x: { grid: { display: false }, ticks: { font: { size: 9 }, maxRotation: 45, minRotation: 45 } } },
+        maintainAspectRatio: false, animation: false, layout: { padding: { top: dias.length > 12 ? 40 : 26 } }, interaction: { mode: "index", intersect: false },
+        plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11, family: FONTE_G } } }, tooltip: { callbacks: { label: (x) => `${x.dataset.label}: R$ ${N2.format(x.parsed.y)} Mi` } } },
+        scales: { y: { display: false, beginAtZero: true, grace: "12%" }, x: { grid: { display: false }, ticks: { font: { size: 10, family: FONTE_G }, maxRotation: 45, minRotation: 45 } } },
       },
     });
   }

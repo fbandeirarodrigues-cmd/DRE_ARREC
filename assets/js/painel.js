@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.6.0";
+  const VERSAO_PAINEL = "3.6.1";
   const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
@@ -822,13 +822,17 @@
     const f = { sup: F.sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null };
     const E = window.__BASE_EMBUTIDA;
     $("#titulo").textContent = `${F.sup} · OnePage de Arrecadação`;
+    // OnePage: RF próprio; padrão = o mais recente com orçamento no mês (ex.: RF3T26)
+    const rfsOp = modelo.rfsDoAno(F.sup, F.ym.slice(0, 4)).map((x) => x.rf);
+    const comOrc = rfsOp.filter((r) => orcRef(f, r, F.ym).total != null);
+    const rfOp = rfsOp.includes(F.opRf) ? F.opRf : (comOrc.length ? comOrc : rfsOp).slice(-1)[0] || null;
     window.OnePage.render($("#abaOne"), {
-      modelo, f, ym: F.ym, rf: F.rf, orcRef, clientes: cli,
+      modelo, f, ym: F.ym, rf: rfOp, orcRef, clientes: cli,
       hoje: E && E.hoje ? E.hoje : isoLocal(new Date()),
       sups: modelo.diretorias(), meses: modelo.meses(F.sup).slice(-12).reverse(),
       aoMudar: (k, v) => {
         if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; }
-        else if (k === "rf") F.rf = v;
+        else if (k === "rf") F.opRf = v;
         else if (k === "ym") { F.ym = v; F.ano = v.slice(0, 4); }
         mudou();
       },

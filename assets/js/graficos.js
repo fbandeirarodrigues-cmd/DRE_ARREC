@@ -46,10 +46,10 @@
           const d = fn(i);
           if (!d || !pt) return;
           ctx.save();
-          ctx.font = (d.forte ? "700 11px" : "700 10px") + " Arial";
+          ctx.font = opts.fonte || ((d.forte ? "700 11px" : "700 10px") + " Arial");
           ctx.fillStyle = d.positivo ? COR.pos : COR.neg;
           ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-          ctx.fillText((d.positivo ? "▲" : "▼") + d.texto, pt.x, y);
+          ctx.fillText((d.positivo ? "▲" : "▼") + d.texto, pt.x, y - (opts.alternar && i % 2 ? opts.alternar : 0));
           ctx.restore();
         });
       },
@@ -57,7 +57,7 @@
   }
 
   // Rótulos de valor sobre os pontos de um dataset (seletivos: fn(i, v) -> texto | null)
-  function pluginRotulos(dataset, fn, cor = COR.forte) {
+  function pluginRotulos(dataset, fn, cor = COR.forte, fonte = "700 10px Arial") {
     return {
       id: "rotulos" + dataset,
       afterDatasetsDraw(ch) {
@@ -70,7 +70,7 @@
           const t = fn(i, v);
           if (!t) return;
           ctx.save();
-          ctx.font = "700 10px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+          ctx.font = fonte; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
           ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.strokeText(t, pt.x, pt.y - 7);
           ctx.fillStyle = v < 0 ? COR.neg : cor; ctx.fillText(t, pt.x, pt.y - 7);
           ctx.restore();
