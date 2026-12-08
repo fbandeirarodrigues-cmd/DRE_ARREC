@@ -393,6 +393,7 @@
     const { sup, rf, ym } = est, ano = ym.slice(0, 4);
     const serie = est.rcSerie === "bruta" ? "Faturamento Bruto" : "Faturamento Líquido";
     const acumV = est.rcVisao === "acum";
+    const temProj = !!projecao(modelo, sup, serie, ym);
     const ac = (k) => modelo.acumulado(sup, rf, k, ym);
     const ms = modelo.meses(sup).filter((m) => m.startsWith(ano));
     const ate = ms.filter((m) => m <= ym);
@@ -454,7 +455,7 @@
       <div class="rc-grade">
         <section class="cartao"><div class="cab"><div><h2>Receita ${serie === "Faturamento Bruto" ? "bruta" : "líquida"} ${acumV ? "acumulada no ano" : "mensal"}</h2><div class="dica">${acumV
             ? `Barras = ${esc(rf)} acumulado · linha = realizado acumulado · ▲▼ realizado − orçado em R$ Mi`
-            : `Orçado ${esc(rf)} × realizado, em R$ milhões · ▲▼ desvio % do mês`}</div></div>
+            : `Orçado ${esc(rf)} × realizado, em R$ milhões · ▲▼ desvio % do mês`}${temProj ? ` · <span class="rc-proj">laranja = projeção até dezembro (média dos 3 últimos meses)</span>` : ""}</div></div>
           <div class="rc-botoes">
             <div class="pilulas claro rc-visao" role="group" aria-label="Visão do gráfico">${chips([["mensal", "Mensal"], ["acum", "Acumulado"]], acumV ? "acum" : "mensal", "visao")}</div>
             <div class="pilulas claro rc-serie" role="group" aria-label="Receita do gráfico">${chips([["liquida", "Líquida"], ["bruta", "Bruta"]], serie === "Faturamento Bruto" ? "bruta" : "liquida", "serie")}</div>
@@ -476,52 +477,83 @@
     // gráfico: barras orçado × realizado; desvio % do mês numa faixa acima (sem segundo eixo)
     const G = raiz.Graficos;
     if (!G) return;
-    const vs = ate.map((m) => modelo.mes(sup, rf, serie, m));
-    const o = vs.map((v) => (ok(v.o) ? v.o / 1e6 : null)), r = vs.map((v) => (ok(v.r) ? v.r / 1e6 : null));
-    const rotulos = ate.map((m) => MESES[+m.slice(5, 7) - 1]);
+    // Projeção até dezembro: só quando o mês escolhido é o último realizado da base. Média dos 3 últimos meses
+    // realizados, sem os meses de eventos que afetam a série (ex.: cancelamento em massa na receita líquida).
+    const P = projecao(modelo, sup, serie, ym);
+    const todos = P ? [...ate, ...P.meses] : ate;
+    const nReal = ate.length;
+    const vs = todos.map((m) => modelo.mes(sup, rf, serie, m));
+    const rotulos = todos.map((m) => MESES[+m.slice(5, 7) - 1]);
+    const COR_PROJ = "#FE952B"; // laranja institucional: tudo o que é projeção
+    const tipProj = P ? `Projeção: média de ${P.base.map((m) => MESES[+m.slice(5, 7) - 1]).join(", ")} (R$ ${N1.format(P.media / 1e6)} Mi/mês)${P.fora.length ? ` · sem ${P.fora.map((m) => rotuloMes(m).toLowerCase()).join(", ")} (evento)` : ""}` : "";
+    const legenda = { position: "bottom", labels: { filter: (it, d) => d.datasets[it.datasetIndex].data.some((v) => v != null) } };
     if (acumV) {
-      // acumulado: barras cinza = orçado acumulado; linha azul = realizado acumulado; ▲▼ = diferença em R$ Mi
-      let so = 0, sr = 0, temR = true;
-      const oa = [], ra = [];
-      for (const v of vs) {
-        so += ok(v.o) ? v.o : 0;
-        if (ok(v.r)) sr += v.r; else temR = false;
-        oa.push(so / 1e6); ra.push(temR ? sr / 1e6 : null);
-      }
+      // acumulado: barras cinza = orçado acumulado; linha azul = realizado acumulado; linha laranja tracejada = projeção
+      let so = 0, sr = 0, temO = true;
+      const oa = [], ra = [], pa = [];
+      vs.forEach((v, i) => {
+        if (ok(v.o)) so += v.o; else if (i >= nReal) temO = false;
+        oa.push(temO ? so / 1e6 : null);
+        if (i < nReal) { if (ok(v.r)) sr += v.r; ra.push(sr / 1e6); pa.push(i === nReal - 1 && P ? sr / 1e6 : null); }
+        else { sr += P.media; ra.push(null); pa.push(sr / 1e6); }
+      });
       G.desenhar("gReceita", {
         type: "bar",
         data: { labels: rotulos, datasets: [
           G.linha("Realizado acumulado", ra, G.COR.real, { tension: 0 }),
+          G.linha("Projeção", pa, COR_PROJ, { tension: 0, borderDash: [6, 4], pointBackgroundColor: COR_PROJ }),
           G.barra(`${rf} acumulado`, oa, G.COR.anterior)] },
         options: {
           maintainAspectRatio: false, layout: { padding: { top: 28 } }, interaction: { mode: "index", intersect: false },
-          plugins: { legend: { position: "bottom" }, tooltip: { callbacks: {
-            label: (c) => (c.parsed.y == null ? null : `${c.dataset.label}: R$ ${N1.format(c.parsed.y)} Mi`),
-            afterBody: (it) => { const i = it[0].dataIndex; return ok(ra[i]) ? `Realizado − orçado: ${mi((ra[i] - oa[i]) * 1e6, true)} (${pctS(relativo(ra[i], oa[i]))})` : ""; },
+          plugins: { legend: legenda, tooltip: { callbacks: {
+            label: (c) => (c.parsed.y == null || (c.datasetIndex === 1 && c.dataIndex === nReal - 1) ? null : `${c.dataset.label}: R$ ${N1.format(c.parsed.y)} Mi`),
+            afterBody: (it) => { const i = it[0].dataIndex, x = i < nReal ? ra[i] : pa[i];
+              return [ok(x) && ok(oa[i]) ? `${i < nReal ? "Realizado" : "Projeção"} − orçado: ${mi((x - oa[i]) * 1e6, true)} (${pctS(relativo(x, oa[i]))})` : "", i >= nReal ? tipProj : ""].filter(Boolean).join("\n"); },
           } } },
           scales: { y: { beginAtZero: true, grace: "10%", ticks: { callback: (v) => N0.format(v) + " Mi" }, grid: { color: G.COR.grade }, border: { display: false } }, x: { grid: { display: false } } },
         },
         plugins: [
-          G.pluginDeltas((i) => (ok(ra[i]) ? { texto: N1.format(Math.abs(ra[i] - oa[i])), positivo: ra[i] - oa[i] >= 0, forte: i === ra.length - 1 } : null), { dataset: 1, alto: 10 }),
+          G.pluginDeltas((i) => (i < nReal && ok(ra[i]) && ok(oa[i]) ? { texto: N1.format(Math.abs(ra[i] - oa[i])), positivo: ra[i] - oa[i] >= 0, forte: i === nReal - 1 } : null), { dataset: 2, alto: 10 }),
           G.pluginRotulos(0, (i, v) => N1.format(v)),
+          G.pluginRotulos(1, (i, v) => (i === todos.length - 1 ? N1.format(v) : null), COR_PROJ),
         ],
       });
       return;
     }
+    const o = vs.map((v) => (ok(v.o) ? v.o / 1e6 : null));
+    const r = vs.map((v, i) => (i < nReal && ok(v.r) ? v.r / 1e6 : null));
+    const pj = vs.map((v, i) => (i >= nReal ? P.media / 1e6 : null));
     G.desenhar("gReceita", {
       type: "bar",
       data: { labels: rotulos, datasets: [
-        G.barra(`Orçado ${rf}`, o, G.COR.anterior), G.barra("Realizado", r, G.COR.real)] },
+        G.barra(`Orçado ${rf}`, o, G.COR.anterior, { stack: "orc" }), G.barra("Realizado", r, G.COR.real, { stack: "real" }),
+        G.barra("Projeção", pj, COR_PROJ, { stack: "real" })] },
       options: {
         maintainAspectRatio: false, layout: { padding: { top: 24 } }, interaction: { mode: "index", intersect: false },
-        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: {
+        plugins: { legend: legenda, tooltip: { callbacks: {
           label: (c) => (c.parsed.y == null ? null : `${c.dataset.label}: R$ ${N1.format(c.parsed.y)} Mi`),
-          afterBody: (it) => { const v = vs[it[0].dataIndex], p = relativo(v.r, v.o); return [ok(p) ? `Desvio: ${pctS(p)} (${mi(v.r - v.o, true)})` : "", v.semOrc ? `Sem ${rf} neste mês: orçado = realizado` : ""].filter(Boolean).join("\n"); },
+          afterBody: (it) => { const i = it[0].dataIndex, v = vs[i];
+            if (i >= nReal) return [ok(v.o) ? `Projeção − orçado: ${mi(P.media - v.o, true)}` : "", tipProj].filter(Boolean).join("\n");
+            const p = relativo(v.r, v.o); return [ok(p) ? `Desvio: ${pctS(p)} (${mi(v.r - v.o, true)})` : "", v.semOrc ? `Sem ${rf} neste mês: orçado = realizado` : ""].filter(Boolean).join("\n"); },
         } } },
-        scales: { y: { beginAtZero: true, grace: "8%", ticks: { callback: (v) => N0.format(v) + " Mi" }, grid: { color: G.COR.grade }, border: { display: false } }, x: { grid: { display: false } } },
+        // realizado e projeção nunca caem no mesmo mês: empilhados na mesma posição, ao lado do orçado
+        scales: { y: { stacked: true, beginAtZero: true, grace: "8%", ticks: { callback: (v) => N0.format(v) + " Mi" }, grid: { color: G.COR.grade }, border: { display: false } }, x: { stacked: true, grid: { display: false } } },
       },
-      plugins: [G.pluginDeltas((i) => { const v = vs[i], p = relativo(v.r, v.o); return !ok(p) || v.semOrc ? null : { texto: N1.format(Math.abs(p) * 100) + "%", positivo: p >= 0 }; }, { dataset: 1 })],
+      plugins: [G.pluginDeltas((i) => { if (i >= nReal) return null; const v = vs[i], p = relativo(v.r, v.o); return !ok(p) || v.semOrc ? null : { texto: N1.format(Math.abs(p) * 100) + "%", positivo: p >= 0 }; }, { dataset: 1 })],
     });
+  }
+
+  // Meses que faltam até dezembro e média dos 3 últimos meses realizados (sem meses de evento que afetam a série)
+  function projecao(modelo, sup, serie, ym) {
+    if (ym !== modelo.ultimoMes(sup) || ym.endsWith("-12")) return null;
+    const ano = ym.slice(0, 4);
+    const fora = EVENTOS.filter((e) => e.ym.startsWith(ano) && e.ym <= ym && e.afeta.includes(serie)).map((e) => e.ym);
+    const base = modelo.meses(sup).filter((m) => m <= ym && !fora.includes(m) && ok(modelo.mes(sup, null, serie, m).r)).slice(-3);
+    if (!base.length) return null;
+    const media = base.reduce((a, m) => a + modelo.mes(sup, null, serie, m).r, 0) / base.length;
+    const meses = [];
+    for (let k = +ym.slice(5, 7) + 1; k <= 12; k++) meses.push(`${ano}-${String(k).padStart(2, "0")}`);
+    return { meses, media, base, fora: fora.filter((m) => base[0] && m >= base[0]) };
   }
 
   raiz.DRE = { criar, extrairRF, nomeRF, numero, linhasCsv, renderControles, renderDRE, renderMesAMes, renderReceita };
