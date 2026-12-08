@@ -39,6 +39,23 @@
     const duMes = {};
     for (const [d, du] of Object.entries(CAL)) { const ym = d.slice(0, 7); duMes[ym] = Math.max(duMes[ym] || 0, du); }
     const diasUteis = (ym) => duMes[ym] || 0;
+    // Dias úteis d com a < d <= b (datas AAAA-MM-DD), no calendário real (seg a sex, sem feriados).
+    // O calendário D.U. da planilha numera pela data de crédito (D+1): o DU sobe no dia seguinte ao dia útil
+    // (sexta conta no sábado). Por isso d é útil quando o DU de d+1 é maior que o de d. Fora do calendário, seg a sex.
+    function duEntre(a, b) {
+      let n = 0;
+      const d = new Date(a + "T12:00:00");
+      for (;;) {
+        d.setDate(d.getDate() + 1);
+        const iso = d.toISOString().slice(0, 10);
+        if (iso > b) break;
+        const seg = new Date(d); seg.setDate(seg.getDate() + 1);
+        const isoSeg = seg.toISOString().slice(0, 10);
+        const util = CAL[iso] != null && CAL[isoSeg] != null && iso.slice(0, 7) === isoSeg.slice(0, 7) ? CAL[isoSeg] > CAL[iso] : d.getDay() % 6 !== 0;
+        if (util) n++;
+      }
+      return n;
+    }
 
     // ---------- data de corte (última atualização) por diretoria ----------
     // Último dia com arrecadação relevante (>= 15% da mediana diária do mês). Linhas futuras
@@ -244,7 +261,7 @@
     }
 
     return {
-      TODOS, rotuloMes, somaMes, ordemRF,
+      TODOS, rotuloMes, somaMes, ordemRF, duEntre,
       diretorias: () => raiz.Extracao ? raiz.Extracao.DIRETORIAS.slice() : ["LESTE", "INTERIOR"],
       opcoes(sup, campo) {
         const s = new Set();

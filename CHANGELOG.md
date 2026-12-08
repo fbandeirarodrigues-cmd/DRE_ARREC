@@ -11,6 +11,14 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.2.0 — 08/12/2026
+- Check de bases no topo: **um item por arquivo** (Arrecadação, DRE Leste, DRE Interior, Orçamento RF), com a regra de cada um:
+  - Arrecadação: **diária**. Salva no dia útil de hoje = em dia; 1 dia útil de atraso = "atualizar hoje" (amarelo); 2 ou mais = vermelho.
+    Checagens internas da planilha (notas, perfil, vencimentos, descontos, orçamento, calendário) só aparecem se faltar algo.
+  - DRE do BI: **mensal**. Espera o mês anterior fechado; amarelo se faltar o último mês, vermelho se faltar mais.
+  - Planilha RF: **trimestral**, só informa o período orçado.
+- Dias úteis contados pelo calendário D.U. da planilha (que numera pela data de crédito, D+1), com seg a sex como reserva.
+
 ## 3.1.1 — 08/12/2026
 - Nota de rodapé nas abas DRE e DRE mês a mês (Cancelamentos e Faturamento Líquido): cancelamento em massa de set/2026,
   não previsto no orçamento, com o valor de cada superintendência. Novos eventos entram na lista `EVENTOS` de `assets/js/dre.js`.

@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.1.1";
+  const VERSAO_PAINEL = "3.2.0";
   const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
@@ -197,27 +197,64 @@
   }
 
   // ---------------- conferência das bases (faixa no topo) ----------------
+  // Check das bases: um item por ARQUIVO, cada um com a regra de atualização dele.
+  //  - Planilha de arrecadação: diária. Cada dia útil novo pede atualização.
+  //  - DRE do BI (um CSV por superintendência): mensal. Espera o mês anterior fechado.
+  //  - Planilha do RF: trimestral. Só informa o período orçado.
+  const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  function duEntreSemCal(a, b) {
+    let n = 0;
+    for (let d = new Date(a + "T12:00:00"); ; ) { d.setDate(d.getDate() + 1); const iso = isoLocal(d); if (iso > b) break; if (d.getDay() % 6) n++; }
+    return n;
+  }
+  function checkBases() {
+    const hoje = new Date(), hojeIso = isoLocal(hoje);
+    const dia = (d) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+    const hora = (d) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    const itens = [];
+
+    // 1) Planilha de arrecadação (diária)
+    if (modelo) {
+      const meta = modelo.meta || {}, c = modelo.corte(F.sup), mod = meta.modificado ? new Date(meta.modificado) : null;
+      const atraso = mod ? modelo.duEntre(isoLocal(mod), hojeIso) : null;
+      const internos = modelo.frescor(F.sup).slice(1).filter((x) => !x.ok).map((x) => `${x.nome} ${x.texto}`);
+      const estado = atraso == null ? "atencao" : atraso === 0 ? (internos.length ? "atencao" : "ok") : atraso === 1 ? "atencao" : "velha";
+      const salva = !mod ? "data de gravação desconhecida" : atraso === 0 ? `salva ${isoLocal(mod) === hojeIso ? "hoje" : "em " + dia(mod)} ${hora(mod)}` : `salva em ${dia(mod)}`;
+      const alerta = atraso >= 2 ? `${atraso} dias úteis sem atualizar` : atraso === 1 ? "atualizar hoje" : internos.length ? "incompleta: " + internos.join(", ") : "";
+      itens.push({ nome: "Arrecadação", freq: "diária", estado, alerta,
+        texto: `dados até ${c.data.slice(8, 10)}/${c.data.slice(5, 7)} (${c.du}º DU) · ${salva}`,
+        dica: `${meta.arquivo || ""}\nAtualização diária: a cada dia útil novo a planilha precisa ser salva de novo.\nTraz arrecadação diária, notas pagas, perfil de pagamento, vencimentos, descontos, orçamento RF da arrecadação e calendário de dias úteis.` });
+    } else itens.push({ nome: "Arrecadação", freq: "diária", estado: "falta", alerta: "não carregada", texto: "", dica: "Planilha de arrecadação mais recente, fora da pasta Fechamentos." });
+
+    // 2) DRE do BI (mensal), um arquivo por superintendência
+    const mesAtras = (n) => isoLocal(new Date(hoje.getFullYear(), hoje.getMonth() - n, 1)).slice(0, 7);
+    const esperado = mesAtras(1);
+    for (const sup of ["LESTE", "INTERIOR"]) {
+      const nome = `DRE ${sup === "LESTE" ? "Leste" : "Interior"}`;
+      if (!dre || !dre.diretorias().includes(sup)) { itens.push({ nome, freq: "mensal", estado: "falta", alerta: "não carregada", texto: "", dica: `DRE - BI/DRE_${sup}_MM.AA.csv` }); continue; }
+      const ult = dre.ultimoMes(sup), falta = ult < esperado;
+      itens.push({ nome, freq: "mensal", estado: !falta ? "ok" : ult >= mesAtras(2) ? "atencao" : "velha",
+        alerta: falta ? `falta ${dre.rotuloMes(esperado).toLowerCase()}` : "",
+        texto: `até ${dre.rotuloMes(ult).toLowerCase()}`,
+        dica: `${(dre.meta.nomes || {})[sup] || ""}\nAtualização mensal: espera o mês anterior fechado (${dre.rotuloMes(esperado)}).` });
+    }
+
+    // 3) Planilhas de RF (trimestral): só informa
+    if (dre) for (const e of dre.extras) itens.push({ nome: `Orçamento ${e.rf}`, freq: "trimestral", estado: "ok", alerta: "",
+      texto: `${dre.rotuloMes(e.de).toLowerCase()} a ${dre.rotuloMes(e.ate).toLowerCase()}`, dica: `${e.arquivo}\nOrçamento da DRE em moeda nominal. Troca a cada revisão trimestral do RF.` });
+    return itens;
+  }
+
   function renderFrescor() {
     const el = $("#frescor");
     if (!modelo && !dre) { el.hidden = true; return; }
-    const meta = modelo ? modelo.meta : {}, itens = modelo ? modelo.frescor(F.sup) : [];
-    if (dre) {
-      const supD = dre.diretorias().includes(F.sup) ? F.sup : dre.diretorias()[0];
-      const ult = dre.ultimoMes(supD), esperado = modelo ? modelo.somaMes(modelo.corte(F.sup).ym, -1) : ult;
-      itens.push({ nome: "DRE (BI)", texto: `até ${dre.rotuloMes(ult).toLowerCase()}`, ok: ult >= esperado });
-      for (const e of dre.extras) itens.push({ nome: `Orçamento ${e.rf}`, texto: `(planilha) ${dre.rotuloMes(e.de).toLowerCase()} a ${dre.rotuloMes(e.ate).toLowerCase()}`, ok: true });
-    }
-    const hoje = new Date(), mod = meta.modificado ? new Date(meta.modificado) : null;
-    const dia = (d) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-    const mesmoDia = mod && mod.toDateString() === hoje.toDateString();
-    const dias = mod ? Math.floor((new Date(hoje.toDateString()) - new Date(mod.toDateString())) / 864e5) : 99;
-    // fim de semana: base de sexta ainda vale na segunda
-    const recente = mesmoDia || dias === 1 || (dias <= 3 && hoje.getDay() === 1);
-    const tudoOk = itens.every((x) => x.ok);
-    const estado = !modelo ? (tudoOk ? "ok" : "atencao") : mesmoDia && tudoOk ? "ok" : recente ? "atencao" : "velha";
-    const titulo = !modelo ? "Base da DRE" : estado === "ok" ? "Bases de hoje ✓" : mod ? `Planilha salva em ${dia(mod)}${mesmoDia ? "" : " · não é de hoje"}` : "Data da planilha desconhecida";
-    el.className = "frescor " + estado;
-    el.innerHTML = `<b>${titulo}</b>` + itens.map((x) => `<span class="fr-item ${x.ok ? "ok" : "falta"}" title="${esc(x.nome)}: ${esc(x.texto)}"><i></i>${esc(x.nome)} ${esc(x.texto)}</span>`).join("")
+    const itens = checkBases();
+    const pior = itens.some((x) => x.estado === "velha") ? "velha" : itens.some((x) => x.estado !== "ok") ? "atencao" : "ok";
+    const acoes = itens.filter((x) => x.estado === "velha" || x.estado === "atencao").map((x) => x.nome);
+    const titulo = pior === "ok" ? "Bases em dia ✓" : `Atualizar: ${acoes.join(", ")}`;
+    el.className = "frescor " + pior;
+    el.innerHTML = `<b class="fr-tit">${esc(titulo)}</b>` + itens.map((x) =>
+      `<span class="fr-item ${x.estado}" title="${esc(x.dica)}"><i></i><b>${esc(x.nome)}</b><em>${esc(x.freq)}</em>${x.texto ? `<span>${esc(x.texto)}</span>` : ""}${x.alerta ? `<strong>${esc(x.alerta)}</strong>` : ""}</span>`).join("")
       + (window.__BASE_EMBUTIDA ? `<span class="fr-item emb">Arquivo independente gerado em ${esc(window.__BASE_EMBUTIDA.geradoEm)}</span>` : "");
     el.hidden = false;
   }
