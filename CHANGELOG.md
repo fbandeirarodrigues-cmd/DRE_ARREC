@@ -11,6 +11,12 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.1.0 — 08/12/2026
+- DRE lê o orçamento da planilha **RF3T26** (`DRE - BI/i. RF3T26 AdR - RECEITA_*.xlsx`): aba CONSOLIDAÇÃO_DRE,
+  **moeda Nominal**, superintendência Leste/Interior; orça de out/2026 a dez/2031. O RF3T26 aparece nos botões de RF.
+- Regra: **sem orçado no RF, o realizado vale como meta** (marcado com *, desvio zero), no mês e no acumulado.
+- Faixa do topo mostra o período do RF lido da planilha.
+
 ## 3.0.0 — 08/12/2026
 - Abas **DRE** e **DRE mês a mês** a partir dos CSVs do BI (`DRE - BI/DRE_LESTE_MM.AA.csv` e `DRE_INTERIOR_MM.AA.csv`).
 - DRE: botões de mês; mês à esquerda e acumulado à direita; LESTE/INTERIOR e RF.

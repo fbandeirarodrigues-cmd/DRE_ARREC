@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.0.0";
+  const VERSAO_PAINEL = "3.1.0";
   const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
@@ -95,23 +95,53 @@
 
   // DRE do BI: o CSV mais recente de cada diretoria (DRE_LESTE_MM.AA.csv, DRE_INTERIOR_MM.AA.csv), fora de Fechamentos
   const RE_DRE = /(^|\/)DRE_(LESTE|INTERIOR|LAGOS)[^/]*\.csv$/i;
+  // Orçamento RF em planilha (ex.: "i. RF3T26 AdR - RECEITA_v1.0_12.26.xlsx"), na mesma pasta da DRE
+  const ehPlanilhaRF = (a) => /\.xlsx$/i.test(a.nome) && !!window.DRE.nomeRF(a.arquivo) && !/arrecada/i.test(a.arquivo.normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+  async function lerPlanilhaRF(a) {
+    const f = await arquivoDe(a);
+    const chave = `dre_arrec::rf::${a.arquivo}|${f.size}|${f.lastModified}`;
+    try { const c = localStorage.getItem(chave); if (c) return JSON.parse(c); } catch (_) {}
+    avisar(`Lendo o orçamento ${window.DRE.nomeRF(a.arquivo)} em "${a.arquivo}"…`);
+    const ex = await window.DRE.extrairRF(f, a.arquivo);
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith("dre_arrec::rf::") && k.includes(a.arquivo.split(" ")[0])) localStorage.removeItem(k);
+      localStorage.setItem(chave, JSON.stringify(ex));
+    } catch (_) {}
+    avisar(`Orçamento ${ex.rf} lido (moeda nominal), de ${ex.de.slice(5, 7)}/${ex.de.slice(0, 4)} a ${ex.ate.slice(5, 7)}/${ex.ate.slice(0, 4)}.`);
+    return ex;
+  }
   async function carregarDRE(arquivos) {
-    const porSup = {};
+    const porSup = {}, porRF = {};
     for (const a of arquivos) {
+      if (window.Base.emFechamentos(a.nome)) continue;
       const m = RE_DRE.exec(a.nome);
-      if (!m || window.Base.emFechamentos(a.nome)) continue;
-      const sup = m[2].toUpperCase() === "LAGOS" ? "INTERIOR" : m[2].toUpperCase();
-      if (!porSup[sup] || (a.modificado || 0) > (porSup[sup].modificado || 0)) porSup[sup] = a;
+      if (m) {
+        const sup = m[2].toUpperCase() === "LAGOS" ? "INTERIOR" : m[2].toUpperCase();
+        if (!porSup[sup] || (a.modificado || 0) > (porSup[sup].modificado || 0)) porSup[sup] = a;
+      } else if (ehPlanilhaRF(a)) {
+        const rf = window.DRE.nomeRF(a.arquivo);
+        if (!porRF[rf] || (a.modificado || 0) > (porRF[rf].modificado || 0)) porRF[rf] = a;
+      }
     }
-    if (!Object.keys(porSup).length) return false;
-    const fontes = {}, nomes = {};
-    for (const [sup, a] of Object.entries(porSup)) { fontes[sup] = await (await arquivoDe(a)).text(); nomes[sup] = a.arquivo; }
-    usarDRE({ fontes, nomes });
+    if (!Object.keys(porSup).length && !Object.keys(porRF).length) return false;
+    let fontes, nomes;
+    if (Object.keys(porSup).length) {
+      fontes = {}; nomes = {};
+      for (const [sup, a] of Object.entries(porSup)) { fontes[sup] = await (await arquivoDe(a)).text(); nomes[sup] = a.arquivo; }
+    } else if (dreFontes) ({ fontes, nomes } = dreFontes);
+    // planilhas RF novas substituem as do mesmo RF; as demais já lidas continuam
+    const extras = (dreFontes && dreFontes.extras || []).filter((e) => !porRF[e.rf]);
+    for (const a of Object.values(porRF)) {
+      try { extras.push(await lerPlanilhaRF(a)); }
+      catch (e) { console.error(e); avisar(`Não foi possível ler o orçamento em "${a.arquivo}": ${e.message || e}`, true); }
+    }
+    if (!fontes) { dreFontes = { fontes: null, nomes: null, extras }; avisar("Orçamento lido. Falta abrir os CSVs da DRE (DRE_LESTE e DRE_INTERIOR)."); return true; }
+    usarDRE({ fontes, nomes, extras });
     return true;
   }
   function usarDRE(pacote) {
     try {
-      dre = window.DRE.criar(pacote.fontes, { nomes: pacote.nomes });
+      dre = window.DRE.criar(pacote.fontes, { nomes: pacote.nomes }, pacote.extras || []);
       dreFontes = pacote;
       mostrarPainel();
       render();
@@ -120,7 +150,7 @@
 
   function processaPasta(r) {
     carregarDRE(r.arquivos).catch((e) => avisar("Não foi possível ler os arquivos da DRE: " + (e.message || e), true));
-    candidatos = window.Base.candidatos(r.arquivos.filter((a) => !/\.csv$/i.test(a.nome)));
+    candidatos = window.Base.candidatos(r.arquivos.filter((a) => !/\.csv$/i.test(a.nome) && !ehPlanilhaRF(a)));
     if (!candidatos.length) {
       avisar("Nenhuma planilha de Arrecadação Diária encontrada fora da pasta Fechamentos. Escolha a pasta HOST_BASES ou HOST_BASES › DRE_ARREC.", true);
       return;
@@ -175,6 +205,7 @@
       const supD = dre.diretorias().includes(F.sup) ? F.sup : dre.diretorias()[0];
       const ult = dre.ultimoMes(supD), esperado = modelo ? modelo.somaMes(modelo.corte(F.sup).ym, -1) : ult;
       itens.push({ nome: "DRE (BI)", texto: `até ${dre.rotuloMes(ult).toLowerCase()}`, ok: ult >= esperado });
+      for (const e of dre.extras) itens.push({ nome: `Orçamento ${e.rf}`, texto: `(planilha) ${dre.rotuloMes(e.de).toLowerCase()} a ${dre.rotuloMes(e.ate).toLowerCase()}`, ok: true });
     }
     const hoje = new Date(), mod = meta.modificado ? new Date(meta.modificado) : null;
     const dia = (d) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
@@ -254,8 +285,10 @@
   $("#btnArquivo").addEventListener("click", () => $("#inpArquivo").click());
   $("#inpArquivo").addEventListener("change", (e) => {
     const lista = [...e.target.files];
-    const csvs = lista.filter((f) => /\.csv$/i.test(f.name)), xls = lista.find((f) => !/\.csv$/i.test(f.name));
-    if (csvs.length) carregarDRE(csvs.map((f) => ({ nome: f.name, arquivo: f.name, modificado: f.lastModified, handle: f })))
+    const comoArq = (f) => ({ nome: f.name, arquivo: f.name, modificado: f.lastModified, handle: f });
+    const daDre = lista.filter((f) => /\.csv$/i.test(f.name) || ehPlanilhaRF(comoArq(f)));
+    const xls = lista.find((f) => !daDre.includes(f));
+    if (daDre.length) carregarDRE(daDre.map(comoArq))
       .then((achou) => { if (!achou) avisar('Os CSVs da DRE devem se chamar "DRE_LESTE_MM.AA.csv" e "DRE_INTERIOR_MM.AA.csv".', true); });
     if (xls) carregarArquivo(xls);
     e.target.value = "";

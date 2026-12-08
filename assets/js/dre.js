@@ -80,8 +80,68 @@
     return isFinite(v) ? v : null;
   }
 
-  // fontes: { LESTE: textoCsv, INTERIOR: textoCsv }
-  function criar(fontes, meta) {
+  // ---------- orçamento RF em planilha (ex.: "i. RF3T26 AdR - RECEITA_v1.0_12.26.xlsx", aba CONSOLIDAÇÃO_DRE) ----------
+  // Filtros: moeda Nominal; origem Original + Calibração; superintendências Leste e Interior.
+  // DESCRIÇÃO COMERCIAL → linha da DRE (os totais são somados a partir das linhas).
+  const MAPA_RF = {
+    "FAT. BRUTO DE AGUA - DIRETO": "DIRETAS AGUA",
+    "FAT. BRUTO DE ESGOTO - DIRETO": "DIRETAS - ESGOTO",
+    "FAT. BRUTO DE AGUA - INDIRETO": "INDIRETAS AGUA",
+    "FAT. BRUTO DE ESGOTO - INDIRETO": "INDIRETAS ESGOTO",
+    "CANCELAMENTO": "CANCELAMENTOS",
+    "CUT-OFF": "CUT-OFF",
+    "VOLUME FATURADO - AGUA (M³)": "VOLUME - AGUA",
+    "VOLUME FATURADO - ESGOTO (M³)": "VOLUME - ESGOTO",
+    "ECONOMIAS FATURADAS - AGUA": "ECONOMIAS - AGUA",
+    "ECONOMIAS FATURADAS - ESGOTO": "ECONOMIAS - ESGOTO",
+  };
+  const ORIGENS_RF = new Set(["ORIGINAL", "CALIBRACAO"]);
+  const nomeRF = (arquivo) => { const m = /RF\s?(\d)\s?T\s?(\d\d)/i.exec(arquivo || ""); return m ? `RF${m[1]}T${m[2]}` : null; };
+
+  async function extrairRF(blob, arquivo, aoProgresso) {
+    const X = raiz.XlsxStream;
+    const rf = nomeRF(arquivo);
+    if (!rf) throw new Error(`Não identifiquei o RF no nome do arquivo "${arquivo}".`);
+    const zip = await X.abrir(blob);
+    const abas = await X.mapaAbas(zip);
+    const aba = [...abas.keys()].find((n) => semAcento(n).replace(/\s/g, "").startsWith("CONSOLIDACAO_DRE"));
+    if (!aba) throw new Error(`A planilha "${arquivo}" não tem a aba CONSOLIDAÇÃO_DRE.`);
+    const sst = await X.lerTextosCompartilhados(zip);
+    const dados = {}; let col = null, ymMin = "9", ymMax = "0";
+    await X.lerAba(zip, aba, sst, (c, n) => {
+      if (n === 1) {
+        const h = c.map((x) => semAcento(String(x || "")));
+        col = { orig: h.indexOf("ORIGEM"), sup: h.indexOf("SUPERINTENDENCIAS"), ref: h.indexOf("REFERENCIA"), val: h.indexOf("ORCADO"),
+          moeda: h.indexOf("MOEDA"), desc: h.indexOf("DESCRICAO COMERCIAL") };
+        if (Object.values(col).some((i) => i < 0)) throw new Error("A aba CONSOLIDAÇÃO_DRE não tem as colunas esperadas (ORIGEM, SUPERINTENDÊNCIAS, REFERÊNCIA, ORÇADO, MOEDA, DESCRIÇÃO COMERCIAL).");
+        return;
+      }
+      if (semAcento(String(c[col.moeda] || "")) !== "NOMINAL" || !ORIGENS_RF.has(semAcento(String(c[col.orig] || "")))) return;
+      let sup = semAcento(String(c[col.sup] || ""));
+      if (sup === "LAGOS") sup = "INTERIOR";
+      if (sup !== "LESTE" && sup !== "INTERIOR") return;
+      const ind = MAPA_RF[semAcento(String(c[col.desc] || ""))];
+      if (!ind) return;
+      const d = X.serialParaData(c[col.ref]);
+      if (!d) return;
+      const ym = d.slice(0, 7), v = Number(c[col.val]) || 0;
+      if (ym < ymMin) ymMin = ym; if (ym > ymMax) ymMax = ym;
+      const m = ((dados[sup] = dados[sup] || {})[ym] = dados[sup][ym] || {});
+      m[ind] = (m[ind] || 0) + v;
+    }, aoProgresso, 30);
+    // totais da DRE a partir das linhas
+    for (const sup of Object.keys(dados)) for (const m of Object.values(dados[sup])) {
+      const g = (k) => m[k] || 0;
+      m["FATURAMENTO DIRETO"] = g("DIRETAS AGUA") + g("DIRETAS - ESGOTO");
+      m["FATURAMENTO INDIRETO"] = g("INDIRETAS AGUA") + g("INDIRETAS ESGOTO");
+      m["FATURAMENTO BRUTO"] = m["FATURAMENTO DIRETO"] + m["FATURAMENTO INDIRETO"];
+      m["FATURAMENTO LIQUIDO"] = m["FATURAMENTO BRUTO"] + g("CANCELAMENTOS");
+    }
+    return { rf, arquivo, dados, de: ymMin, ate: ymMax };
+  }
+
+  // fontes: { LESTE: textoCsv, INTERIOR: textoCsv }; extras: [{ rf, dados: {SUP: {ym: {IND: v}}} }] (orçamentos em planilha)
+  function criar(fontes, meta, extras) {
     const real = {}, orc = {}; // real[sup][ym][IND], orc[sup][rf][ym][IND]
     for (const [sup, texto] of Object.entries(fontes)) {
       const L = linhasCsv(texto);
@@ -102,13 +162,26 @@
       }
     }
 
+    // Orçamentos em planilha: completam o que o CSV do BI não traz (o CSV tem prioridade quando já tem o valor)
+    for (const ex of extras || []) {
+      for (const [sup, porMes] of Object.entries(ex.dados || {})) {
+        if (!orc[sup]) continue;
+        const alvo = (orc[sup][ex.rf] = orc[sup][ex.rf] || {});
+        for (const [ym, ind] of Object.entries(porMes)) {
+          const m = (alvo[ym] = alvo[ym] || {});
+          for (const [k, v] of Object.entries(ind)) if (m[k] == null) m[k] = v;
+        }
+      }
+    }
+
     const diretorias = () => Object.keys(real);
     const meses = (sup) => Object.keys(real[sup] || {}).sort();
     const ultimoMes = (sup) => { const m = meses(sup); return m[m.length - 1]; };
     // RFs com algum orçado; padrão = o que tem mais meses orçados (empate: o mais recente)
     function rfs(sup) {
       const lista = Object.keys(orc[sup] || {}).map((rf) => ({
-        rf, n: Object.values(orc[sup][rf]).filter((v) => v[semAcento("Faturamento Bruto")] != null).length,
+        // conta só meses que têm realizado: um RF que orça o futuro não vira o padrão por isso
+        rf, n: Object.entries(orc[sup][rf]).filter(([ym, v]) => real[sup][ym] && v[semAcento("Faturamento Bruto")] != null).length,
       })).filter((x) => x.n > 0);
       return lista.sort((a, b) => ordemRF(b.rf) - ordemRF(a.rf));
     }
@@ -119,19 +192,27 @@
 
     const bruto = (tab, ym, k) => { const v = tab && tab[ym]; return v ? v[semAcento(k)] : null; };
 
-    // Valor de um mês: {o, r, semOrc}
+    // Valor de um mês: {o, r, semOrc}. Sem orçado no RF, o realizado vale como meta (semOrc marca o "*").
     function mes(sup, rf, k, ym) {
       const d = DEF[semAcento(k)], R = real[sup], O = (orc[sup] || {})[rf];
+      let r, o;
       if (d.calc) {
         const [a, b] = d.calc;
         const ra = bruto(R, ym, a), rb = bruto(R, ym, b), oa = bruto(O, ym, a), ob = bruto(O, ym, b);
-        return { r: ra != null && rb ? ra / rb : null, o: oa != null && ob ? oa / ob : null, semOrc: oa == null || !ob };
-      }
-      const o = bruto(O, ym, k);
-      return { r: bruto(R, ym, k), o, semOrc: o == null };
+        r = ra != null && rb ? ra / rb : null; o = oa != null && ob ? oa / ob : null;
+      } else { r = bruto(R, ym, k); o = bruto(O, ym, k); }
+      const semOrc = o == null && r != null;
+      return { r, o: semOrc ? r : o, semOrc };
     }
 
-    // Acumulado de Jan (do ano de ymAte) até ymAte
+    // Primeiro mês do ano com orçado no RF (ex.: RF3T26 começa em out/26); usado só nas notas.
+    function inicioRF(sup, rf, ano) {
+      const O = (orc[sup] || {})[rf] || {};
+      const ms = Object.keys(O).filter((m) => m.startsWith(ano) && O[m][semAcento("Faturamento Bruto")] != null).sort();
+      return ms[0] || ano + "-01";
+    }
+
+    // Acumulado de Jan até ymAte. Mês sem orçado no RF: o realizado vale como meta (regra do negócio).
     function acumulado(sup, rf, k, ymAte) {
       const d = DEF[semAcento(k)], ano = ymAte.slice(0, 4);
       const lista = meses(sup).filter((m) => m.startsWith(ano) && m <= ymAte);
@@ -158,7 +239,7 @@
       return out;
     }
 
-    return { ESTRUTURA, INDICADORES_MES, DEF, diretorias, meses, ultimoMes, rfs, rfPadrao, mes, acumulado, rotuloMes, meta: meta || {} };
+    return { extras: (extras || []).map((e) => ({ rf: e.rf, arquivo: e.arquivo, de: e.de, ate: e.ate })), ESTRUTURA, INDICADORES_MES, DEF, diretorias, meses, ultimoMes, rfs, rfPadrao, inicioRF, mes, acumulado, rotuloMes, meta: meta || {} };
   }
 
   // ---------- formatação ----------
@@ -218,26 +299,27 @@
       if (d.g) return `<tr class="grupo"><td colspan="9">${esc(d.g)}</td></tr>`;
       const m = modelo.mes(sup, rf, d.k, ym), a = modelo.acumulado(sup, rf, d.k, ym);
       if (a.faltou) faltou = true;
-      if (m.semOrc && ok(m.r)) semOrcMes = true;
+      if (m.semOrc) semOrcMes = true;
       const [dm, pm] = celDelta(d.t, m.r, m.o), [da, pa] = celDelta(d.t, a.r, a.o);
       return `<tr class="dre-${d.n || "linha"}"><td class="c-mes">${esc(rot(d))}${d.t === "eco" ? ' <span class="un">média no acum.</span>' : ""}</td>
-        <td>${fmt(d.t, m.o)}</td><td>${fmt(d.t, m.r)}</td>${dm}${pm}
+        <td>${fmt(d.t, m.o)}${m.semOrc ? "*" : ""}</td><td>${fmt(d.t, m.r)}</td>${dm}${pm}
         <td class="ac sep">${fmt(d.t, a.o)}${a.faltou ? "*" : ""}</td><td class="ac">${fmt(d.t, a.r)}</td>${da.replace("<td>", '<td class="ac">')}${pa.replace("<td>", '<td class="ac">')}</tr>`;
     }).join("");
-    const mesR = rotuloMes(ym);
+    const mesR = rotuloMes(ym), ini = modelo.inicioRF(sup, rf, ano);
+    const acumR = `Acumulado até ${mesR}`;
     const notas = [
+      ini > ano + "-01" ? `O ${rf} orça a partir de ${rotuloMes(ini)}: nos meses anteriores o realizado vale como meta.` : "",
       "Volume médio (m³/economia) e tarifa média (R$/m³) recalculados a partir do volume, economias e faturamento. No acumulado, economias = média do período.",
-      faltou ? `* Meses sem ${rf} entram no acumulado com o realizado no lugar do orçado (desvio zero nesses meses).` : "",
-      semOrcMes ? `${mesR} não tem orçado no ${rf}: escolha outro RF para comparar o mês.` : "",
+      faltou || semOrcMes ? `* Sem orçado no ${rf}, o realizado vale como meta (desvio zero nesses meses).` : "",
     ].filter(Boolean);
     el.innerHTML = `
       <section class="cartao">
         <div class="cab"><div><h2>DRE: mês e acumulado</h2><div class="dica">Escolha o mês: o mês aparece à esquerda e o acumulado do ano até ele à direita</div></div></div>
         <div class="chips" role="group" aria-label="Mês">${chips(ms.map((m) => [m, rotuloMes(m)]), ym, "ym")}</div>
-        <h3 class="cx-sub">${mesR} | Acumulado até ${mesR} · ${esc(sup)} · ${esc(rf)}</h3>
+        <h3 class="cx-sub">${mesR} | ${acumR} · ${esc(sup)} · ${esc(rf)}</h3>
         <div class="tabela-rolagem"><table class="tabela caixa dre">
           <colgroup><col class="c-mes"><col span="4"><col span="4"></colgroup>
-          <thead><tr class="g"><th rowspan="2" class="c-mes">Descrição</th><th colspan="4">${mesR}</th><th colspan="4" class="ac">Acumulado até ${mesR}</th></tr>
+          <thead><tr class="g"><th rowspan="2" class="c-mes">Descrição</th><th colspan="4">${mesR}</th><th colspan="4" class="ac">${acumR}</th></tr>
           <tr><th>Orçado</th><th>Realizado</th><th>(−) Absoluto</th><th>(%) Relativo</th><th class="ac sep">Orçado</th><th class="ac">Realizado</th><th class="ac">(−) Absoluto</th><th class="ac">(%) Relativo</th></tr></thead>
           <tbody>${linhas}</tbody></table></div>
         <div class="dica dre-nota">${notas.join("<br>")}</div>
@@ -249,6 +331,7 @@
     const { sup, rf, ym } = est, ano = ym.slice(0, 4);
     const ind = modelo.INDICADORES_MES.includes(est.ind) ? est.ind : modelo.INDICADORES_MES[0];
     const d = modelo.DEF[semAcento(ind)];
+    const ini = modelo.inicioRF(sup, rf, ano);
     const ms = modelo.meses(sup).filter((m) => m.startsWith(ano) && m <= ym);
     // atingimento = realizado ÷ orçado; a cor segue o desvio (verde = favorável), o que vale também para linhas negativas
     const barra = (r, o) => {
@@ -259,7 +342,7 @@
     const linhas = ms.map((m) => {
       const v = modelo.mes(sup, rf, ind, m);
       const [dd, pp] = celDelta(d.t, v.r, v.o);
-      return `<tr><td class="c-mes">${rotuloMes(m)}</td><td>${fmt(d.t, v.o)}</td><td>${fmt(d.t, v.r)}</td>${dd}${pp}<td>${barra(v.r, v.o)}</td></tr>`;
+      return `<tr><td class="c-mes">${rotuloMes(m)}</td><td>${fmt(d.t, v.o)}${v.semOrc ? "*" : ""}</td><td>${fmt(d.t, v.r)}</td>${dd}${pp}<td>${barra(v.r, v.o)}</td></tr>`;
     }).join("");
     const a = modelo.acumulado(sup, rf, ind, ym);
     const [da, pa] = celDelta(d.t, a.r, a.o);
@@ -273,7 +356,7 @@
           <colgroup><col class="c-mes"><col span="4"><col class="c-ating"></colgroup>
           <thead><tr><th class="c-mes">Mês</th><th>Orçado ${esc(rf)}</th><th>Realizado</th><th>Desvio</th><th>Desvio %</th><th>Atingimento</th></tr></thead>
           <tbody>${linhas}<tr class="total"><td class="c-mes">Acumulado${a.faltou ? " *" : ""}</td><td>${fmt(d.t, a.o)}</td><td>${fmt(d.t, a.r)}</td>${da}${pa}<td>${barra(a.r, a.o)}</td></tr></tbody></table></div>
-        <div class="dica dre-nota">${a.faltou ? `* Meses sem ${esc(rf)} entram no acumulado com o realizado no lugar do orçado.` : ""}</div>
+        <div class="dica dre-nota">${[a.faltou || ms.some((m) => modelo.mes(sup, rf, ind, m).semOrc) ? `* Meses sem orçado no ${esc(rf)}${ini > ano + "-01" ? ` (antes de ${rotuloMes(ini)})` : ""} usam o realizado como meta: desvio zero nesses meses.` : ""].filter(Boolean).join("<br>")}</div>
       </section>`;
     el.querySelectorAll(".chips").forEach((c) => {
       c.onclick = (e) => {
@@ -284,6 +367,6 @@
     });
   }
 
-  raiz.DRE = { criar, numero, linhasCsv, renderControles, renderDRE, renderMesAMes };
+  raiz.DRE = { criar, extrairRF, nomeRF, numero, linhasCsv, renderControles, renderDRE, renderMesAMes };
   if (typeof module !== "undefined" && module.exports) module.exports = raiz.DRE;
 })(typeof window !== "undefined" ? window : globalThis);
