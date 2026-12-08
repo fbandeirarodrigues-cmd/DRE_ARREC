@@ -148,7 +148,33 @@
     } catch (e) { console.error(e); avisar("Não foi possível ler a DRE: " + (e.message || e), true); }
   }
 
+  // ---------------- bases por cliente (OnePage) ----------------
+  let itensClientes = [];
+  const cli = { res: null, estado: null, msg: "", frac: null, assinatura: "" };
+  const ehBaseCliente = (a) => window.Clientes.ehBaseMat(a.nome) || (/\.(csv|txt)$/i.test(a.nome) && !RE_DRE.test(a.nome) && /arrecada|fatura|ciclo/i.test(a.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
+  let tempoCli = 0;
+  async function carregarClientes() {
+    if (!itensClientes.length || cli.estado === "lendo") return;
+    const assin = itensClientes.map((a) => `${a.nome}|${a.tamanho}|${a.modificado}`).sort().join(";");
+    if (cli.res && cli.assinatura === assin) return;
+    Object.assign(cli, { estado: "lendo", msg: "Procurando as bases por cliente...", frac: 0 });
+    if (F.aba === "onepage") render();
+    try {
+      const itens = itensClientes.map((a) => ({ nome: a.nome, tamanho: a.tamanho, modificado: a.modificado, abrir: () => arquivoDe(a) }));
+      cli.res = await window.Clientes.montar(itens, (msg, frac) => {
+        cli.msg = msg; cli.frac = frac;
+        const agora = Date.now();
+        if (F.aba === "onepage" && agora - tempoCli > 800) { tempoCli = agora; render(); }
+      });
+      cli.assinatura = assin; cli.estado = "ok";
+    } catch (e) { console.error(e); cli.estado = "erro"; cli.msg = e.message || String(e); }
+    if (F.aba === "onepage") render();
+  }
+
   function processaPasta(r) {
+    itensClientes = r.arquivos.filter(ehBaseCliente);
+    cli.res = null; cli.estado = null;
+    if (F.aba === "onepage") carregarClientes();
     carregarDRE(r.arquivos).catch((e) => avisar("Não foi possível ler os arquivos da DRE: " + (e.message || e), true));
     candidatos = window.Base.candidatos(r.arquivos.filter((a) => !/\.csv$/i.test(a.nome) && !ehPlanilhaRF(a)));
     if (!candidatos.length) {
@@ -279,11 +305,11 @@
       for (const sc of [...doc.querySelectorAll("script[src]")]) {
         const n = doc.createElement("script"); n.textContent = (await texto(sc.getAttribute("src"))).replace(/<\/script/gi, "<\\/script"); sc.replaceWith(n);
       }
-      const gz = new Uint8Array(await new Response(new Blob([JSON.stringify({ arrec: baseAtual, dre: dreFontes })]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+      const gz = new Uint8Array(await new Response(new Blob([JSON.stringify({ arrec: baseAtual, dre: dreFontes, cli: cli.res })]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
       const agora = new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
       const dados = doc.createElement("script");
       // leva junto a seleção atual (diretoria, mês, RF, reajuste, visão…): o arquivo abre exatamente como está na tela
-      dados.textContent = `window.__BASE_EMBUTIDA=${JSON.stringify({ geradoEm: agora, versao: VERSAO_PAINEL, filtros: Object.assign({}, F), gz: await paraBase64(gz) })};`;
+      dados.textContent = `window.__BASE_EMBUTIDA=${JSON.stringify({ geradoEm: agora, hoje: isoLocal(new Date()), versao: VERSAO_PAINEL, filtros: Object.assign({}, F), gz: await paraBase64(gz) })};`;
       const primeiro = doc.querySelector("script");
       primeiro.parentNode.insertBefore(dados, primeiro);
       const html = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
@@ -314,6 +340,7 @@
     if (E.filtros) Object.assign(F, E.filtros);
     // formato novo: {arrec, dre}; arquivos antigos traziam só a base de arrecadação
     const pacote = dados && ("arrec" in dados || "dre" in dados) ? dados : { arrec: dados, dre: null };
+    if (pacote.cli) { cli.res = pacote.cli; cli.estado = "ok"; }
     if (pacote.dre) usarDRE(pacote.dre);
     if (pacote.arrec) mostrarBase(pacote.arrec, !!E.filtros);
   }
@@ -324,8 +351,18 @@
   $("#inpArquivo").addEventListener("change", (e) => {
     const lista = [...e.target.files];
     const comoArq = (f) => ({ nome: f.name, arquivo: f.name, modificado: f.lastModified, handle: f });
-    const daDre = lista.filter((f) => /\.csv$/i.test(f.name) || ehPlanilhaRF(comoArq(f)));
-    const xls = lista.find((f) => !daDre.includes(f));
+    const comoItem = (f) => ({ nome: f.name, arquivo: f.name, modificado: f.lastModified, tamanho: f.size, handle: f });
+    const deCliente = lista.filter((f) => ehBaseCliente(comoItem(f)));
+    if (deCliente.length) {
+      // soma aos arquivos de cliente já abertos (o mesmo nome é substituído)
+      const novos = deCliente.map(comoItem), nomes = new Set(novos.map((x) => x.nome));
+      itensClientes = itensClientes.filter((x) => !nomes.has(x.nome)).concat(novos);
+      cli.res = null; cli.estado = null;
+      if (F.aba === "onepage") carregarClientes();
+    }
+    const resto = lista.filter((f) => !deCliente.includes(f));
+    const daDre = resto.filter((f) => /\.csv$/i.test(f.name) || ehPlanilhaRF(comoArq(f)));
+    const xls = resto.find((f) => !daDre.includes(f));
     if (daDre.length) carregarDRE(daDre.map(comoArq))
       .then((achou) => { if (!achou) avisar('Os CSVs da DRE devem se chamar "DRE_LESTE_MM.AA.csv" e "DRE_INTERIOR_MM.AA.csv".', true); });
     if (xls) carregarArquivo(xls);
@@ -415,15 +452,17 @@
     document.querySelectorAll("#abas button").forEach((b) => { b.classList.toggle("ativo", b.dataset.aba === aba); b.setAttribute("aria-selected", b.dataset.aba === aba); });
     $("#abaArrec").hidden = aba !== "arrecadacao";
     $("#abaCaixa").hidden = aba !== "caixa";
+    $("#abaOne").hidden = aba !== "onepage";
     const ehDre = ABAS_DRE.includes(aba);
     $("#abaDre").hidden = !ehDre;
     // abas de arrecadação sem a planilha carregada (ex.: só a DRE foi lida)
-    const semArrec = !modelo && (aba === "arrecadacao" || aba === "caixa");
+    const semArrec = !modelo && (aba === "arrecadacao" || aba === "caixa" || aba === "onepage");
     const semDre = !dre && ehDre;
-    if (semArrec || semDre) { $("#abaArrec").hidden = $("#abaCaixa").hidden = $("#abaDre").hidden = true; }
+    if (semArrec || semDre) { $("#abaArrec").hidden = $("#abaCaixa").hidden = $("#abaDre").hidden = $("#abaOne").hidden = true; }
     $("#abaPendente").hidden = !(pend || semArrec || semDre);
     document.body.classList.toggle("modo-caixa", aba === "caixa");
-    document.body.classList.toggle("modo-pendente", !!pend || ehDre || semArrec);
+    document.body.classList.toggle("modo-pendente", !!pend || ehDre || semArrec || aba === "onepage");
+    document.body.classList.toggle("modo-onepage", aba === "onepage" && !semArrec);
     if (semArrec) $("#pendenteMsg").innerHTML = `<h2>Planilha de arrecadação não carregada</h2><p>Conecte a pasta com a planilha <b>Arrecadação Diária</b> (fora de "Fechamentos") ou use <b>📄 Abrir arquivo</b>.</p>`;
     else if (semDre) $("#pendenteMsg").innerHTML = `<h2>DRE não carregada</h2><p>Não encontrei os arquivos <b>DRE_LESTE_MM.AA.csv</b> e <b>DRE_INTERIOR_MM.AA.csv</b>. Eles ficam na pasta <b>HOST_BASES › DRE_ARREC › DRE - BI</b>. Conecte a pasta HOST_BASES ou DRE_ARREC, ou abra os CSVs em <b>📄 Abrir arquivo</b>.</p>`;
     else if (pend) $("#pendenteMsg").innerHTML = `<h2>${pend[0]}</h2><p>Esta aba depende do <b>${pend[1]}</b>, que vamos conectar na próxima etapa.
@@ -457,6 +496,7 @@
     if (ABAS_DRE.includes(aba) && dre) { renderFrescor(); renderDREAba(aba); return; }
     if (!modelo || !F.ym) { renderFrescor(); return; }
     if (aba === "caixa") { renderFrescor(); renderCaixa(); return; }
+    if (aba === "onepage") { renderFrescor(); renderOnePage(); return; }
     if (aba !== "arrecadacao") { renderFrescor(); return; }
     const f = filtro(), ym = F.ym, rf = F.rf, c = modelo.corte(F.sup);
     const m = modelo.mensal(f, ym), orc = orcRef(f, rf, ym), temOrc = modelo.orcamentoDisponivel(f) && orc.total != null;
@@ -777,6 +817,24 @@
   }
 
   // ---------------- aba Caixa ----------------
+  function renderOnePage() {
+    if (!cli.res && cli.estado !== "lendo" && cli.estado !== "erro") carregarClientes();
+    const f = { sup: F.sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null };
+    const E = window.__BASE_EMBUTIDA;
+    $("#titulo").textContent = `${F.sup} · OnePage de Arrecadação`;
+    window.OnePage.render($("#abaOne"), {
+      modelo, f, ym: F.ym, rf: F.rf, orcRef, clientes: cli,
+      hoje: E && E.hoje ? E.hoje : isoLocal(new Date()),
+      sups: modelo.diretorias(), meses: modelo.meses(F.sup).slice(-12).reverse(),
+      aoMudar: (k, v) => {
+        if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; }
+        else if (k === "rf") F.rf = v;
+        else if (k === "ym") { F.ym = v; F.ano = v.slice(0, 4); }
+        mudou();
+      },
+    });
+  }
+
   function renderCaixa() {
     const fc = { sup: F.sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null };
     const ym = F.ym, ano = ym.slice(0, 4), sel = +ym.slice(5, 7), c = modelo.corte(F.sup);

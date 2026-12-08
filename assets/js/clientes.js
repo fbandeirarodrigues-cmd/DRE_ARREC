@@ -1,0 +1,325 @@
+/*
+ * clientes.js
+ * Bases por cliente (matrícula) para o Top 5 do OnePage. Ficam em HOST_BASES\HTML_ANL_PG (mesma pasta do Anl_Pagantes):
+ *   - Base de matrículas (BD_MATRICULAS\Base_Mat.*.xlsx): NUM_LIGACAO, MACROCLUSTER.MACRO CLUSTER (carteira),
+ *     MACROCLUSTER.CURVA CLIENTE, CLASSIFICACAO, SUPERINTENDENCIA (LAGOS entra como INTERIOR).
+ *   - Acompanhamento de arrecadação mensal ("26.12 - Acomp. de Arrecadação.csv", ; e windows-1252):
+ *     Nº Ligação, Mês, Ano (referência paga), Data Crédito, Val. Autenticado, Cliente, Situação Pagto.
+ *   - Fatura de ciclo ("Fatura de ciclo 12-2026.csv", UTF-8 com "sep=;"): N. da Ligacao, Nome Cliente, Valor Parcela,
+ *     Referencia de Leitura (o ciclo), Data de Vencimento, Situacao Conta (só LIBERADA conta).
+ * Regras:
+ *   - Top pagantes do mês M: soma do Val. Autenticado dos pagamentos válidos (Quitada, a maior, a menor) com Data Crédito
+ *     em M, por matrícula, de todas as carteiras.
+ *   - Top não pagantes do mês M: carteiras 1. Empresarial, 3. Público, 5. MCMV e 7. Privado; faturas das referências
+ *     M-1 e M já vencidas (vencimento antes de hoje, em M-1 ou M); nenhum pagamento dessas referências, em qualquer
+ *     mês lido; ordem pela soma das faturas vencidas.
+ * A leitura é por partes e guardada no navegador (IndexedDB) por arquivo: no dia a dia só o CSV do mês corrente é relido.
+ */
+(function (raiz) {
+  "use strict";
+
+  const VERSAO = 1;
+  const VALIDO = new Set(["quitada", "quitada a maior", "quitada a menor"]);
+  const CARTEIRAS_NP = /^\s*[1357]\s*\./; // 1. Empresarial, 3. Público, 5. MCMV, 7. Privado
+  const TOP_GUARDA = 30;
+  const p2 = (n) => String(n).padStart(2, "0");
+  const norm = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const num = (s) => {
+    if (typeof s === "number") return s;
+    const t = String(s == null ? "" : s).trim();
+    if (!t) return 0;
+    const v = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
+    return isFinite(v) ? v : 0;
+  };
+  // "dd/mm/aaaa[ hh:mm]" ou "aaaa/mm/dd" ou "aaaa-mm-dd" -> "aaaa-mm-dd"
+  const data = (s) => {
+    const t = String(s == null ? "" : s).trim();
+    let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t);
+    if (m) return `${m[3]}-${p2(m[2])}-${p2(m[1])}`;
+    m = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/.exec(t);
+    return m ? `${m[1]}-${p2(m[2])}-${p2(m[3])}` : "";
+  };
+  const mesAnt = (ym) => { let [a, m] = ym.split("-").map(Number); m--; if (!m) { m = 12; a--; } return `${a}-${p2(m)}`; };
+  const supDe = (s) => { const n = norm(s); return n === "leste" ? "LESTE" : n === "interior" || n === "lagos" ? "INTERIOR" : null; };
+  const nomeArq = (c) => String(c).replace(/\\/g, "/").split("/").pop();
+
+  // ---------------- CSV por streaming ----------------
+  function campos(linha) {
+    if (linha.endsWith("\r")) linha = linha.slice(0, -1);
+    if (linha.startsWith('"')) return linha.slice(1, linha.endsWith('"') ? -1 : undefined).split('";"');
+    return linha.split(";");
+  }
+  async function codificacao(blob) {
+    const b = new Uint8Array(await blob.slice(0, 1 << 18).arrayBuffer());
+    try { new TextDecoder("utf-8", { fatal: true }).decode(b.subarray(0, b.length - 4)); return "utf-8"; } catch (e) { return "windows-1252"; }
+  }
+  async function cabecalho(blob) {
+    const enc = await codificacao(blob);
+    const txt = new TextDecoder(enc).decode(new Uint8Array(await blob.slice(0, 1 << 16).arrayBuffer())).replace(/^﻿/, "");
+    const linhas = txt.split("\n");
+    let i = 0;
+    if (/^"?sep=/i.test(linhas[0])) i = 1;
+    const cab = campos(linhas[i] || "").map(norm);
+    return { enc, cab, inicio: i + 1, amostra: linhas.slice(i + 1, i + 200).map(campos) };
+  }
+  // aoLinha(campos) para cada linha de dados; aoBytes(lidos, total)
+  async function lerCsv(blob, h, aoLinha, aoBytes) {
+    const leitor = blob.stream().pipeThrough(new TextDecoderStream(h.enc)).getReader();
+    let resto = "", n = 0, lidos = 0, primeiro = true;
+    for (;;) {
+      const { value, done } = await leitor.read();
+      if (done) break;
+      lidos += value.length;
+      let txt = resto + value;
+      if (primeiro) { txt = txt.replace(/^﻿/, ""); primeiro = false; }
+      const ls = txt.split("\n");
+      resto = ls.pop();
+      for (const l of ls) { if (n++ >= h.inicio && l.length > 1) aoLinha(campos(l)); }
+      if (aoBytes) aoBytes(Math.min(lidos, blob.size), blob.size);
+    }
+    if (resto && n >= h.inicio) aoLinha(campos(resto));
+  }
+
+  // ---------------- identificar arquivos ----------------
+  // itens: [{ nome (caminho relativo), modificado, tamanho?, abrir: () => Promise<Blob> }]
+  const ehBaseMat = (caminho) => /\.xlsx$/i.test(caminho) && !nomeArq(caminho).startsWith("~$")
+    && (/^base[\s_.-]*mat/i.test(nomeArq(caminho)) || /(^|\/)bd[\s_-]*matriculas\//i.test(String(caminho).replace(/\\/g, "/")));
+  async function identificar(itens) {
+    const mat = [], arr = [], fat = [];
+    for (const it of itens) {
+      const nome = nomeArq(it.nome);
+      if (nome.startsWith("~$")) continue;
+      if (ehBaseMat(it.nome)) { mat.push({ it }); continue; }
+      if (!/\.(csv|txt)$/i.test(nome) || /^DRE_/i.test(nome)) continue;
+      // reconhece pelo nome antes de abrir (evita ler cabeçalho de todo CSV da pasta)
+      if (!/arrecada|fatura|ciclo/i.test(norm(nome))) continue;
+      let h; try { h = await cabecalho(await it.abrir()); } catch (e) { continue; }
+      const c = h.cab;
+      if (c.includes("valautenticado") && c.includes("datacredito")) {
+        const iC = c.indexOf("datacredito"), cont = {};
+        h.amostra.forEach((l) => { const d = data(l[iC]); if (d) cont[d.slice(0, 7)] = (cont[d.slice(0, 7)] || 0) + 1; });
+        let mes = Object.keys(cont).sort((a, b) => cont[b] - cont[a])[0];
+        const mn = /(\d{2})\.(\d{2})\s*-/.exec(nome);
+        if (mn) mes = `20${mn[1]}-${mn[2]}`;
+        if (mes) arr.push({ it, h, mes });
+      } else if (c.includes("valorparcela") && c.includes("referenciadeleitura")) {
+        const iR = c.indexOf("referenciadeleitura");
+        const r0 = h.amostra.map((l) => /^(\d{1,2})\/(\d{4})$/.exec(String(l[iR] || "").trim())).find(Boolean);
+        const mn = /(\d{1,2})-(\d{4})/.exec(nome);
+        const ref = r0 ? `${r0[2]}-${p2(r0[1])}` : mn ? `${mn[2]}-${p2(mn[1])}` : null;
+        if (ref) fat.push({ it, h, ref });
+      }
+    }
+    const maisRecente = (L, k) => { const m = new Map(); L.forEach((x) => { const o = m.get(k(x)); if (!o || (x.it.modificado || 0) > (o.it.modificado || 0)) m.set(k(x), x); }); return [...m.values()]; };
+    const arrs = maisRecente(arr, (x) => x.mes).sort((a, b) => a.mes.localeCompare(b.mes)).slice(-3);
+    // fatura: um ciclo pode ter vários arquivos (somados); o mesmo nome em duas pastas conta uma vez
+    const fats = maisRecente(fat, (x) => x.ref + "|" + nomeArq(x.it.nome).toLowerCase());
+    const refs = [...new Set(fats.map((x) => x.ref))].sort().slice(-3);
+    return {
+      mat: mat.sort((a, b) => (b.it.modificado || 0) - (a.it.modificado || 0))[0] || null,
+      arr: arrs, fat: fats.filter((x) => refs.includes(x.ref)).sort((a, b) => a.ref.localeCompare(b.ref)),
+    };
+  }
+
+  // ---------------- cache (IndexedDB) ----------------
+  const DB = "dre_arrec_clientes";
+  function abreDb() {
+    return new Promise((ok, falha) => {
+      if (typeof indexedDB === "undefined") { falha(new Error("sem IndexedDB")); return; }
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("p");
+      r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error);
+    });
+  }
+  async function cache(modo, fn) {
+    try {
+      const db = await abreDb();
+      return await new Promise((ok, falha) => {
+        const tx = db.transaction("p", modo), s = tx.objectStore("p"), r = fn(s);
+        tx.oncomplete = () => { db.close(); ok(r && r.result); }; tx.onerror = () => { db.close(); falha(tx.error); };
+      });
+    } catch (e) { return undefined; }
+  }
+  const ler = (k) => cache("readonly", (s) => s.get(k));
+  const gravar = (k, v) => cache("readwrite", (s) => s.put(v, k));
+  const limparExceto = (manter) => cache("readwrite", (s) => {
+    const r = s.getAllKeys();
+    r.onsuccess = () => r.result.forEach((k) => { if (!manter.has(k)) s.delete(k); });
+    return null;
+  });
+  const assinatura = (it) => `${it.nome}|${it.tamanho || 0}|${it.modificado || 0}|v${VERSAO}`;
+
+  // ---------------- Base de matrículas ----------------
+  async function lerBaseMat(blob, aoProg) {
+    const X = raiz.XlsxStream;
+    if (!X) throw new Error("leitor de .xlsx não carregado");
+    const zip = await X.abrir(blob), sst = await X.lerTextosCompartilhados(zip), abas = await X.mapaAbas(zip);
+    const aba = [...abas.keys()][0];
+    const cl = ["-"], cu = ["-"], idx = (L, v) => { v = String(v == null || v === "" ? "-" : v).trim(); let i = L.indexOf(v); if (i < 0) { L.push(v); i = L.length - 1; } return i; };
+    const ligs = [], cods = [];
+    let col = null;
+    await X.lerAba(zip, aba, sst, (c) => {
+      if (!col) {
+        const m = {}; c.forEach((v, i) => { if (v != null) m[norm(v)] = i; });
+        if (m.numligacao == null || m.superintendencia == null) return;
+        col = { l: m.numligacao, s: m.superintendencia, c: m.macroclustermacrocluster, k: m.macroclustercurvacliente };
+        return;
+      }
+      const l = Math.round(num(c[col.l])), s = supDe(c[col.s]);
+      if (!l || !s) return;
+      ligs.push(l);
+      cods.push((s === "LESTE" ? 1 : 2) | (idx(cl, col.c != null ? c[col.c] : "-") << 2) | (idx(cu, col.k != null ? c[col.k] : "-") << 8));
+    }, aoProg, 20);
+    if (!col) throw new Error('a base de matrículas não tem as colunas NUM_LIGACAO e SUPERINTENDENCIA');
+    const ord = ligs.map((_, i) => i).sort((a, b) => ligs[a] - ligs[b]);
+    const L = new Float64Array(ord.length), C = new Uint16Array(ord.length);
+    ord.forEach((o, i) => { L[i] = ligs[o]; C[i] = cods[o]; });
+    return { ligs: L, cods: C, carteiras: cl, curvas: cu };
+  }
+  function consulta(mat) {
+    const { ligs, cods, carteiras, curvas } = mat;
+    return (lig) => {
+      let lo = 0, hi = ligs.length - 1;
+      while (lo <= hi) {
+        const m = (lo + hi) >> 1, v = ligs[m];
+        if (v === lig) { const c = cods[m]; return { s: (c & 3) === 1 ? "LESTE" : "INTERIOR", c: carteiras[(c >> 2) & 63], k: curvas[c >> 8] }; }
+        if (v < lig) lo = m + 1; else hi = m - 1;
+      }
+      return null;
+    };
+  }
+
+  // ---------------- Arrecadação por cliente (um mês) ----------------
+  async function lerArrecadacao(blob, h, mes, busca, aoBytes) {
+    const c = h.cab, ix = (n) => c.indexOf(n);
+    const iL = ix("nligacao"), iMes = ix("mes"), iAno = ix("ano"), iDc = ix("datacredito"), iVa = ix("valautenticado"), iCli = ix("cliente"), iS = ix("situacaopagto");
+    if ([iL, iMes, iAno, iDc, iVa, iS].some((i) => i < 0)) throw new Error("o Acompanhamento de Arrecadação não tem as colunas esperadas");
+    const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {};
+    await lerCsv(blob, h, (f) => {
+      const va = num(f[iVa]);
+      if (!(va > 0) || !VALIDO.has(String(f[iS]).trim().toLowerCase())) return;
+      const l = Math.round(num(f[iL])), x = busca(l);
+      if (!x) return; // fora das superintendências da base de matrículas
+      if (data(f[iDc]).slice(0, 7) === mes) {
+        soma.set(l, (soma.get(l) || 0) + va); qtd.set(l, (qtd.get(l) || 0) + 1);
+        if (!nomes.has(l) && iCli >= 0) nomes.set(l, String(f[iCli] || "").trim());
+      }
+      if (CARTEIRAS_NP.test(x.c)) {
+        const ref = `${String(f[iAno]).trim()}-${p2(String(f[iMes]).trim())}`;
+        const L = pg[l] || (pg[l] = []);
+        if (!L.includes(ref)) L.push(ref);
+      }
+    }, aoBytes);
+    const top = { LESTE: [], INTERIOR: [] };
+    for (const [l, v] of soma) { const x = busca(l); top[x.s].push({ l, v }); }
+    for (const s of Object.keys(top)) {
+      top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = busca(o.l); return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
+    }
+    return { mes, top, pg };
+  }
+
+  // ---------------- Fatura de ciclo (uma referência, um arquivo) ----------------
+  async function lerFatura(blob, h, busca, aoBytes) {
+    const c = h.cab, ix = (n) => c.indexOf(n);
+    const iL = ix("ndaligacao"), iV = ix("valorparcela"), iVe = ix("datadevencimento"), iN = ix("nomecliente"), iSc = ix("situacaoconta");
+    if ([iL, iV, iVe].some((i) => i < 0)) throw new Error("a Fatura de ciclo não tem as colunas esperadas");
+    const ft = {};
+    await lerCsv(blob, h, (f) => {
+      const l = Math.round(num(f[iL])), x = busca(l);
+      if (!x || !CARTEIRAS_NP.test(x.c)) return;
+      if (iSc >= 0 && f[iSc] && norm(f[iSc]) !== "liberada") return;
+      const o = ft[l] || (ft[l] = [0, "", iN >= 0 ? String(f[iN] || "").trim() : ""]);
+      o[0] += num(f[iV]);
+      const v = data(f[iVe]); if (v > o[1]) o[1] = v;
+    }, aoBytes);
+    return ft;
+  }
+
+  // ---------------- montar ----------------
+  // Devolve um resumo pequeno: tops por mês e os candidatos a não pagantes, com faturas e referências pagas.
+  async function montar(itens, aoProgresso) {
+    const prog = aoProgresso || (() => {});
+    prog("Procurando as bases por cliente...", 0);
+    const id = await identificar(itens);
+    if (!id.mat) throw new Error("não encontrei a base de matrículas (BD_MATRICULAS\\Base_Mat...xlsx)");
+    const tarefas = [id.mat, ...id.arr, ...id.fat];
+    const total = tarefas.reduce((a, x) => a + (x.it.tamanho || 1), 0);
+    let feito = 0;
+    const avanca = (rot, tam) => (lidos, t) => prog(rot, Math.min(0.99, (feito + (tam || 1) * (lidos / (t || 1))) / total));
+    const manter = new Set();
+
+    const kMat = "mat|" + assinatura(id.mat.it);
+    manter.add(kMat);
+    let mat = await ler(kMat);
+    if (!mat) {
+      mat = await lerBaseMat(await id.mat.it.abrir(), avanca("Lendo a base de matrículas (só na primeira vez ou quando ela mudar)...", id.mat.it.tamanho));
+      await gravar(kMat, mat);
+    }
+    feito += id.mat.it.tamanho || 1;
+    const busca = consulta(mat);
+
+    const top = { LESTE: {}, INTERIOR: {} }, pg = {};
+    for (const a of id.arr) {
+      const k = `arr|${assinatura(a.it)}|${kMat}`;
+      manter.add(k);
+      let r = await ler(k);
+      if (!r) { r = await lerArrecadacao(await a.it.abrir(), a.h, a.mes, busca, avanca(`Lendo a arrecadação por cliente de ${a.mes.slice(5)}/${a.mes.slice(0, 4)}...`, a.it.tamanho)); await gravar(k, r); }
+      feito += a.it.tamanho || 1;
+      for (const s of Object.keys(top)) top[s][r.mes] = r.top[s];
+      for (const [l, refs] of Object.entries(r.pg)) { const L = pg[l] || (pg[l] = []); refs.forEach((x) => { if (!L.includes(x)) L.push(x); }); }
+    }
+    const ft = {}; // ref -> lig -> [valor, venc, nome]
+    for (const f of id.fat) {
+      const k = `fat|${assinatura(f.it)}|${kMat}`;
+      manter.add(k);
+      let r = await ler(k);
+      if (!r) { r = await lerFatura(await f.it.abrir(), f.h, busca, avanca(`Lendo a fatura do ciclo ${f.ref.slice(5)}/${f.ref.slice(0, 4)}...`, f.it.tamanho)); await gravar(k, r); }
+      feito += f.it.tamanho || 1;
+      const T = ft[f.ref] || (ft[f.ref] = {});
+      for (const [l, o] of Object.entries(r)) { const t = T[l] || (T[l] = [0, "", o[2]]); t[0] += o[0]; if (o[1] > t[1]) t[1] = o[1]; if (!t[2]) t[2] = o[2]; }
+    }
+    // candidatos: carteiras do filtro com alguma fatura lida
+    const cand = {};
+    for (const [ref, T] of Object.entries(ft)) for (const [l, o] of Object.entries(T)) {
+      const x = busca(+l);
+      const c = cand[l] || (cand[l] = { n: o[2], c: x.c, k: x.k, s: x.s, pg: pg[l] || [], ft: {} });
+      c.ft[ref] = [Math.round(o[0] * 100) / 100, o[1]];
+      if (!c.n) c.n = o[2];
+    }
+    limparExceto(manter);
+    prog("Pronto", 1);
+    return {
+      versao: VERSAO, geradoEm: new Date().toISOString(),
+      arquivos: {
+        mat: { nome: id.mat.it.nome, modificado: id.mat.it.modificado },
+        arr: id.arr.map((a) => ({ mes: a.mes, nome: a.it.nome, modificado: a.it.modificado })),
+        fat: id.fat.map((f) => ({ ref: f.ref, nome: f.it.nome, modificado: f.it.modificado })),
+      },
+      top, cand,
+    };
+  }
+
+  // ---------------- rankings ----------------
+  function topPagantes(res, sup, mes, n) {
+    const L = res && res.top[sup] && res.top[sup][mes];
+    return L ? L.slice(0, n || 5) : null;
+  }
+  // hoje: "aaaa-mm-dd". Só faturas das referências M-1 e M vencidas antes de hoje, com vencimento em M-1 ou M.
+  function naoPagantes(res, sup, mes, hoje, n) {
+    if (!res) return null;
+    const refs = [mesAnt(mes), mes];
+    const faltam = refs.filter((r) => !res.arquivos.fat.some((f) => f.ref === r));
+    const out = [];
+    for (const [l, c] of Object.entries(res.cand)) {
+      if (c.s !== sup) continue;
+      const venc = refs.filter((r) => c.ft[r] && c.ft[r][0] > 0.5 && c.ft[r][1] && c.ft[r][1] < hoje && refs.includes(c.ft[r][1].slice(0, 7)));
+      if (!venc.length || refs.some((r) => c.pg.includes(r))) continue;
+      out.push({ l: +l, n: c.n, c: c.c, k: c.k, v: venc.reduce((a, r) => a + c.ft[r][0], 0), f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])) });
+    }
+    out.sort((a, b) => b.v - a.v);
+    return { lista: out.slice(0, n || 5), total: out.length, refs, faltam };
+  }
+
+  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, ehBaseMat, mesAnt, _interno: { lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
+  if (typeof module !== "undefined" && module.exports) module.exports = raiz.Clientes;
+})(typeof window !== "undefined" ? window : globalThis);
