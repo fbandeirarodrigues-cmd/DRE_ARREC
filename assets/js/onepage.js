@@ -95,7 +95,7 @@
     const fonte = [
       `Fonte: ${esc(M.meta.arquivo || "planilha de arrecadação")}${M.meta.modificado ? ` (salva em ${new Date(M.meta.modificado).toLocaleDateString("pt-BR")})` : ""}, corte ${dm(c.data)}/${c.data.slice(2, 4)}.`,
       parcial ? `Comparação: ${faixa}.` : "",
-      C.res ? `Pagantes: Acomp. de Arrecadação de ${mesAbrev(ym)} (pagamentos quitados com crédito no mês). Inadimplentes: carteiras 1. Empresarial, 3. Público, 5. MCMV e 7. Privado, faturas das referências ${refsNp} vencidas até ${dm(somaDia(ctx.hoje, -1))}, de clientes sem arrecadação em ${refsNp}.` : "",
+      C.res ? `Pagantes: Acomp. de Arrecadação de ${mesAbrev(ym)} (pagamentos quitados com crédito no mês). Inadimplentes: carteiras 1. Empresarial, 3. Público, 5. MCMV e 7. Privado, faturas das referências ${refsNp} vencidas até ${dm(somaDia(ctx.hoje, -1))} e sem pagamento dessas referências com crédito em ${refsNp}.` : "",
     ].filter(Boolean).join(" ");
 
     el.innerHTML = `

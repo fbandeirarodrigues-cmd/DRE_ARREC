@@ -18,7 +18,7 @@
 (function (raiz) {
   "use strict";
 
-  const VERSAO = 2; // 2: meses com arrecadação por cliente (regra dos inadimplentes)
+  const VERSAO = 3; // 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
   const VALIDO = new Set(["quitada", "quitada a maior", "quitada a menor"]);
   const CARTEIRAS_NP = /^\s*[1357]\s*\./; // 1. Empresarial, 3. Público, 5. MCMV, 7. Privado
   const TOP_GUARDA = 30;
@@ -216,7 +216,7 @@
     const c = h.cab, ix = (n) => c.indexOf(n);
     const iL = ix("nligacao"), iMes = ix("mes"), iAno = ix("ano"), iDc = ix("datacredito"), iVa = ix("valautenticado"), iCli = ix("cliente"), iS = ix("situacaopagto");
     if ([iL, iMes, iAno, iDc, iVa, iS].some((i) => i < 0)) throw new Error("o Acompanhamento de Arrecadação não tem as colunas esperadas");
-    const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {}, pm = {};
+    const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {};
     await lerCsv(blob, h, (f) => {
       const va = num(f[iVa]);
       if (!(va > 0) || !VALIDO.has(String(f[iS]).trim().toLowerCase())) return;
@@ -228,11 +228,9 @@
       }
       if (CARTEIRAS_NP.test(x.c)) {
         const ref = `${String(f[iAno]).trim()}-${p2(String(f[iMes]).trim())}`;
-        const L = pg[l] || (pg[l] = []);
-        if (!L.includes(ref)) L.push(ref);
-        // meses (Data Crédito) em que o cliente teve arrecadação quitada
-        const mc = data(f[iDc]).slice(0, 7), M = pm[l] || (pm[l] = []);
-        if (mc && !M.includes(mc)) M.push(mc);
+        // referência paga e mês do crédito: "2026-11@2026-12" = ref. 11 paga com crédito em dezembro
+        const mc = data(f[iDc]).slice(0, 7), L = pg[l] || (pg[l] = []), k = `${ref}@${mc}`;
+        if (!L.includes(k)) L.push(k);
       }
     }, aoBytes);
     const top = { LESTE: [], INTERIOR: [] };
@@ -240,7 +238,7 @@
     for (const s of Object.keys(top)) {
       top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = busca(o.l); return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
     }
-    return { mes, top, pg, pm };
+    return { mes, top, pg };
   }
 
   // ---------------- Fatura de ciclo (uma referência, um arquivo) ----------------
@@ -284,7 +282,7 @@
     feito += id.mat.it.tamanho || 1;
     const busca = consulta(mat);
 
-    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, pm = {}, avisos = [], falhou = new Set(), mesesArr = [];
+    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, avisos = [], falhou = new Set(), mesesArr = [];
     for (const a of id.arr) {
       const k = `arr|${assinatura(a.it)}|${kMat}`;
       manter.add(k);
@@ -296,7 +294,6 @@
       feito += a.it.tamanho || 1;
       for (const s of Object.keys(top)) top[s][r.mes] = r.top[s];
       for (const [l, refs] of Object.entries(r.pg)) { const L = pg[l] || (pg[l] = []); refs.forEach((x) => { if (!L.includes(x)) L.push(x); }); }
-      for (const [l, ms] of Object.entries(r.pm || {})) { const L = pm[l] || (pm[l] = []); ms.forEach((x) => { if (!L.includes(x)) L.push(x); }); }
       mesesArr.push(r.mes);
     }
     const ft = {}; // ref -> lig -> [valor, venc, nome]
@@ -316,7 +313,7 @@
     const cand = {};
     for (const [ref, T] of Object.entries(ft)) for (const [l, o] of Object.entries(T)) {
       const x = busca(+l);
-      const c = cand[l] || (cand[l] = { n: o[2], c: x.c, k: x.k, s: x.s, pg: pg[l] || [], pm: pm[l] || [], ft: {} });
+      const c = cand[l] || (cand[l] = { n: o[2], c: x.c, k: x.k, s: x.s, pg: pg[l] || [], ft: {} });
       c.ft[ref] = [Math.round(o[0] * 100) / 100, o[1]];
       if (!c.n) c.n = o[2];
     }
@@ -338,8 +335,8 @@
     const L = res && res.top[sup] && res.top[sup][mes];
     return L ? L.slice(0, n || 5) : null;
   }
-  // hoje: "aaaa-mm-dd". Faturas das referências M-1 e M vencidas antes de hoje (vencimento em M-1 ou M),
-  // de clientes SEM arrecadação quitada (Data Crédito) em M-1 nem em M.
+  // hoje: "aaaa-mm-dd". Faturas das referências M-1 e M vencidas até ontem (vencimento < hoje) e SEM pagamento
+  // daquela referência com crédito em M-1 ou em M. O valor do cliente é a soma dessas faturas em aberto.
   function naoPagantes(res, sup, mes, hoje, n) {
     if (!res) return null;
     const refs = [mesAnt(mes), mes];
@@ -347,8 +344,9 @@
     const out = [];
     for (const [l, c] of Object.entries(res.cand)) {
       if (c.s !== sup) continue;
-      const venc = refs.filter((r) => c.ft[r] && c.ft[r][0] > 0.5 && c.ft[r][1] && c.ft[r][1] < hoje && refs.includes(c.ft[r][1].slice(0, 7)));
-      if (!venc.length || refs.some((m) => (c.pm || []).includes(m))) continue;
+      const pago = (r) => refs.some((m) => c.pg.includes(`${r}@${m}`));
+      const venc = refs.filter((r) => c.ft[r] && c.ft[r][0] > 0.5 && c.ft[r][1] && c.ft[r][1] < hoje && !pago(r));
+      if (!venc.length) continue;
       out.push({ l: +l, n: c.n, c: c.c, k: c.k, v: venc.reduce((a, r) => a + c.ft[r][0], 0), f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])) });
     }
     out.sort((a, b) => b.v - a.v);
