@@ -1,0 +1,59 @@
+# Histórico de versões do painel
+
+Cada versão publicada fica no histórico do Git (branch `claude/nice-hypatia-t7216h`).
+As versões marcantes também ficam congeladas em `versoes/<nome>/`, com link próprio no GitHub Pages:
+`https://fbandeirarodrigues-cmd.github.io/DRE_ARREC/versoes/<nome>/`.
+
+Para congelar a versão atual: `tools/congelar-versao.sh v2.0-caixa`.
+A versão do código aparece no rodapé do painel ("Painel vX.Y.Z").
+
+Os **dados** não entram no repositório. O histórico diário dos números fica na pasta do OneDrive:
+ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
+`Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
+
+## 3.2.0 — 08/12/2026
+- Check de bases no topo: **um item por arquivo** (Arrecadação, DRE Leste, DRE Interior, Orçamento RF), com a regra de cada um:
+  - Arrecadação: **diária**. Salva no dia útil de hoje = em dia; 1 dia útil de atraso = "atualizar hoje" (amarelo); 2 ou mais = vermelho.
+    Checagens internas da planilha (notas, perfil, vencimentos, descontos, orçamento, calendário) só aparecem se faltar algo.
+  - DRE do BI: **mensal**. Espera o mês anterior fechado; amarelo se faltar o último mês, vermelho se faltar mais.
+  - Planilha RF: **trimestral**, só informa o período orçado.
+- Dias úteis contados pelo calendário D.U. da planilha (que numera pela data de crédito, D+1), com seg a sex como reserva.
+
+## 3.1.1 — 08/12/2026
+- Nota de rodapé nas abas DRE e DRE mês a mês (Cancelamentos e Faturamento Líquido): cancelamento em massa de set/2026,
+  não previsto no orçamento, com o valor de cada superintendência. Novos eventos entram na lista `EVENTOS` de `assets/js/dre.js`.
+
+## 3.1.0 — 08/12/2026
+- DRE lê o orçamento da planilha **RF3T26** (`DRE - BI/i. RF3T26 AdR - RECEITA_*.xlsx`): aba CONSOLIDAÇÃO_DRE,
+  **moeda Nominal**, superintendência Leste/Interior; orça de out/2026 a dez/2031. O RF3T26 aparece nos botões de RF.
+- Regra: **sem orçado no RF, o realizado vale como meta** (marcado com *, desvio zero), no mês e no acumulado.
+- Faixa do topo mostra o período do RF lido da planilha.
+
+## 3.0.0 — 08/12/2026
+- Abas **DRE** e **DRE mês a mês** a partir dos CSVs do BI (`DRE - BI/DRE_LESTE_MM.AA.csv` e `DRE_INTERIOR_MM.AA.csv`).
+- DRE: botões de mês; mês à esquerda e acumulado à direita; LESTE/INTERIOR e RF.
+- DRE mês a mês: botões de indicador e de "até o mês", com desvio e barra de atingimento.
+- Volume médio e tarifa média recalculados dos componentes; desvio % com o sinal do desvio em R$ (favorável = positivo).
+- HTML independente leva também a DRE; faixa do topo mostra até quando vai a DRE.
+- Versão congelada: `versoes/v3.0-dre`.
+
+## 2.3.0 — 07/12/2026
+- Cards do topo: 5 em vez de 7. RF + Atingimento e Clientes + Economias pagantes juntos, lado a lado.
+
+## 2.2.0 — 07/12/2026
+- Card "Realizado no mês": delta comercial (C) e líquido (L) lado a lado contra o RF.
+
+## 2.1.0 — 07/12/2026
+- Card "Realizado no mês": arrecadação líquida e desconto aplicado logo abaixo do valor.
+
+## 2.0.0 — 07/12/2026
+- Abas do relatório: DRE, DRE mês a mês, Receita e Drivers comerciais (aguardando o relatório de DRE/faturamento), **Caixa** e **Arrecadação**.
+- Nova aba **Caixa | Arrecadação**: mês e acumulado, realizado × RF, desvio R$ e %, troca LESTE/INTERIOR e RF.
+- Histórico diário do HTML independente na pasta `Historico_painel`.
+- Versão congelada: `versoes/v2.0-caixa`.
+
+## 1.x — até 07/12/2026
+- Dashboard de Arrecadação (replica a aba "Analise - Diarizado"), Eq.: Reajustes SIM/NÃO, semanas com detalhe diário,
+  tabela comparativa sem rolagem, negativos em vermelho, delta realizado × orçado em todos os meses,
+  faixa de conferência das bases, HTML independente com a seleção da tela, orçamento do Interior ("LAGOS" = INTERIOR).
+- Versão congelada: `versoes/v1-arrecadacao`.
