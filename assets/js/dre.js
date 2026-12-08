@@ -455,7 +455,7 @@
       <div class="rc-grade">
         <section class="cartao"><div class="cab"><div><h2>Receita ${serie === "Faturamento Bruto" ? "bruta" : "líquida"} ${acumV ? "acumulada no ano" : "mensal"}</h2><div class="dica">${acumV
             ? `Barras = ${esc(rf)} acumulado · linha = realizado acumulado · ▲▼ realizado − orçado em R$ Mi`
-            : `Orçado ${esc(rf)} × realizado, em R$ milhões · ▲▼ desvio % do mês`}${temProj ? ` · <span class="rc-proj">laranja = projeção até dezembro (média dos 3 últimos meses)</span>` : ""}</div></div>
+            : `Orçado ${esc(rf)} × realizado, em R$ milhões · ▲▼ desvio % do mês`}${temProj ? ` · <span class="rc-proj">turquesa = projeção (média dos 3 últimos meses)</span>` : ""}</div></div>
           <div class="rc-botoes">
             <div class="pilulas claro rc-visao" role="group" aria-label="Visão do gráfico">${chips([["mensal", "Mensal"], ["acum", "Acumulado"]], acumV ? "acum" : "mensal", "visao")}</div>
             <div class="pilulas claro rc-serie" role="group" aria-label="Receita do gráfico">${chips([["liquida", "Líquida"], ["bruta", "Bruta"]], serie === "Faturamento Bruto" ? "bruta" : "liquida", "serie")}</div>
@@ -484,7 +484,7 @@
     const nReal = ate.length;
     const vs = todos.map((m) => modelo.mes(sup, rf, serie, m));
     const rotulos = todos.map((m) => MESES[+m.slice(5, 7) - 1]);
-    const COR_PROJ = "#FE952B"; // laranja institucional: tudo o que é projeção
+    const COR_PROJ = "#17E3CB", COR_PROJ_TXT = "#0B8F80"; // Turquesa Rio: tudo o que é projeção (texto num tom mais escuro, para leitura)
     const tipProj = P ? `Projeção: média de ${P.base.map((m) => MESES[+m.slice(5, 7) - 1]).join(", ")} (R$ ${N1.format(P.media / 1e6)} Mi/mês)${P.fora.length ? ` · sem ${P.fora.map((m) => rotuloMes(m).toLowerCase()).join(", ")} (evento)` : ""}` : "";
     const legenda = { position: "bottom", labels: { filter: (it, d) => d.datasets[it.datasetIndex].data.some((v) => v != null) } };
     if (acumV) {
@@ -515,7 +515,7 @@
         plugins: [
           G.pluginDeltas((i) => (i < nReal && ok(ra[i]) && ok(oa[i]) ? { texto: N1.format(Math.abs(ra[i] - oa[i])), positivo: ra[i] - oa[i] >= 0, forte: i === nReal - 1 } : null), { dataset: 2, alto: 10 }),
           G.pluginRotulos(0, (i, v) => N1.format(v)),
-          G.pluginRotulos(1, (i, v) => (i === todos.length - 1 ? N1.format(v) : null), COR_PROJ),
+          G.pluginRotulos(1, (i, v) => (i === todos.length - 1 ? N1.format(v) : null), COR_PROJ_TXT),
         ],
       });
       return;

@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.5.1 — 08/12/2026
+- Projeção da Receita em **Turquesa Rio** (#17E3CB) no lugar do laranja, que lembrava resultado negativo.
+
 ## 3.5.0 — 08/12/2026
 - Aba Receita: **projeção até dezembro em laranja** (barras no mensal, linha tracejada no acumulado, com o valor final).
   Média dos 3 últimos meses realizados, sem os meses de evento que afetam a série (ex.: set/2026 na receita líquida).
