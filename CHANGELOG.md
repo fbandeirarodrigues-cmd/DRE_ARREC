@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.8.3 — 08/12/2026
+- Fatura de ciclo: linhas com ";" dentro do endereço (arquivo sem aspas) eram descartadas porque as colunas
+  saíam do lugar; agora são realinhadas e entram na conta dos inadimplentes.
+
 ## 3.8.2 — 08/12/2026
 - One Page, Top 5 inadimplentes = **débito vencido em aberto hoje**: fatura das referências M-1 e M vencida até ontem
   e sem pagamento daquela referência em nenhum Acomp. de Arrecadação lido (crédito em qualquer mês até hoje).

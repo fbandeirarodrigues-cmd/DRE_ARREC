@@ -18,7 +18,7 @@
 (function (raiz) {
   "use strict";
 
-  const VERSAO = 3; // 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
+  const VERSAO = 4; // 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
   const VALIDO = new Set(["quitada", "quitada a maior", "quitada a menor"]);
   const CARTEIRAS_NP = /^\s*[1357]\s*\./; // 1. Empresarial, 3. Público, 5. MCMV, 7. Privado
   const TOP_GUARDA = 30;
@@ -249,7 +249,12 @@
     const falta = [["N. da Ligacao", iL], ["Valor Parcela", iV], ["Data de Vencimento", iVe]].filter((x) => x[1] < 0).map((x) => x[0]);
     if (falta.length) throw new Error(`sem a coluna ${falta.join(", ")}`);
     const ft = {};
-    await lerCsv(blob, h, (f) => {
+    // ";" dentro do endereço (arquivo sem aspas) empurra as colunas: as que vêm depois do endereço são lidas
+    // contando do fim da linha.
+    const nCab = c.length, iEnd = Math.max(ix("enderecoligacao"), ix("nomedobairro"), ix("desccomplemento"), ix("nomelogradouro"));
+    await lerCsv(blob, h, (f0) => {
+      let f = f0;
+      if (f0.length > nCab && iEnd >= 0) { const d = f0.length - nCab; f = f0.slice(0, iEnd + 1).concat(f0.slice(iEnd + 1 + d)); }
       const l = Math.round(num(f[iL])), x = busca(l);
       if (!x || !CARTEIRAS_NP.test(x.c)) return;
       if (iSc >= 0 && f[iSc] && norm(f[iSc]) !== "liberada") return;
