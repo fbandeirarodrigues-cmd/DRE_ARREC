@@ -391,6 +391,7 @@
 
   function renderReceita(el, modelo, est, aoMudar) {
     const { sup, rf, ym } = est, ano = ym.slice(0, 4);
+    const serie = est.rcSerie === "bruta" ? "Faturamento Bruto" : "Faturamento Líquido";
     const ac = (k) => modelo.acumulado(sup, rf, k, ym);
     const ms = modelo.meses(sup).filter((m) => m.startsWith(ano));
     const ate = ms.filter((m) => m <= ym);
@@ -450,8 +451,9 @@
       </section>
       <div class="rc-kpis">${cards}</div>
       <div class="rc-grade">
-        <section class="cartao"><div class="cab"><div><h2>Receita líquida mensal</h2><div class="dica">Orçado ${esc(rf)} × realizado, em R$ milhões · ▲▼ desvio % do mês</div></div></div>
-          <div class="rc-graf"><canvas id="gReceita" role="img" aria-label="Receita líquida mensal, orçado e realizado"></canvas></div></section>
+        <section class="cartao"><div class="cab"><div><h2>Receita ${serie === "Faturamento Bruto" ? "bruta" : "líquida"} mensal</h2><div class="dica">Orçado ${esc(rf)} × realizado, em R$ milhões · ▲▼ desvio % do mês</div></div>
+          <div class="pilulas claro rc-serie" role="group" aria-label="Receita do gráfico">${chips([["liquida", "Líquida"], ["bruta", "Bruta"]], serie === "Faturamento Bruto" ? "bruta" : "liquida", "serie")}</div></div>
+          <div class="rc-graf"><canvas id="gReceita" role="img" aria-label="Receita mensal, orçado e realizado"></canvas></div></section>
         <section class="cartao"><div class="cab"><div><h2>Leitura executiva</h2><div class="dica">Frases montadas com os números da própria base</div></div></div>
           <div class="rc-leitura">${frases.map((f) => `<div class="rc-ins ${f.c}"><b>${f.t}</b><p>${f.x}</p></div>`).join("")}</div></section>
       </div>
@@ -462,11 +464,12 @@
         ${faltou || semOrcMeses.length ? `<br>* Sem orçado no ${esc(rf)}${semOrcMeses.length ? ` (${semOrcMeses.map((m) => MESES[+m.slice(5, 7) - 1]).join(", ")})` : ""}, o realizado vale como meta: desvio zero nesses meses.` : ""}</div>`;
 
     el.querySelector(".chips").onclick = (e) => { const b = e.target.closest("button"); if (b && b.dataset.ym) aoMudar("ym", b.dataset.ym); };
+    el.querySelector(".rc-serie").onclick = (e) => { const b = e.target.closest("button"); if (b && b.dataset.serie) aoMudar("rcSerie", b.dataset.serie); };
 
     // gráfico: barras orçado × realizado; desvio % do mês numa faixa acima (sem segundo eixo)
     const G = raiz.Graficos;
     if (!G) return;
-    const vs = ate.map((m) => modelo.mes(sup, rf, "Faturamento Líquido", m));
+    const vs = ate.map((m) => modelo.mes(sup, rf, serie, m));
     const o = vs.map((v) => (ok(v.o) ? v.o / 1e6 : null)), r = vs.map((v) => (ok(v.r) ? v.r / 1e6 : null));
     G.desenhar("gReceita", {
       type: "bar",

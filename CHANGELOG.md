@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.3.1 — 08/12/2026
+- Aba Receita: botão **Líquida | Bruta** no gráfico mensal (a escolha fica salva).
+
 ## 3.3.0 — 08/12/2026
 - Aba **Receita** (mesma base da DRE): cards do acumulado (bruto, líquido, direto, indireto) com desvio contra o RF;
   receita líquida mês a mês (orçado × realizado, desvio % do mês acima das barras); leitura executiva montada com os
