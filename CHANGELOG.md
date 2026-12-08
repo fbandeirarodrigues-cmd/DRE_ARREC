@@ -11,6 +11,14 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.0.0 — 08/12/2026
+- Abas **DRE** e **DRE mês a mês** a partir dos CSVs do BI (`DRE - BI/DRE_LESTE_MM.AA.csv` e `DRE_INTERIOR_MM.AA.csv`).
+- DRE: botões de mês; mês à esquerda e acumulado à direita; LESTE/INTERIOR e RF.
+- DRE mês a mês: botões de indicador e de "até o mês", com desvio e barra de atingimento.
+- Volume médio e tarifa média recalculados dos componentes; desvio % com o sinal do desvio em R$ (favorável = positivo).
+- HTML independente leva também a DRE; faixa do topo mostra até quando vai a DRE.
+- Versão congelada: `versoes/v3.0-dre`.
+
 ## 2.3.0 — 07/12/2026
 - Cards do topo: 5 em vez de 7. RF + Atingimento e Clientes + Economias pagantes juntos, lado a lado.
 

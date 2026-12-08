@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "2.3.0";
+  const VERSAO_PAINEL = "3.0.0";
   const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
@@ -28,7 +28,7 @@
     const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => {
         const pai = n.parentElement;
-        if (!pai || pai.closest(".neg, .vneg, script, style, select, option, canvas, input, textarea")) return NodeFilter.FILTER_REJECT;
+        if (!pai || pai.closest(".neg, .vneg, .cx-pill, script, style, select, option, canvas, input, textarea")) return NodeFilter.FILTER_REJECT;
         RE_NEG.lastIndex = 0;
         return RE_NEG.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
       },
@@ -58,7 +58,7 @@
   }).observe(document.body, { childList: true, subtree: true, characterData: false });
 
   // ---------------- estado ----------------
-  let modelo = null, arquivoAtual = null, candidatos = [], baseAtual = null;
+  let modelo = null, arquivoAtual = null, candidatos = [], baseAtual = null, dre = null, dreFontes = null;
   const F = Object.assign({ sup: "LESTE", ano: null, ym: null, car: "TODOS", cur: "TODOS", rf: null, reaj: true, duMax: null, visao: "acumulado", aba: "arrecadacao" },
     (() => { try { return JSON.parse(localStorage.getItem(CHAVE_FILTROS)) || {}; } catch (_) { return {}; } })());
   const salvaFiltros = () => { try { localStorage.setItem(CHAVE_FILTROS, JSON.stringify(F)); } catch (_) {} };
@@ -81,7 +81,7 @@
   }
 
   // ---------------- pasta e arquivo ----------------
-  const pasta = window.criaPastaConectada({ escopo: "dre_arrec", extensoes: [".xlsx", ".xlsm"] });
+  const pasta = window.criaPastaConectada({ escopo: "dre_arrec", extensoes: [".xlsx", ".xlsm", ".csv"] });
   pasta.aoAvisar = (t, e) => avisar(t, e);
 
   async function arquivoDe(c) {
@@ -93,8 +93,34 @@
     throw new Error(`Não foi possível abrir "${c.nome}". No Explorer, clique com o botão direito na planilha e escolha "Sempre manter neste dispositivo".`);
   }
 
+  // DRE do BI: o CSV mais recente de cada diretoria (DRE_LESTE_MM.AA.csv, DRE_INTERIOR_MM.AA.csv), fora de Fechamentos
+  const RE_DRE = /(^|\/)DRE_(LESTE|INTERIOR|LAGOS)[^/]*\.csv$/i;
+  async function carregarDRE(arquivos) {
+    const porSup = {};
+    for (const a of arquivos) {
+      const m = RE_DRE.exec(a.nome);
+      if (!m || window.Base.emFechamentos(a.nome)) continue;
+      const sup = m[2].toUpperCase() === "LAGOS" ? "INTERIOR" : m[2].toUpperCase();
+      if (!porSup[sup] || (a.modificado || 0) > (porSup[sup].modificado || 0)) porSup[sup] = a;
+    }
+    if (!Object.keys(porSup).length) return false;
+    const fontes = {}, nomes = {};
+    for (const [sup, a] of Object.entries(porSup)) { fontes[sup] = await (await arquivoDe(a)).text(); nomes[sup] = a.arquivo; }
+    usarDRE({ fontes, nomes });
+    return true;
+  }
+  function usarDRE(pacote) {
+    try {
+      dre = window.DRE.criar(pacote.fontes, { nomes: pacote.nomes });
+      dreFontes = pacote;
+      mostrarPainel();
+      render();
+    } catch (e) { console.error(e); avisar("Não foi possível ler a DRE: " + (e.message || e), true); }
+  }
+
   function processaPasta(r) {
-    candidatos = window.Base.candidatos(r.arquivos);
+    carregarDRE(r.arquivos).catch((e) => avisar("Não foi possível ler os arquivos da DRE: " + (e.message || e), true));
+    candidatos = window.Base.candidatos(r.arquivos.filter((a) => !/\.csv$/i.test(a.nome)));
     if (!candidatos.length) {
       avisar("Nenhuma planilha de Arrecadação Diária encontrada fora da pasta Fechamentos. Escolha a pasta HOST_BASES ou HOST_BASES › DRE_ARREC.", true);
       return;
@@ -127,12 +153,15 @@
     } finally { carregando = false; }
   }
 
+  function mostrarPainel() {
+    $("#vazio").hidden = true; $("#painel").hidden = false; $("#btnImprimir").hidden = false;
+    $("#btnBaixar").hidden = !!window.__BASE_EMBUTIDA || typeof CompressionStream === "undefined";
+  }
   function mostrarBase(base, manterSelecao) {
     baseAtual = base;
     modelo = window.Modelo.criar(base);
     window.__baseNova = !manterSelecao;
-    $("#vazio").hidden = true; $("#painel").hidden = false; $("#btnImprimir").hidden = false;
-    $("#btnBaixar").hidden = !!window.__BASE_EMBUTIDA || typeof CompressionStream === "undefined";
+    mostrarPainel();
     prepararFiltros();
     render();
   }
@@ -140,8 +169,13 @@
   // ---------------- conferência das bases (faixa no topo) ----------------
   function renderFrescor() {
     const el = $("#frescor");
-    if (!modelo) { el.hidden = true; return; }
-    const meta = modelo.meta, itens = modelo.frescor(F.sup);
+    if (!modelo && !dre) { el.hidden = true; return; }
+    const meta = modelo ? modelo.meta : {}, itens = modelo ? modelo.frescor(F.sup) : [];
+    if (dre) {
+      const supD = dre.diretorias().includes(F.sup) ? F.sup : dre.diretorias()[0];
+      const ult = dre.ultimoMes(supD), esperado = modelo ? modelo.somaMes(modelo.corte(F.sup).ym, -1) : ult;
+      itens.push({ nome: "DRE (BI)", texto: `até ${dre.rotuloMes(ult).toLowerCase()}`, ok: ult >= esperado });
+    }
     const hoje = new Date(), mod = meta.modificado ? new Date(meta.modificado) : null;
     const dia = (d) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
     const mesmoDia = mod && mod.toDateString() === hoje.toDateString();
@@ -149,8 +183,8 @@
     // fim de semana: base de sexta ainda vale na segunda
     const recente = mesmoDia || dias === 1 || (dias <= 3 && hoje.getDay() === 1);
     const tudoOk = itens.every((x) => x.ok);
-    const estado = mesmoDia && tudoOk ? "ok" : recente ? "atencao" : "velha";
-    const titulo = estado === "ok" ? "Bases de hoje ✓" : mod ? `Planilha salva em ${dia(mod)}${mesmoDia ? "" : " · não é de hoje"}` : "Data da planilha desconhecida";
+    const estado = !modelo ? (tudoOk ? "ok" : "atencao") : mesmoDia && tudoOk ? "ok" : recente ? "atencao" : "velha";
+    const titulo = !modelo ? "Base da DRE" : estado === "ok" ? "Bases de hoje ✓" : mod ? `Planilha salva em ${dia(mod)}${mesmoDia ? "" : " · não é de hoje"}` : "Data da planilha desconhecida";
     el.className = "frescor " + estado;
     el.innerHTML = `<b>${titulo}</b>` + itens.map((x) => `<span class="fr-item ${x.ok ? "ok" : "falta"}" title="${esc(x.nome)}: ${esc(x.texto)}"><i></i>${esc(x.nome)} ${esc(x.texto)}</span>`).join("")
       + (window.__BASE_EMBUTIDA ? `<span class="fr-item emb">Arquivo independente gerado em ${esc(window.__BASE_EMBUTIDA.geradoEm)}</span>` : "");
@@ -164,7 +198,7 @@
     return btoa(bin);
   }
   async function baixarIndependente() {
-    if (!baseAtual) return;
+    if (!baseAtual && !dreFontes) return;
     const btn = $("#btnBaixar"), rot = btn.textContent;
     btn.disabled = true; btn.textContent = "Gerando…";
     try {
@@ -176,7 +210,7 @@
       for (const sc of [...doc.querySelectorAll("script[src]")]) {
         const n = doc.createElement("script"); n.textContent = (await texto(sc.getAttribute("src"))).replace(/<\/script/gi, "<\\/script"); sc.replaceWith(n);
       }
-      const gz = new Uint8Array(await new Response(new Blob([JSON.stringify(baseAtual)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+      const gz = new Uint8Array(await new Response(new Blob([JSON.stringify({ arrec: baseAtual, dre: dreFontes })]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
       const agora = new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
       const dados = doc.createElement("script");
       // leva junto a seleção atual (diretoria, mês, RF, reajuste, visão…): o arquivo abre exatamente como está na tela
@@ -184,7 +218,8 @@
       const primeiro = doc.querySelector("script");
       primeiro.parentNode.insertBefore(dados, primeiro);
       const html = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
-      const nome = `Painel_Arrecadacao_${(modelo.corte(F.sup).data || "").replaceAll("-", "")}.html`;
+      const dataRef = modelo ? modelo.corte(F.sup).data : new Date().toISOString().slice(0, 10);
+      const nome = `Painel_Arrecadacao_${(dataRef || "").replaceAll("-", "")}.html`;
       // histórico diário: com a pasta conectada, guarda uma cópia em "Historico_painel", ao lado da planilha
       let salvoNaPasta = "";
       if (candidatos.length && pasta.gravarArquivo) {
@@ -205,16 +240,26 @@
     const E = window.__BASE_EMBUTIDA;
     const bin = atob(E.gz), u8 = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const base = JSON.parse(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    const dados = JSON.parse(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
     for (const id of ["#btnPasta", "#btnArquivo", "#btnBaixar"]) $(id).hidden = true;
     if (E.filtros) Object.assign(F, E.filtros);
-    mostrarBase(base, !!E.filtros);
+    // formato novo: {arrec, dre}; arquivos antigos traziam só a base de arrecadação
+    const pacote = dados && ("arrec" in dados || "dre" in dados) ? dados : { arrec: dados, dre: null };
+    if (pacote.dre) usarDRE(pacote.dre);
+    if (pacote.arrec) mostrarBase(pacote.arrec, !!E.filtros);
   }
 
   $("#btnBaixar").addEventListener("click", baixarIndependente);
   $("#btnPasta").addEventListener("click", async () => { const r = await pasta.escolher(); if (r) processaPasta(r); });
   $("#btnArquivo").addEventListener("click", () => $("#inpArquivo").click());
-  $("#inpArquivo").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) carregarArquivo(f); e.target.value = ""; });
+  $("#inpArquivo").addEventListener("change", (e) => {
+    const lista = [...e.target.files];
+    const csvs = lista.filter((f) => /\.csv$/i.test(f.name)), xls = lista.find((f) => !/\.csv$/i.test(f.name));
+    if (csvs.length) carregarDRE(csvs.map((f) => ({ nome: f.name, arquivo: f.name, modificado: f.lastModified, handle: f })))
+      .then((achou) => { if (!achou) avisar('Os CSVs da DRE devem se chamar "DRE_LESTE_MM.AA.csv" e "DRE_INTERIOR_MM.AA.csv".', true); });
+    if (xls) carregarArquivo(xls);
+    e.target.value = "";
+  });
   $("#btnImprimir").addEventListener("click", () => window.print());
   if (!pasta.suportado) $("#btnPasta").title = "Este navegador não permite conectar pasta: use Abrir arquivo.";
   if (window.__BASE_EMBUTIDA) abrirEmbutida().catch((e) => avisar("Não foi possível abrir os dados embutidos: " + (e.message || e), true));
@@ -287,7 +332,6 @@
   // ---------------- render ----------------
   // ---------------- abas ----------------
   const PENDENTES = {
-    dre: ["DRE", "relatório de DRE"], dremes: ["DRE mês a mês", "relatório de DRE"],
     receita: ["Receita", "relatório de faturamento"], drivers: ["Drivers comerciais", "relatório de DRE"],
   };
   $("#abas").addEventListener("click", (e) => {
@@ -299,17 +343,45 @@
     document.querySelectorAll("#abas button").forEach((b) => { b.classList.toggle("ativo", b.dataset.aba === aba); b.setAttribute("aria-selected", b.dataset.aba === aba); });
     $("#abaArrec").hidden = aba !== "arrecadacao";
     $("#abaCaixa").hidden = aba !== "caixa";
-    $("#abaPendente").hidden = !pend;
+    const ehDre = aba === "dre" || aba === "dremes";
+    $("#abaDre").hidden = !ehDre;
+    // abas de arrecadação sem a planilha carregada (ex.: só a DRE foi lida)
+    const semArrec = !modelo && (aba === "arrecadacao" || aba === "caixa");
+    const semDre = !dre && ehDre;
+    if (semArrec || semDre) { $("#abaArrec").hidden = $("#abaCaixa").hidden = $("#abaDre").hidden = true; }
+    $("#abaPendente").hidden = !(pend || semArrec || semDre);
     document.body.classList.toggle("modo-caixa", aba === "caixa");
-    document.body.classList.toggle("modo-pendente", !!pend);
-    if (pend) $("#pendenteMsg").innerHTML = `<h2>${pend[0]}</h2><p>Esta aba depende do <b>${pend[1]}</b>, que vamos conectar na próxima etapa.
-      Por enquanto estão prontas as abas <b>Arrecadação</b> e <b>Caixa</b>, que usam a planilha de Arrecadação Diária.</p>`;
+    document.body.classList.toggle("modo-pendente", !!pend || ehDre || semArrec);
+    if (semArrec) $("#pendenteMsg").innerHTML = `<h2>Planilha de arrecadação não carregada</h2><p>Conecte a pasta com a planilha <b>Arrecadação Diária</b> (fora de "Fechamentos") ou use <b>📄 Abrir arquivo</b>.</p>`;
+    else if (semDre) $("#pendenteMsg").innerHTML = `<h2>DRE não carregada</h2><p>Não encontrei os arquivos <b>DRE_LESTE_MM.AA.csv</b> e <b>DRE_INTERIOR_MM.AA.csv</b>. Eles ficam na pasta <b>HOST_BASES › DRE_ARREC › DRE - BI</b>. Conecte a pasta HOST_BASES ou DRE_ARREC, ou abra os CSVs em <b>📄 Abrir arquivo</b>.</p>`;
+    else if (pend) $("#pendenteMsg").innerHTML = `<h2>${pend[0]}</h2><p>Esta aba depende do <b>${pend[1]}</b>, que vamos conectar na próxima etapa.
+      Por enquanto estão prontas as abas <b>DRE</b>, <b>DRE mês a mês</b>, <b>Caixa</b> e <b>Arrecadação</b>.</p>`;
     return aba;
   }
 
+  function renderDREAba(aba) {
+    const sups = dre.diretorias();
+    const est = { sup: sups.includes(F.sup) ? F.sup : sups[0] };
+    const rfs = dre.rfs(est.sup).map((x) => x.rf);
+    est.rf = rfs.includes(F.dreRf) ? F.dreRf : dre.rfPadrao(est.sup);
+    const ms = dre.meses(est.sup);
+    est.ym = ms.includes(F.dreYm) ? F.dreYm : ms[ms.length - 1];
+    est.ind = F.dreInd;
+    const muda = (k, v) => {
+      if (k === "sup") F.sup = v; else if (k === "rf") F.dreRf = v; else if (k === "ym") F.dreYm = v; else if (k === "ind") F.dreInd = v;
+      if (k === "sup" && modelo) prepararFiltros();
+      salvaFiltros(); render();
+    };
+    $("#titulo").textContent = `${est.sup} · DRE Comercial e Receita`;
+    window.DRE.renderControles($("#dreControles"), dre, est, muda);
+    (aba === "dre" ? window.DRE.renderDRE : window.DRE.renderMesAMes)($("#dreConteudo"), dre, est, muda);
+  }
+
   function render() {
-    if (!modelo || !F.ym) return;
+    if (!modelo && !dre) return;
     const aba = aplicarAba();
+    if ((aba === "dre" || aba === "dremes") && dre) { renderFrescor(); renderDREAba(aba); return; }
+    if (!modelo || !F.ym) { renderFrescor(); return; }
     if (aba === "caixa") { renderFrescor(); renderCaixa(); return; }
     if (aba !== "arrecadacao") { renderFrescor(); return; }
     const f = filtro(), ym = F.ym, rf = F.rf, c = modelo.corte(F.sup);

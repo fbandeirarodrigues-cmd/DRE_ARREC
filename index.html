@@ -20,7 +20,7 @@
       <button id="btnArquivo" class="btn-topo">📄 Abrir arquivo</button>
       <button id="btnBaixar" class="btn-topo" hidden title="Gera um arquivo .html com os dados de hoje embutidos, que abre sem conectar a pasta (para compartilhar)">⬇ Baixar HTML independente</button>
       <button id="btnImprimir" class="btn-topo" hidden>Imprimir / PDF</button>
-      <input type="file" id="inpArquivo" accept=".xlsx,.xlsm" hidden>
+      <input type="file" id="inpArquivo" accept=".xlsx,.xlsm,.csv" multiple hidden>
     </div>
   </div>
   <div class="progresso" id="progresso" hidden><div class="progresso-barra" id="progressoBarra"></div><span id="progressoTexto"></span></div>
@@ -39,8 +39,8 @@
 
 <div id="painel" hidden>
 <nav class="abas" id="abas" role="tablist" aria-label="Abas do relatório">
-  <button role="tab" data-aba="dre" class="pendente" title="Depende do relatório de DRE (próxima etapa)">DRE</button>
-  <button role="tab" data-aba="dremes" class="pendente" title="Depende do relatório de DRE (próxima etapa)">DRE mês a mês</button>
+  <button role="tab" data-aba="dre">DRE</button>
+  <button role="tab" data-aba="dremes">DRE mês a mês</button>
   <button role="tab" data-aba="receita" class="pendente" title="Depende do relatório de faturamento (próxima etapa)">Receita</button>
   <button role="tab" data-aba="drivers" class="pendente" title="Depende do relatório de DRE (próxima etapa)">Drivers comerciais</button>
   <button role="tab" data-aba="caixa">Caixa</button>
@@ -74,6 +74,11 @@
     <div class="tabela-rolagem"><table class="tabela caixa" id="tCaixa"></table></div>
     <div class="dica" id="cxNota"></div>
   </section>
+</main>
+
+<main id="abaDre" class="aba-caixa" hidden>
+  <div class="cx-cab" id="dreControles"></div>
+  <div id="dreConteudo"></div>
 </main>
 
 <main id="abaPendente" hidden>
@@ -145,6 +150,7 @@
 <script src="assets/js/base.js"></script>
 <script src="assets/js/calculos.js"></script>
 <script src="assets/js/graficos.js"></script>
+<script src="assets/js/dre.js"></script>
 <script src="assets/js/painel.js"></script>
 </body>
 </html>
