@@ -11,6 +11,12 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.8.0 — 08/12/2026
+- One Page, **nova regra do Top 5 inadimplentes**: faturas das referências M-1 e M vencidas até ontem, de clientes
+  **sem nenhuma arrecadação quitada** (Data Crédito) em M-1 nem em M no "Acomp. de Arrecadação". Antes bastava a
+  fatura daquela referência não estar paga. Se faltar o Acomp. de Arrecadação de um dos meses, aparece um aviso.
+- Nomes com acento "duplo" vindos do sistema (ex.: "ANTÃ”NIO") são corrigidos na tela ("ANTÔNIO").
+
 ## 3.7.2 — 08/12/2026
 - Mês corrente **travado em hoje**: créditos com data futura na planilha (ex.: 09/12 vista em 08/12) ficam de fora
   em todas as abas de arrecadação (Arrecadação, Caixa e One Page). No HTML independente vale o dia em que foi gerado.

@@ -18,7 +18,7 @@
 (function (raiz) {
   "use strict";
 
-  const VERSAO = 1;
+  const VERSAO = 2; // 2: meses com arrecadação por cliente (regra dos inadimplentes)
   const VALIDO = new Set(["quitada", "quitada a maior", "quitada a menor"]);
   const CARTEIRAS_NP = /^\s*[1357]\s*\./; // 1. Empresarial, 3. Público, 5. MCMV, 7. Privado
   const TOP_GUARDA = 30;
@@ -48,6 +48,17 @@
     m = /^([a-zç]{3})[a-zç]*[/.\- ](\d{2}|\d{4})$/.exec(t);
     const i = m ? MES_ABR.indexOf(m[1]) : -1;
     return i >= 0 ? `${m[2].length === 2 ? "20" + m[2] : m[2]}-${p2(i + 1)}` : null;
+  };
+  // Conserta nomes com acento "duplo" vindos do sistema (ex.: "ANTÃ”NIO" -> "ANTÔNIO"): texto UTF-8 lido como windows-1252.
+  let CP1252 = null;
+  const consertaNome = (s) => {
+    s = String(s == null ? "" : s).trim();
+    if (!/[ÃÂ][\u0080-\u00BF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013-\u203A\u20AC\u2122]/.test(s)) return s;
+    try {
+      if (!CP1252) { CP1252 = new Map(); const d = new TextDecoder("windows-1252"); for (let b = 0; b < 256; b++) CP1252.set(d.decode(new Uint8Array([b])), b); }
+      const bytes = [...s].map((ch) => { const b = CP1252.get(ch); if (b == null) throw 0; return b; });
+      return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes));
+    } catch (e) { return s; }
   };
   const mesAnt = (ym) => { let [a, m] = ym.split("-").map(Number); m--; if (!m) { m = 12; a--; } return `${a}-${p2(m)}`; };
   const supDe = (s) => { const n = norm(s); return n === "leste" ? "LESTE" : n === "interior" || n === "lagos" ? "INTERIOR" : null; };
@@ -205,7 +216,7 @@
     const c = h.cab, ix = (n) => c.indexOf(n);
     const iL = ix("nligacao"), iMes = ix("mes"), iAno = ix("ano"), iDc = ix("datacredito"), iVa = ix("valautenticado"), iCli = ix("cliente"), iS = ix("situacaopagto");
     if ([iL, iMes, iAno, iDc, iVa, iS].some((i) => i < 0)) throw new Error("o Acompanhamento de Arrecadação não tem as colunas esperadas");
-    const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {};
+    const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {}, pm = {};
     await lerCsv(blob, h, (f) => {
       const va = num(f[iVa]);
       if (!(va > 0) || !VALIDO.has(String(f[iS]).trim().toLowerCase())) return;
@@ -213,12 +224,15 @@
       if (!x) return; // fora das superintendências da base de matrículas
       if (data(f[iDc]).slice(0, 7) === mes) {
         soma.set(l, (soma.get(l) || 0) + va); qtd.set(l, (qtd.get(l) || 0) + 1);
-        if (!nomes.has(l) && iCli >= 0) nomes.set(l, String(f[iCli] || "").trim());
+        if (!nomes.has(l) && iCli >= 0) nomes.set(l, consertaNome(f[iCli]));
       }
       if (CARTEIRAS_NP.test(x.c)) {
         const ref = `${String(f[iAno]).trim()}-${p2(String(f[iMes]).trim())}`;
         const L = pg[l] || (pg[l] = []);
         if (!L.includes(ref)) L.push(ref);
+        // meses (Data Crédito) em que o cliente teve arrecadação quitada
+        const mc = data(f[iDc]).slice(0, 7), M = pm[l] || (pm[l] = []);
+        if (mc && !M.includes(mc)) M.push(mc);
       }
     }, aoBytes);
     const top = { LESTE: [], INTERIOR: [] };
@@ -226,7 +240,7 @@
     for (const s of Object.keys(top)) {
       top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = busca(o.l); return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
     }
-    return { mes, top, pg };
+    return { mes, top, pg, pm };
   }
 
   // ---------------- Fatura de ciclo (uma referência, um arquivo) ----------------
@@ -240,7 +254,7 @@
       const l = Math.round(num(f[iL])), x = busca(l);
       if (!x || !CARTEIRAS_NP.test(x.c)) return;
       if (iSc >= 0 && f[iSc] && norm(f[iSc]) !== "liberada") return;
-      const o = ft[l] || (ft[l] = [0, "", iN >= 0 ? String(f[iN] || "").trim() : ""]);
+      const o = ft[l] || (ft[l] = [0, "", iN >= 0 ? consertaNome(f[iN]) : ""]);
       o[0] += num(f[iV]);
       const v = data(f[iVe]); if (v > o[1]) o[1] = v;
     }, aoBytes);
@@ -270,7 +284,7 @@
     feito += id.mat.it.tamanho || 1;
     const busca = consulta(mat);
 
-    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, avisos = [], falhou = new Set();
+    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, pm = {}, avisos = [], falhou = new Set(), mesesArr = [];
     for (const a of id.arr) {
       const k = `arr|${assinatura(a.it)}|${kMat}`;
       manter.add(k);
@@ -282,6 +296,8 @@
       feito += a.it.tamanho || 1;
       for (const s of Object.keys(top)) top[s][r.mes] = r.top[s];
       for (const [l, refs] of Object.entries(r.pg)) { const L = pg[l] || (pg[l] = []); refs.forEach((x) => { if (!L.includes(x)) L.push(x); }); }
+      for (const [l, ms] of Object.entries(r.pm || {})) { const L = pm[l] || (pm[l] = []); ms.forEach((x) => { if (!L.includes(x)) L.push(x); }); }
+      mesesArr.push(r.mes);
     }
     const ft = {}; // ref -> lig -> [valor, venc, nome]
     for (const f of id.fat) {
@@ -300,7 +316,7 @@
     const cand = {};
     for (const [ref, T] of Object.entries(ft)) for (const [l, o] of Object.entries(T)) {
       const x = busca(+l);
-      const c = cand[l] || (cand[l] = { n: o[2], c: x.c, k: x.k, s: x.s, pg: pg[l] || [], ft: {} });
+      const c = cand[l] || (cand[l] = { n: o[2], c: x.c, k: x.k, s: x.s, pg: pg[l] || [], pm: pm[l] || [], ft: {} });
       c.ft[ref] = [Math.round(o[0] * 100) / 100, o[1]];
       if (!c.n) c.n = o[2];
     }
@@ -313,7 +329,7 @@
         arr: id.arr.map((a) => ({ mes: a.mes, nome: a.it.nome, modificado: a.it.modificado })),
         fat: id.fat.filter((f) => !falhou.has(f)).map((f) => ({ ref: f.ref, nome: f.it.nome, modificado: f.it.modificado })),
       },
-      top, cand, avisos,
+      top, cand, avisos, mesesArr,
     };
   }
 
@@ -322,7 +338,8 @@
     const L = res && res.top[sup] && res.top[sup][mes];
     return L ? L.slice(0, n || 5) : null;
   }
-  // hoje: "aaaa-mm-dd". Só faturas das referências M-1 e M vencidas antes de hoje, com vencimento em M-1 ou M.
+  // hoje: "aaaa-mm-dd". Faturas das referências M-1 e M vencidas antes de hoje (vencimento em M-1 ou M),
+  // de clientes SEM arrecadação quitada (Data Crédito) em M-1 nem em M.
   function naoPagantes(res, sup, mes, hoje, n) {
     if (!res) return null;
     const refs = [mesAnt(mes), mes];
@@ -331,13 +348,14 @@
     for (const [l, c] of Object.entries(res.cand)) {
       if (c.s !== sup) continue;
       const venc = refs.filter((r) => c.ft[r] && c.ft[r][0] > 0.5 && c.ft[r][1] && c.ft[r][1] < hoje && refs.includes(c.ft[r][1].slice(0, 7)));
-      if (!venc.length || refs.some((r) => c.pg.includes(r))) continue;
+      if (!venc.length || refs.some((m) => (c.pm || []).includes(m))) continue;
       out.push({ l: +l, n: c.n, c: c.c, k: c.k, v: venc.reduce((a, r) => a + c.ft[r][0], 0), f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])) });
     }
     out.sort((a, b) => b.v - a.v);
-    return { lista: out.slice(0, n || 5), total: out.length, refs, faltam };
+    const faltamArr = refs.filter((m) => !(res.mesesArr || []).includes(m));
+    return { lista: out.slice(0, n || 5), total: out.length, refs, faltam, faltamArr };
   }
 
-  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, ehBaseMat, mesAnt, _interno: { refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
+  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, ehBaseMat, mesAnt, _interno: { consertaNome, refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
   if (typeof module !== "undefined" && module.exports) module.exports = raiz.Clientes;
 })(typeof window !== "undefined" ? window : globalThis);
