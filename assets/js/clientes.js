@@ -39,6 +39,16 @@
     m = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/.exec(t);
     return m ? `${m[1]}-${p2(m[2])}-${p2(m[3])}` : "";
   };
+  // Referência de leitura: "09/2026", "9/2026", "set/26", "set/2026" -> "2026-09"
+  const MES_ABR = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const refLeitura = (s) => {
+    const t = String(s == null ? "" : s).trim().toLowerCase();
+    let m = /^(\d{1,2})\/(\d{4})$/.exec(t);
+    if (m) return `${m[2]}-${p2(m[1])}`;
+    m = /^([a-zç]{3})[a-zç]*[/.\- ](\d{2}|\d{4})$/.exec(t);
+    const i = m ? MES_ABR.indexOf(m[1]) : -1;
+    return i >= 0 ? `${m[2].length === 2 ? "20" + m[2] : m[2]}-${p2(i + 1)}` : null;
+  };
   const mesAnt = (ym) => { let [a, m] = ym.split("-").map(Number); m--; if (!m) { m = 12; a--; } return `${a}-${p2(m)}`; };
   const supDe = (s) => { const n = norm(s); return n === "leste" ? "LESTE" : n === "interior" || n === "lagos" ? "INTERIOR" : null; };
   const nomeArq = (c) => String(c).replace(/\\/g, "/").split("/").pop();
@@ -51,11 +61,12 @@
   }
   async function codificacao(blob) {
     const b = new Uint8Array(await blob.slice(0, 1 << 18).arrayBuffer());
+    if (b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) return "utf-8"; // BOM: UTF-8 mesmo com algum byte inválido adiante
     try { new TextDecoder("utf-8", { fatal: true }).decode(b.subarray(0, b.length - 4)); return "utf-8"; } catch (e) { return "windows-1252"; }
   }
   async function cabecalho(blob) {
     const enc = await codificacao(blob);
-    const txt = new TextDecoder(enc).decode(new Uint8Array(await blob.slice(0, 1 << 16).arrayBuffer())).replace(/^﻿/, "");
+    const txt = new TextDecoder(enc).decode(new Uint8Array(await blob.slice(0, 1 << 16).arrayBuffer())).replace(/^(\uFEFF|\u00EF\u00BB\u00BF)/, "");
     const linhas = txt.split("\n");
     let i = 0;
     if (/^"?sep=/i.test(linhas[0])) i = 1;
@@ -104,9 +115,9 @@
         if (mes) arr.push({ it, h, mes });
       } else if (c.includes("valorparcela") && c.includes("referenciadeleitura")) {
         const iR = c.indexOf("referenciadeleitura");
-        const r0 = h.amostra.map((l) => /^(\d{1,2})\/(\d{4})$/.exec(String(l[iR] || "").trim())).find(Boolean);
+        const r0 = h.amostra.map((l) => refLeitura(l[iR])).find(Boolean);
         const mn = /(\d{1,2})-(\d{4})/.exec(nome);
-        const ref = r0 ? `${r0[2]}-${p2(r0[1])}` : mn ? `${mn[2]}-${p2(mn[1])}` : null;
+        const ref = r0 || (mn ? `${mn[2]}-${p2(mn[1])}` : null);
         if (ref) fat.push({ it, h, ref });
       }
     }
@@ -220,9 +231,10 @@
 
   // ---------------- Fatura de ciclo (uma referência, um arquivo) ----------------
   async function lerFatura(blob, h, busca, aoBytes) {
-    const c = h.cab, ix = (n) => c.indexOf(n);
-    const iL = ix("ndaligacao"), iV = ix("valorparcela"), iVe = ix("datadevencimento"), iN = ix("nomecliente"), iSc = ix("situacaoconta");
-    if ([iL, iV, iVe].some((i) => i < 0)) throw new Error("a Fatura de ciclo não tem as colunas esperadas");
+    const c = h.cab, ix = (n) => { const i = c.indexOf(n); return i >= 0 ? i : c.findIndex((x) => x.endsWith(n)); };
+    const iL = ix("ndaligacao") >= 0 ? ix("ndaligacao") : ix("ligacao"), iV = ix("valorparcela"), iVe = ix("datadevencimento"), iN = ix("nomecliente"), iSc = ix("situacaoconta");
+    const falta = [["N. da Ligacao", iL], ["Valor Parcela", iV], ["Data de Vencimento", iVe]].filter((x) => x[1] < 0).map((x) => x[0]);
+    if (falta.length) throw new Error(`sem a coluna ${falta.join(", ")}`);
     const ft = {};
     await lerCsv(blob, h, (f) => {
       const l = Math.round(num(f[iL])), x = busca(l);
@@ -258,12 +270,15 @@
     feito += id.mat.it.tamanho || 1;
     const busca = consulta(mat);
 
-    const top = { LESTE: {}, INTERIOR: {} }, pg = {};
+    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, avisos = [], falhou = new Set();
     for (const a of id.arr) {
       const k = `arr|${assinatura(a.it)}|${kMat}`;
       manter.add(k);
       let r = await ler(k);
-      if (!r) { r = await lerArrecadacao(await a.it.abrir(), a.h, a.mes, busca, avanca(`Lendo a arrecadação por cliente de ${a.mes.slice(5)}/${a.mes.slice(0, 4)}...`, a.it.tamanho)); await gravar(k, r); }
+      if (!r) {
+        try { r = await lerArrecadacao(await a.it.abrir(), a.h, a.mes, busca, avanca(`Lendo a arrecadação por cliente de ${a.mes.slice(5)}/${a.mes.slice(0, 4)}...`, a.it.tamanho)); await gravar(k, r); }
+        catch (e) { avisos.push(`${nomeArq(a.it.nome)}: ${e.message || e}`); feito += a.it.tamanho || 1; continue; }
+      }
       feito += a.it.tamanho || 1;
       for (const s of Object.keys(top)) top[s][r.mes] = r.top[s];
       for (const [l, refs] of Object.entries(r.pg)) { const L = pg[l] || (pg[l] = []); refs.forEach((x) => { if (!L.includes(x)) L.push(x); }); }
@@ -273,7 +288,10 @@
       const k = `fat|${assinatura(f.it)}|${kMat}`;
       manter.add(k);
       let r = await ler(k);
-      if (!r) { r = await lerFatura(await f.it.abrir(), f.h, busca, avanca(`Lendo a fatura do ciclo ${f.ref.slice(5)}/${f.ref.slice(0, 4)}...`, f.it.tamanho)); await gravar(k, r); }
+      if (!r) {
+        try { r = await lerFatura(await f.it.abrir(), f.h, busca, avanca(`Lendo a fatura do ciclo ${f.ref.slice(5)}/${f.ref.slice(0, 4)}...`, f.it.tamanho)); await gravar(k, r); }
+        catch (e) { avisos.push(`${nomeArq(f.it.nome)}: ${e.message || e}`); falhou.add(f); feito += f.it.tamanho || 1; continue; }
+      }
       feito += f.it.tamanho || 1;
       const T = ft[f.ref] || (ft[f.ref] = {});
       for (const [l, o] of Object.entries(r)) { const t = T[l] || (T[l] = [0, "", o[2]]); t[0] += o[0]; if (o[1] > t[1]) t[1] = o[1]; if (!t[2]) t[2] = o[2]; }
@@ -293,9 +311,9 @@
       arquivos: {
         mat: { nome: id.mat.it.nome, modificado: id.mat.it.modificado },
         arr: id.arr.map((a) => ({ mes: a.mes, nome: a.it.nome, modificado: a.it.modificado })),
-        fat: id.fat.map((f) => ({ ref: f.ref, nome: f.it.nome, modificado: f.it.modificado })),
+        fat: id.fat.filter((f) => !falhou.has(f)).map((f) => ({ ref: f.ref, nome: f.it.nome, modificado: f.it.modificado })),
       },
-      top, cand,
+      top, cand, avisos,
     };
   }
 
@@ -320,6 +338,6 @@
     return { lista: out.slice(0, n || 5), total: out.length, refs, faltam };
   }
 
-  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, ehBaseMat, mesAnt, _interno: { lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
+  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, ehBaseMat, mesAnt, _interno: { refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
   if (typeof module !== "undefined" && module.exports) module.exports = raiz.Clientes;
 })(typeof window !== "undefined" ? window : globalThis);

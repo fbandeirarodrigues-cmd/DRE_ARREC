@@ -80,6 +80,9 @@
       topN = np.faltam.length ? `<li class="op-vazio">Falta a Fatura de ciclo ${np.faltam.map((r) => r.slice(5) + "-" + r.slice(0, 4)).join(" e ")} na pasta HTML_ANL_PG › Faturamento.</li>` : "";
       topN += np.lista.length ? np.lista.map((x, i) => `<li><span class="op-n">${i + 1}. ${esc(x.n)}<small>${esc(x.c)} · venc. ${Object.values(x.f).map((v) => dm(v[1])).join(" e ")}</small></span><b>${mil(x.v)}</b></li>`).join("")
         : np.faltam.length === 2 ? "" : `<li class="op-vazio">Nenhum cliente das carteiras com fatura vencida e sem pagamento.</li>`;
+      const av = C.res.avisos || [], ehFat = (x) => /fatura|ciclo/i.test(x);
+      const liAv = (L) => L.map((x) => `<li class="op-vazio op-aviso">⚠ Arquivo ignorado: ${esc(x)}</li>`).join("");
+      topN += liAv(av.filter(ehFat)); topP += liAv(av.filter((x) => !ehFat(x)));
     } else {
       const msg = C.estado === "lendo" ? `${esc(C.msg || "Lendo as bases por cliente...")} ${C.frac != null ? Math.round(C.frac * 100) + "%" : ""}`
         : C.estado === "erro" ? `Não foi possível ler as bases por cliente: ${esc(C.msg)}`

@@ -391,6 +391,7 @@ body.modo-pendente .filtros { display:none; }
 .op-top li b { color:var(--azul-mar); white-space:nowrap; }
 .op-n small { display:block; font-size:8px; color:var(--cinza-2); }
 .op-vazio { color:var(--cinza-3); font-style:italic; justify-content:flex-start !important; }
+.op-aviso { color:var(--pitanga-texto); font-size:8.5px !important; }
 .op-fonte { margin-top:8px; font-size:8px; color:var(--cinza-2); line-height:1.35; }
 @page onepage { size:A4 portrait; margin:6mm; }
 @media print {

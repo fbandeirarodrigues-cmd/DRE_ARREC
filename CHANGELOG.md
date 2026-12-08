@@ -11,6 +11,12 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.7.1 — 08/12/2026
+- One Page: as Faturas de ciclo no formato novo (sem a linha "sep=;", sem aspas, referência "set/26" e vencimento
+  "dd/mm/aaaa") passam a ser lidas; o BOM no início do arquivo não atrapalha mais o nome da primeira coluna.
+- One Page: um arquivo com problema não derruba mais a leitura das bases por cliente: ele é ignorado e o nome
+  dele aparece no quadro com o motivo (ex.: "sem a coluna Data de Vencimento").
+
 ## 3.7.0 — 08/12/2026
 - Aba "OnePage" passa a se chamar **One Page Arrecadação**; a aba **Drivers comerciais** saiu do painel.
 - One Page: tipografia do guia Águas do Rio: Arial (negrito em títulos e subtítulos), destaque do título em
