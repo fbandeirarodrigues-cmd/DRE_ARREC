@@ -11,6 +11,11 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.4.0 — 08/12/2026
+- Aba Receita: botão **Mensal | Acumulado** no gráfico. No acumulado: barras cinza = RF acumulado, linha azul = realizado
+  acumulado com o valor em cada mês, e ▲▼ com a diferença em R$ Mi (mesmo formato do gráfico acumulado da Arrecadação).
+  Vale para receita líquida e bruta.
+
 ## 3.3.1 — 08/12/2026
 - Aba Receita: botão **Líquida | Bruta** no gráfico mensal (a escolha fica salva).
 

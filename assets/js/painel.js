@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.3.1";
+  const VERSAO_PAINEL = "3.4.0";
   const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
@@ -440,8 +440,9 @@
     est.ym = ms.includes(F.dreYm) ? F.dreYm : ms[ms.length - 1];
     est.ind = F.dreInd;
     est.rcSerie = F.rcSerie;
+    est.rcVisao = F.rcVisao;
     const muda = (k, v) => {
-      if (k === "sup") F.sup = v; else if (k === "rf") F.dreRf = v; else if (k === "ym") F.dreYm = v; else if (k === "ind") F.dreInd = v; else if (k === "rcSerie") F.rcSerie = v;
+      if (k === "sup") F.sup = v; else if (k === "rf") F.dreRf = v; else if (k === "ym") F.dreYm = v; else if (k === "ind") F.dreInd = v; else if (k === "rcSerie") F.rcSerie = v; else if (k === "rcVisao") F.rcVisao = v;
       if (k === "sup" && modelo) prepararFiltros();
       salvaFiltros(); render();
     };

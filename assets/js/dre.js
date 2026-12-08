@@ -392,6 +392,7 @@
   function renderReceita(el, modelo, est, aoMudar) {
     const { sup, rf, ym } = est, ano = ym.slice(0, 4);
     const serie = est.rcSerie === "bruta" ? "Faturamento Bruto" : "Faturamento Líquido";
+    const acumV = est.rcVisao === "acum";
     const ac = (k) => modelo.acumulado(sup, rf, k, ym);
     const ms = modelo.meses(sup).filter((m) => m.startsWith(ano));
     const ate = ms.filter((m) => m <= ym);
@@ -451,8 +452,13 @@
       </section>
       <div class="rc-kpis">${cards}</div>
       <div class="rc-grade">
-        <section class="cartao"><div class="cab"><div><h2>Receita ${serie === "Faturamento Bruto" ? "bruta" : "líquida"} mensal</h2><div class="dica">Orçado ${esc(rf)} × realizado, em R$ milhões · ▲▼ desvio % do mês</div></div>
-          <div class="pilulas claro rc-serie" role="group" aria-label="Receita do gráfico">${chips([["liquida", "Líquida"], ["bruta", "Bruta"]], serie === "Faturamento Bruto" ? "bruta" : "liquida", "serie")}</div></div>
+        <section class="cartao"><div class="cab"><div><h2>Receita ${serie === "Faturamento Bruto" ? "bruta" : "líquida"} ${acumV ? "acumulada no ano" : "mensal"}</h2><div class="dica">${acumV
+            ? `Barras = ${esc(rf)} acumulado · linha = realizado acumulado · ▲▼ realizado − orçado em R$ Mi`
+            : `Orçado ${esc(rf)} × realizado, em R$ milhões · ▲▼ desvio % do mês`}</div></div>
+          <div class="rc-botoes">
+            <div class="pilulas claro rc-visao" role="group" aria-label="Visão do gráfico">${chips([["mensal", "Mensal"], ["acum", "Acumulado"]], acumV ? "acum" : "mensal", "visao")}</div>
+            <div class="pilulas claro rc-serie" role="group" aria-label="Receita do gráfico">${chips([["liquida", "Líquida"], ["bruta", "Bruta"]], serie === "Faturamento Bruto" ? "bruta" : "liquida", "serie")}</div>
+          </div></div>
           <div class="rc-graf"><canvas id="gReceita" role="img" aria-label="Receita mensal, orçado e realizado"></canvas></div></section>
         <section class="cartao"><div class="cab"><div><h2>Leitura executiva</h2><div class="dica">Frases montadas com os números da própria base</div></div></div>
           <div class="rc-leitura">${frases.map((f) => `<div class="rc-ins ${f.c}"><b>${f.t}</b><p>${f.x}</p></div>`).join("")}</div></section>
@@ -465,15 +471,46 @@
 
     el.querySelector(".chips").onclick = (e) => { const b = e.target.closest("button"); if (b && b.dataset.ym) aoMudar("ym", b.dataset.ym); };
     el.querySelector(".rc-serie").onclick = (e) => { const b = e.target.closest("button"); if (b && b.dataset.serie) aoMudar("rcSerie", b.dataset.serie); };
+    el.querySelector(".rc-visao").onclick = (e) => { const b = e.target.closest("button"); if (b && b.dataset.visao) aoMudar("rcVisao", b.dataset.visao); };
 
     // gráfico: barras orçado × realizado; desvio % do mês numa faixa acima (sem segundo eixo)
     const G = raiz.Graficos;
     if (!G) return;
     const vs = ate.map((m) => modelo.mes(sup, rf, serie, m));
     const o = vs.map((v) => (ok(v.o) ? v.o / 1e6 : null)), r = vs.map((v) => (ok(v.r) ? v.r / 1e6 : null));
+    const rotulos = ate.map((m) => MESES[+m.slice(5, 7) - 1]);
+    if (acumV) {
+      // acumulado: barras cinza = orçado acumulado; linha azul = realizado acumulado; ▲▼ = diferença em R$ Mi
+      let so = 0, sr = 0, temR = true;
+      const oa = [], ra = [];
+      for (const v of vs) {
+        so += ok(v.o) ? v.o : 0;
+        if (ok(v.r)) sr += v.r; else temR = false;
+        oa.push(so / 1e6); ra.push(temR ? sr / 1e6 : null);
+      }
+      G.desenhar("gReceita", {
+        type: "bar",
+        data: { labels: rotulos, datasets: [
+          G.linha("Realizado acumulado", ra, G.COR.real, { tension: 0 }),
+          G.barra(`${rf} acumulado`, oa, G.COR.anterior)] },
+        options: {
+          maintainAspectRatio: false, layout: { padding: { top: 28 } }, interaction: { mode: "index", intersect: false },
+          plugins: { legend: { position: "bottom" }, tooltip: { callbacks: {
+            label: (c) => (c.parsed.y == null ? null : `${c.dataset.label}: R$ ${N1.format(c.parsed.y)} Mi`),
+            afterBody: (it) => { const i = it[0].dataIndex; return ok(ra[i]) ? `Realizado − orçado: ${mi((ra[i] - oa[i]) * 1e6, true)} (${pctS(relativo(ra[i], oa[i]))})` : ""; },
+          } } },
+          scales: { y: { beginAtZero: true, grace: "10%", ticks: { callback: (v) => N0.format(v) + " Mi" }, grid: { color: G.COR.grade }, border: { display: false } }, x: { grid: { display: false } } },
+        },
+        plugins: [
+          G.pluginDeltas((i) => (ok(ra[i]) ? { texto: N1.format(Math.abs(ra[i] - oa[i])), positivo: ra[i] - oa[i] >= 0, forte: i === ra.length - 1 } : null), { dataset: 1, alto: 10 }),
+          G.pluginRotulos(0, (i, v) => N1.format(v)),
+        ],
+      });
+      return;
+    }
     G.desenhar("gReceita", {
       type: "bar",
-      data: { labels: ate.map((m) => MESES[+m.slice(5, 7) - 1]), datasets: [
+      data: { labels: rotulos, datasets: [
         G.barra(`Orçado ${rf}`, o, G.COR.anterior), G.barra("Realizado", r, G.COR.real)] },
       options: {
         maintainAspectRatio: false, layout: { padding: { top: 24 } }, interaction: { mode: "index", intersect: false },

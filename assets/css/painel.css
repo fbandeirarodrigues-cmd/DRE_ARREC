@@ -302,6 +302,7 @@ body.modo-pendente .filtros { display:none; }
 .rc-delta span { font-weight:600; }
 .rc-delta.bom { color:#13663A; } .rc-delta.ruim { color:var(--pitanga-texto); } .rc-delta.neutro { color:var(--cinza-3); }
 .rc-grade { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:12px; margin-bottom:12px; }
+.rc-botoes { display:flex; gap:8px; flex-wrap:wrap; }
 .rc-topo .chips { border-bottom:0; margin-bottom:0; padding-bottom:0; }
 .rc-grade > .cartao { display:flex; flex-direction:column; }
 .rc-graf { position:relative; flex:1; min-height:320px; }
