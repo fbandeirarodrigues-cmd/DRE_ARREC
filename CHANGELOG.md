@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.10.5 — 09/12/2026
+- One Page Arrecadação: o gráfico é desenhado com mais resolução e não fica mais borrado com o zoom da tela (também sai mais nítido no PDF).
+
 ## 3.10.4 — 09/12/2026
 - O menu de abas fica visível ao rolar o painel, fixo no topo, com os filtros logo abaixo dele.
 

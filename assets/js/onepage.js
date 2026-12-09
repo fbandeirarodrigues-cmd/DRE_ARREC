@@ -162,6 +162,8 @@
       plugins: [ZOOM_MOUSE, G.pluginRotulos(0, (i, v) => N2.format(v), undefined, `700 ${dias.length > 16 ? 12 : 14}px ${FONTE_G}`),
         temOrc ? G.pluginDeltas((i) => (ok(r[i]) && ok(p[i]) ? { texto: N2.format(Math.abs(r[i] - p[i])), positivo: r[i] >= p[i] } : null), { dataset: 1, alto: 6, alternar: dias.length > 12 ? 15 : 0, fonte: `700 ${dias.length > 16 ? 11.5 : 14}px ${FONTE_G}` }) : { id: "nada" }],
       options: {
+        // a página tem zoom na tela do PC: desenha o gráfico com mais pixels para não ficar borrado (e nítido no PDF)
+        devicePixelRatio: Math.max(2, (window.devicePixelRatio || 1) * (parseFloat(getComputedStyle(el.querySelector(".op-pagina")).zoom) || 1)),
         maintainAspectRatio: false, animation: false, layout: { padding: { top: dias.length > 12 ? 40 : 26 } }, interaction: { mode: "index", intersect: false },
         plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11, family: FONTE_G } } }, tooltip: { callbacks: { label: (x) => `${x.dataset.label}: R$ ${N2.format(x.parsed.y)} Mi` } } },
         scales: { y: { display: false, beginAtZero: true, grace: "12%" }, x: { grid: { display: false }, ticks: { font: { size: 10, family: FONTE_G }, maxRotation: 45, minRotation: 45 } } },
