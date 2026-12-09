@@ -571,13 +571,6 @@
     return `<div class="kpi ${cls}"><div class="rot">${rot}</div><div class="val">${val}</div><div class="det">${det}</div></div>`;
   }
 
-  // Citação da arrecadação líquida no card do realizado: líquida = arrecadação + desconto (desconto é negativo)
-  function liquida(m) {
-    const d = m.desc || 0, tem = Math.abs(d) >= 1e3;
-    const desc = tem ? `<span class="vneg">−R$ ${N1.format(Math.abs(d) / 1e3)} mil</span>` : `<span class="sem">—${m.parcial ? " até a data" : ""}</span>`;
-    return `<div class="kpi-liq"><span>Líquida (L)</span><b>${moeda(m.arr + d)}</b><span>Desconto</span>${desc}</div>`;
-  }
-
   function renderKpis(f, ym, m, orc, temOrc, anoAnt) {
     const ant = modelo.comparavel(f, ym, modelo.somaMes(ym, -1)), yoy = modelo.comparavel(f, ym, anoAnt);
     const ref = orc.ateHoje, at = temOrc && ref ? m.arr / ref : null;
@@ -586,20 +579,36 @@
     const semOrc = !modelo.orcamentoDisponivel(f) ? "Orçamento só existe com Carteira e Curva = TODOS" : "Sem orçamento neste mês";
     const det = (a, b) => `${sinal(var_(a, b.comp ? b.comp : null))} vs M-1`;
     const varios = (a, b, c) => `${sinal(var_(a, b))} M-1 · ${sinal(var_(a, c))} ano ant.`;
+    const negMoeda = (v) => !ok(v) || Math.abs(v) < 1 ? `<span class="sem">—</span>` : `<span class="${v < 0 ? "vneg" : ""}">${v < 0 ? "−" : ""}${moeda(Math.abs(v))}</span>`;
+    const ateData = m.parcial ? " até a data" : "";
+    const liq = m.arr + (m.desc || 0) + (m.rep || 0);
+    const linha = (r, v, cls = "") => `<div class="kpi-lin ${cls}"><span>${r}</span>${v}</div>`;
     const html = [
-      kpi("Realizado no mês (C)", moeda(m.arr), liquida(m) + (temOrc
-        ? `<span class="cl" title="C = arrecadação comercial (bruta) · L = arrecadação líquida (comercial + desconto), ambas comparadas com o ${F.rf}${m.parcial ? " até a data" : ""}">C: ${sinal(at - 1)} <i>|</i> L: ${sinal((m.arr + (m.desc || 0)) / ref - 1)}</span> vs ${F.rf}${m.parcial ? " até a data" : ""}`
-        : semOrc)),
-      kpiDuplo(temOrc ? (at >= 1 ? "bom" : "ruim") : "", [
-        [F.rf || "Orçamento", temOrc ? moeda(orc.total) : "—", temOrc ? (m.parcial ? `Até a data: <b>${moeda(orc.ateHoje)}</b>` : "Orçamento do mês") : semOrc],
-        ["Atingimento", temOrc ? pct(at) : "—", temOrc ? (m.parcial ? `Mês inteiro: ${pct(m.arr / orc.total)}` : "Realizado ÷ orçamento") : ""],
-      ]),
-      kpi("Ganho real acumulado", ok(ganho) ? `<span class="${ganho >= 0 ? "pos" : "neg"}">${pctSinal(ganho)}</span>` : "—", `Jan–${modelo.rotuloMes(ym).slice(0, 3)}: ${moeda(ytd)} vs ${moeda(ytdAnt)}`, ok(ganho) ? (ganho >= 0 ? "bom" : "ruim") : ""),
+      // 1. realizado: comercial em destaque, líquida embaixo, % vs RF
+      `<div class="kpi real-destaque"><div class="rot">Realizado</div>
+        ${linha("Comercial (C)", `<b class="val">${moeda(m.arr)}</b>`, "forte")}
+        ${linha("Líquida (L)", `<b>${moeda(liq)}</b>`)}
+        <div class="det">${temOrc
+          ? `<span class="cl" title="C = arrecadação comercial (bruta) · L = arrecadação líquida (comercial + desconto + repasse), ambas comparadas com o ${F.rf}${ateData}">C: ${sinal(at - 1)} <i>|</i> L: ${sinal(liq / ref - 1)}</span> vs ${F.rf}${ateData}`
+          : semOrc}</div></div>`,
+      // 2. repasse e desconto
+      `<div class="kpi rep-desc"><div class="rot">Repasse e desconto</div>
+        ${linha("Repasse", negMoeda(m.rep))}
+        ${linha("Desconto", negMoeda(m.desc))}
+        <div class="det">Total: ${negMoeda((m.rep || 0) + (m.desc || 0))}${ateData}${m.temRep === false ? ` <span class="sem" title="A planilha de arrecadação ainda não trouxe o repasse">· sem repasse na base</span>` : ""}</div></div>`,
+      // 3. RF com o atingimento embaixo
+      `<div class="kpi ${temOrc ? (at >= 1 ? "bom" : "ruim") : ""}"><div class="rot">${F.rf || "Orçamento"}</div>
+        <div class="val">${temOrc ? moeda(orc.total) : "—"}</div>
+        <div class="det">${temOrc ? (m.parcial ? `Até a data: <b>${moeda(orc.ateHoje)}</b>` : "Orçamento do mês") : semOrc}</div>
+        ${temOrc ? `<div class="kpi-sub"><span>Atingimento</span><b>${pct(at)}</b><small>${m.parcial ? `mês inteiro: ${pct(m.arr / orc.total)}` : "realizado ÷ orçamento"}</small></div>` : ""}</div>`,
+      // 4. faturas pagas
       kpi("Faturas pagas", inteiro(m.fat), varios(m.fat, ant.comp.fat, yoy.comp.fat)),
-      kpiDuplo("", [
-        ["Clientes pagantes", inteiro(m.cli), varios(m.cli, ant.comp.cli, yoy.comp.cli)],
-        ["Economias pagantes", inteiro(m.eco), varios(m.eco, ant.comp.eco, yoy.comp.eco)],
-      ]),
+      // 5. economias (principal) e clientes pagantes embaixo
+      `<div class="kpi"><div class="rot">Economias pagantes</div><div class="val">${inteiro(m.eco)}</div>
+        <div class="det">${varios(m.eco, ant.comp.eco, yoy.comp.eco)}</div>
+        <div class="kpi-sub"><span>Clientes pagantes</span><b>${inteiro(m.cli)}</b><small>${varios(m.cli, ant.comp.cli, yoy.comp.cli)}</small></div></div>`,
+      // 6. ganho real acumulado
+      kpi("Ganho real acumulado", ok(ganho) ? `<span class="${ganho >= 0 ? "pos" : "neg"}">${pctSinal(ganho)}</span>` : "—", `Jan–${modelo.rotuloMes(ym).slice(0, 3)}: ${moeda(ytd)} vs ${moeda(ytdAnt)}`, ok(ganho) ? (ganho >= 0 ? "bom" : "ruim") : ""),
     ];
     void det;
     $("#kpis").innerHTML = html.join("");

@@ -149,7 +149,7 @@
       if (cacheMensal.has(chave)) return cacheMensal.get(chave);
       const c = corte(f.sup);
       const m = { ym, arr: 0, fat: 0, cli: 0, eco: 0, nfc: 0, nfa: 0, parc: 0, ant: 0, dentro: 0, recup: 0,
-        venc: 0, vfat: 0, vcli: 0, veco: 0, desc: 0, temDados: false };
+        venc: 0, vfat: 0, vcli: 0, veco: 0, desc: 0, rep: 0, temRep: !!(base.REP && base.REP.linhas), temDados: false };
       for (const r of ARREC) {
         if (r.ym !== ym || !passa(r, f) || r.data > c.data || r.du > lim) continue;
         m.arr += f.reaj ? r.v[1] : r.v[0]; m.fat += r.v[2]; m.cli += r.v[3]; m.eco += r.v[4]; m.temDados = true;
