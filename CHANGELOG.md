@@ -11,6 +11,11 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.10.1 — 09/12/2026
+- Lista Top 30: nova coluna **Economias** (Eco_total da Base_Mat), também no Excel.
+- Lista Top 30: valores abreviados em **mil / Mi** (o valor completo aparece ao passar o mouse; no Excel vai o valor
+  completo) e linhas mais baixas (localidade e situação da fatura numa linha só).
+
 ## 3.10.0 — 09/12/2026
 - One Page: botão **☰ Top 30** nos quadros de pagantes e inadimplentes abre uma lista detalhada (popup) com nº da
   ligação, carteira, curva, categoria, localidade e, nos inadimplentes, os meses em que pagou, as faturas de cada

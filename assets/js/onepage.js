@@ -169,6 +169,9 @@
   // ---------------- lista detalhada (popup) e Excel ----------------
   const dmA = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
   const tag = (s, cls) => (s && s !== "-" ? `<span class="op-tag ${cls || ""}">${esc(s)}</span>` : "");
+  // valores abreviados na lista: R$ 116,9 mil · R$ 1,23 Mi
+  const ab = (v) => !ok(v) ? "—" : Math.abs(v) >= 1e6 ? `R$ ${N2.format(v / 1e6)} Mi` : Math.abs(v) >= 1e3 ? `R$ ${N1.format(v / 1e3)} mil` : `R$ ${N0.format(v)}`;
+  const eco = (e) => (e == null ? "—" : N0.format(e));
   const ST = { vencida: "vencida", avencer: "a vencer", paga: "paga", sem: "sem fatura" };
 
   function dadosLista(tipo, o) {
@@ -190,16 +193,16 @@
       return l.pagou(m) ? `<span class="op-mchip ok" title="Teve pagamento com crédito em ${rot}">${rot}</span>` : `<span class="op-mchip nao" title="Nenhum pagamento com crédito em ${rot}">${rot}</span>`;
     };
     const fat = (f) => f.st === "sem" ? `<span class="op-f-v">—</span><small>sem fatura</small>`
-      : `<span class="op-f-v">${esc("R$ " + N2.format(f.v))}</span><small class="op-st-${f.st}">${ST[f.st]}${f.venc ? " · " + dm(f.venc) : ""}</small>`;
+      : `<span class="op-f-v" title="${esc("R$ " + N2.format(f.v))}">${esc(ab(f.v))}</span><small class="op-st-${f.st}">${ST[f.st]}${f.venc ? " · " + dm(f.venc) : ""}</small>`;
     const lig = (l) => `<button type="button" class="op-lig" data-lig="${l}" title="Clique para copiar o número da ligação">${l}</button>`;
     const cab = np
-      ? `<tr><th>#</th><th>Cliente</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th>${d.refs.map((r) => `<th class="n">Fatura ${r.slice(5)}/${r.slice(2, 4)}</th>`).join("")}<th class="n">Débito vencido</th></tr>`
-      : `<tr><th>#</th><th>Cliente</th><th>Nº ligação</th><th>Localidade</th><th class="n">Pagamentos</th><th class="n">Arrecadado no mês</th></tr>`;
+      ? `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th>${d.refs.map((r) => `<th class="n">Fatura ${r.slice(5)}/${r.slice(2, 4)}</th>`).join("")}<th class="n">Débito vencido</th></tr>`
+      : `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th class="n">Pagamentos</th><th class="n">Arrecadado no mês</th></tr>`;
     const linhas = d.lista.map((x, i) => `<tr><td class="op-i">${i + 1}</td>
         <td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c !== "-" ? x.c : "sem carteira", x.u].filter(Boolean).join(" · "))}</small></td>
-        <td>${lig(x.l)}</td><td>${esc(x.z || "—")}</td>
-        ${np ? `<td class="op-chips">${d.meses.map((m) => chip(m, x)).join("")}</td>${x.det.map((f) => `<td class="n">${fat(f)}</td>`).join("")}<td class="n"><b class="op-deb">${esc("R$ " + N2.format(x.v))}</b></td>`
-          : `<td class="n">${N0.format(x.q || 0)}</td><td class="n"><b>${esc("R$ " + N2.format(x.v))}</b></td>`}</tr>`).join("");
+        <td class="n">${eco(x.e)}</td><td>${lig(x.l)}</td><td class="op-loc">${esc(x.z || "—")}</td>
+        ${np ? `<td class="op-chips">${d.meses.map((m) => chip(m, x)).join("")}</td>${x.det.map((f) => `<td class="n">${fat(f)}</td>`).join("")}<td class="n"><b class="op-deb" title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>`
+          : `<td class="n">${N0.format(x.q || 0)}</td><td class="n"><b title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>`}</tr>`).join("");
     dlg.innerHTML = `<div class="op-dlg-c">
         <div class="op-dlg-t"><div><h2>${esc(titulo)} · ${esc(o.sup.charAt(0) + o.sup.slice(1).toLowerCase())}</h2><p>${esc(sub)}</p></div>
           <div class="op-dlg-b"><button type="button" class="btn-op" data-acao="xlsx">⬇ Baixar Excel (Top 30)</button><button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
@@ -228,7 +231,7 @@
 
   function baixarLista(tipo, d, o) {
     const X = raiz.XlsxGravar; if (!X) return;
-    const np = tipo === "np", base = [{ t: "#", w: 5, tipo: "inteiro" }, { t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente", w: 44 },
+    const np = tipo === "np", base = [{ t: "#", w: 5, tipo: "inteiro" }, { t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente", w: 44 }, { t: "Economias", w: 11, tipo: "inteiro" },
       { t: "Carteira", w: 15 }, { t: "Curva", w: 13 }, { t: "Categoria", w: 22 }, { t: "Localidade", w: 20 }];
     const MES = (m) => MESES[+m.slice(5, 7) - 1] + "/" + m.slice(2, 4);
     let colunas, linhas;
@@ -236,12 +239,12 @@
       colunas = base.concat(d.meses.map((m) => ({ t: `Pagou em ${MES(m)}`, w: 11 })),
         ...d.refs.map((r) => [{ t: `Fatura ${MES(r)}`, w: 14, tipo: "moeda" }, { t: `Vencimento ${MES(r)}`, w: 13 }, { t: `Situação ${MES(r)}`, w: 12 }]),
         [{ t: "Débito vencido", w: 16, tipo: "moeda" }]);
-      linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.c, x.k, x.u, x.z,
+      linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.e, x.c, x.k, x.u, x.z,
         ...d.meses.map((m) => (!d.lidos.includes(m) ? "sem arquivo" : x.pagou(m) ? "sim" : "não")),
         ...x.det.flatMap((f) => (f.st === "sem" ? [null, "", "sem fatura"] : [f.v, dmA(f.venc), ST[f.st]])), x.v]);
     } else {
       colunas = base.concat([{ t: "Pagamentos", w: 12, tipo: "inteiro" }, { t: "Arrecadado no mês", w: 18, tipo: "moeda" }]);
-      linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.c, x.k, x.u, x.z, x.q || 0, x.v]);
+      linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.e, x.c, x.k, x.u, x.z, x.q || 0, x.v]);
     }
     const nome = `Top30_${np ? "Inadimplentes" : "Pagantes"}_${o.sup}_${o.ym}.xlsx`;
     X.baixar(nome, [{ nome: np ? "Inadimplentes" : "Pagantes", colunas, linhas }]);

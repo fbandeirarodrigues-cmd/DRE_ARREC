@@ -18,7 +18,7 @@
 (function (raiz) {
   "use strict";
 
-  const VERSAO = 5; // 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
+  const VERSAO = 6; // 6: economias (Eco_total da Base_Mat). 5: 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
   const VALIDO = new Set(["quitada", "quitada a maior", "quitada a menor"]);
   const CARTEIRAS_NP = /^\s*[1357]\s*\./; // 1. Empresarial, 3. Público, 5. MCMV, 7. Privado
   const TOP_GUARDA = 30;
@@ -181,33 +181,33 @@
     const zip = await X.abrir(blob), sst = await X.lerTextosCompartilhados(zip), abas = await X.mapaAbas(zip);
     const aba = [...abas.keys()][0];
     const cl = ["-"], cu = ["-"], idx = (L, v) => { v = String(v == null || v === "" ? "-" : v).trim(); let i = L.indexOf(v); if (i < 0) { L.push(v); i = L.length - 1; } return i; };
-    const ligs = [], cods = [];
+    const ligs = [], cods = [], ecos = [];
     let col = null;
     await X.lerAba(zip, aba, sst, (c) => {
       if (!col) {
         const m = {}; c.forEach((v, i) => { if (v != null) m[norm(v)] = i; });
         if (m.numligacao == null || m.superintendencia == null) return;
-        col = { l: m.numligacao, s: m.superintendencia, c: m.macroclustermacrocluster, k: m.macroclustercurvacliente };
+        col = { l: m.numligacao, s: m.superintendencia, c: m.macroclustermacrocluster, k: m.macroclustercurvacliente, e: m.ecototal };
         return;
       }
       const l = Math.round(num(c[col.l])), s = supDe(c[col.s]);
       if (!l || !s) return;
-      ligs.push(l);
+      ligs.push(l); ecos.push(col.e != null ? Math.max(0, Math.round(num(c[col.e]))) : 0);
       cods.push((s === "LESTE" ? 1 : 2) | (idx(cl, col.c != null ? c[col.c] : "-") << 2) | (idx(cu, col.k != null ? c[col.k] : "-") << 8));
     }, aoProg, 20);
     if (!col) throw new Error('a base de matrículas não tem as colunas NUM_LIGACAO e SUPERINTENDENCIA');
     const ord = ligs.map((_, i) => i).sort((a, b) => ligs[a] - ligs[b]);
-    const L = new Float64Array(ord.length), C = new Uint16Array(ord.length);
-    ord.forEach((o, i) => { L[i] = ligs[o]; C[i] = cods[o]; });
-    return { ligs: L, cods: C, carteiras: cl, curvas: cu };
+    const L = new Float64Array(ord.length), C = new Uint16Array(ord.length), E = new Uint32Array(ord.length);
+    ord.forEach((o, i) => { L[i] = ligs[o]; C[i] = cods[o]; E[i] = ecos[o]; });
+    return { ligs: L, cods: C, ecos: E, carteiras: cl, curvas: cu };
   }
   function consulta(mat) {
-    const { ligs, cods, carteiras, curvas } = mat;
+    const { ligs, cods, ecos, carteiras, curvas } = mat;
     return (lig) => {
       let lo = 0, hi = ligs.length - 1;
       while (lo <= hi) {
         const m = (lo + hi) >> 1, v = ligs[m];
-        if (v === lig) { const c = cods[m]; return { s: (c & 3) === 1 ? "LESTE" : "INTERIOR", c: carteiras[(c >> 2) & 63], k: curvas[c >> 8] }; }
+        if (v === lig) { const c = cods[m]; return { s: (c & 3) === 1 ? "LESTE" : "INTERIOR", c: carteiras[(c >> 2) & 63], k: curvas[c >> 8], e: ecos ? ecos[m] : null }; }
         if (v < lig) lo = m + 1; else hi = m - 1;
       }
       return null;
@@ -241,7 +241,7 @@
     const top = { LESTE: [], INTERIOR: [] };
     for (const [l, v] of soma) { const x = busca(l); top[x.s].push({ l, v }); }
     for (const s of Object.keys(top)) {
-      top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = busca(o.l); const e = extra.get(o.l) || ["", ""]; return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, z: e[0], u: e[1], v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
+      top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = busca(o.l); const e = extra.get(o.l) || ["", ""]; return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, e: x.e, z: e[0], u: e[1], v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
     }
     return { mes, top, pg };
   }
@@ -324,7 +324,7 @@
     const cand = {};
     for (const [ref, T] of Object.entries(ft)) for (const [l, o] of Object.entries(T)) {
       const x = busca(+l);
-      const c = cand[l] || (cand[l] = { n: o[2], c: x.c, k: x.k, s: x.s, z: o[3] || "", u: o[4] || "", pg: pg[l] || [], ft: {} });
+      const c = cand[l] || (cand[l] = { n: o[2], c: x.c, k: x.k, e: x.e, s: x.s, z: o[3] || "", u: o[4] || "", pg: pg[l] || [], ft: {} });
       c.ft[ref] = [Math.round(o[0] * 100) / 100, o[1]];
       if (!c.n) c.n = o[2];
     }
@@ -366,7 +366,7 @@
         return { ref: r, v: x[0], venc: x[1], st: pago(r) ? "paga" : x[1] && x[1] < hoje ? "vencida" : "avencer" };
       });
       const pagouEm = (m) => c.pg.some((k) => k.endsWith("@" + m));
-      out.push({ l: +l, n: c.n, c: c.c, k: c.k, z: c.z || "", u: c.u || "", v: venc.reduce((a, r) => a + c.ft[r][0], 0),
+      out.push({ l: +l, n: c.n, c: c.c, k: c.k, e: c.e, z: c.z || "", u: c.u || "", v: venc.reduce((a, r) => a + c.ft[r][0], 0),
         f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])), det, pagou: pagouEm });
     }
     out.sort((a, b) => b.v - a.v);
