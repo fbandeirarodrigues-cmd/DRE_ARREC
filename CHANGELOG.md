@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.11.2 — 09/12/2026
+- One Page Arrecadação: faixa da comparação com o mês escrito, ex.: "01 a 09/Dez vs 01 a 11/Nov". No mês fechado: "Outubro vs Setembro (mês fechado)".
+
 ## 3.11.1 — 09/12/2026
 - One Page Arrecadação: no destaque, a Líquida (L) aparece ao lado do realizado. À direita dela ficam Repasse, Desconto SAC e Total, um embaixo do outro.
 - One Page: "(meta …)" vai para a linha de baixo do "vs RF… no período".
