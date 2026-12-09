@@ -274,6 +274,13 @@
     return TRAT;
   }
   function usarTratativas(obj) { TRAT = obj || {}; tratLido = true; }
+  // colunas da tratativa no Excel: status, data da última e todas as anotações com data e hora
+  function celulasTrat(l) {
+    const h = histTrat(l);
+    if (!h.length) return ["Pendente", "", ""];
+    const novas = h.slice().reverse();
+    return ["Em andamento", dataHora(novas[0].em), novas.map((r) => `${dataHora(r.em)} – ${r.txt}`).join("\n")];
+  }
   function chipTrat(l) {
     if (somenteLeitura() && !tratLido) return "";
     const h = histTrat(l);
@@ -333,7 +340,7 @@
     }
   }
 
-  function baixarLista(tipo, d, o, n = 30) {
+  async function baixarLista(tipo, d, o, n = 30) {
     const X = raiz.XlsxGravar; if (!X) return;
     const np = tipo === "np", base = [{ t: "#", w: 5, tipo: "inteiro" }, { t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente", w: 44 }, { t: "Economias", w: 11, tipo: "inteiro" },
       { t: "Carteira", w: 15 }, { t: "Curva", w: 13 }, { t: "Categoria", w: 22 }, { t: "Localidade", w: 20 }];
@@ -342,10 +349,13 @@
     if (np) {
       colunas = base.concat(d.meses.map((m) => ({ t: `Pagou em ${MES(m)}`, w: 11 })),
         ...d.refs.map((r) => [{ t: `Fatura ${MES(r)}`, w: 14, tipo: "moeda" }, { t: `Vencimento ${MES(r)}`, w: 13 }, { t: `Situação ${MES(r)}`, w: 12 }]),
-        [{ t: "Débito vencido", w: 16, tipo: "moeda" }]);
+        [{ t: "Débito vencido", w: 16, tipo: "moeda" }],
+        [{ t: "Status da tratativa", w: 15 }, { t: "Data da última tratativa", w: 17 }, { t: "Tratativas (mais nova primeiro)", w: 70, tipo: "quebra" }]);
+      await lerTratativas(); // pega o que estiver gravado na pasta agora
       linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.e, x.c, x.k, x.u, x.z,
         ...d.meses.map((m) => (!d.lidos.includes(m) ? "sem arquivo" : x.pagou(m) ? "sim" : "não")),
-        ...x.det.flatMap((f) => (f.st === "sem" ? [null, "", "sem fatura"] : [f.v, dmA(f.venc), ST[f.st]])), x.v]);
+        ...x.det.flatMap((f) => (f.st === "sem" ? [null, "", "sem fatura"] : [f.v, dmA(f.venc), ST[f.st]])), x.v,
+        ...celulasTrat(x.l)]);
     } else {
       colunas = base.concat([{ t: "Pagamentos", w: 12, tipo: "inteiro" }, { t: "Arrecadado no mês", w: 18, tipo: "moeda" }]);
       linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.e, x.c, x.k, x.u, x.z, x.q || 0, x.v]);

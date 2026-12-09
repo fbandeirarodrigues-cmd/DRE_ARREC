@@ -11,6 +11,12 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.13.1 — 09/12/2026
+- Excel dos inadimplentes (Top 30 e Top 50): três colunas novas no fim, lidas da pasta na hora do download.
+  - Status da tratativa.
+  - Data da última tratativa.
+  - Todas as tratativas com data e hora, a mais nova primeiro, uma por linha na célula.
+
 ## 3.13.0 — 09/12/2026
 - One Page Arrecadação: novo botão "⬇ Baixar Excel (Top 50)", em azul mais claro, ao lado do Top 30, nas listas de inadimplentes e de pagantes. Gera arquivos como "Top50_Inadimplentes_LESTE_2026-12.xlsx".
 - Bases por cliente: passam a guardar os 50 maiores pagantes (versão 7; a primeira abertura relê os arquivos).
