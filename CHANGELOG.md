@@ -11,6 +11,11 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.12.1 — 09/12/2026
+- HTML independente: leva uma cópia das tratativas, lida da pasta na hora em que o arquivo é gerado.
+  - Quem abrir o arquivo vê o status (Pendente ou Em andamento) e o histórico de cada cliente.
+  - É somente leitura: não aparece campo para escrever nem botão de salvar.
+
 ## 3.12.0 — 09/12/2026
 - One Page Arrecadação: tratativas dos maiores inadimplentes.
   - No Top 5, cada cliente mostra o status: Pendente (cinza, sem tratativa) ou Em andamento (laranja, com tratativa escrita).

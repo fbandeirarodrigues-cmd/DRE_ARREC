@@ -264,8 +264,17 @@
     try { TRAT = (await P.lerJson(ARQ_TRAT)) || {}; tratLido = true; return true; } catch (e) { return false; }
   }
   const histTrat = (l) => (TRAT[l] && TRAT[l].hist) || [];
+  // HTML independente: as tratativas vêm embutidas no arquivo e só podem ser lidas
+  const somenteLeitura = () => !!raiz.__BASE_EMBUTIDA;
+  // lê da pasta na hora (para levar a versão mais nova ao gerar o HTML independente)
+  async function lerTratativas() {
+    const P = pastaTrat(); if (!P) return tratLido ? TRAT : null;
+    try { TRAT = (await P.lerJson(ARQ_TRAT)) || {}; tratLido = true; } catch (e) { /* fica o que já estava */ }
+    return TRAT;
+  }
+  function usarTratativas(obj) { TRAT = obj || {}; tratLido = true; }
   function chipTrat(l) {
-    if (raiz.__BASE_EMBUTIDA) return "";
+    if (somenteLeitura() && !tratLido) return "";
     const h = histTrat(l);
     return h.length ? `<span class="op-trat em">Em andamento</span>` : `<span class="op-trat pend">Pendente</span>`;
   }
@@ -284,20 +293,20 @@
           <p>Ligação <b>${x.l}</b> · ${esc(x.c || "")} · débito vencido <b>${esc(ab(x.v))}</b>${x.det ? " · venc. " + x.det.filter((f) => f.st === "vencida").map((f) => dm(f.venc)).join(" e ") : ""}</p></div>
           <div class="op-dlg-b">${chipTrat(x.l)}<button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
         <div class="op-dlg-s op-trat-c">
-          <label class="op-trat-l">Nova tratativa<textarea id="opTratTxt" rows="4" placeholder="Ex.: liguei para o financeiro, prometeram pagar até 15/12."></textarea></label>
+          ${somenteLeitura() ? `<p class="op-trat-ro">🔒 Somente leitura: este arquivo mostra as tratativas registradas até ${esc(raiz.__BASE_EMBUTIDA.geradoEm || "a data em que foi gerado")}. Para registrar, use o painel com a pasta HOST_BASES conectada.</p>` : `<label class="op-trat-l">Nova tratativa<textarea id="opTratTxt" rows="4" placeholder="Ex.: liguei para o financeiro, prometeram pagar até 15/12."></textarea></label>
           <div class="op-trat-a"><button type="button" class="btn-op" data-acao="salvar" ${P ? "" : "disabled"}>Salvar tratativa</button>
-            <span class="op-trat-msg ${msg && msg.erro ? "erro" : ""}">${msg ? esc(msg.txt) : P ? "" : "Conecte a pasta HOST_BASES para registrar tratativas."}</span></div>
+            <span class="op-trat-msg ${msg && msg.erro ? "erro" : ""}">${msg ? esc(msg.txt) : P ? "" : "Conecte a pasta HOST_BASES para registrar tratativas."}</span></div>`}
           <h3>Histórico</h3>
           ${h.length ? `<ol class="op-trat-h">${h.map((r) => `<li><time>${dataHora(r.em)}</time><p>${esc(r.txt)}</p></li>`).join("")}</ol>` : `<p class="op-vazio">Nenhuma tratativa registrada ainda.</p>`}
         </div>
-        <p class="op-dlg-r">As tratativas ficam gravadas no arquivo "${ARQ_TRAT}", na pasta HOST_BASES (compartilhada no OneDrive).</p></div>`;
+        <p class="op-dlg-r">${somenteLeitura() ? "Cópia das tratativas gravada no HTML independente no momento em que ele foi gerado." : `As tratativas ficam gravadas no arquivo "${ARQ_TRAT}", na pasta HOST_BASES (compartilhada no OneDrive).`}</p></div>`;
     };
     desenha();
     dlg.onclick = async (e) => {
       if (e.target === dlg) { dlg.close(); return; }
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.acao === "fechar") { dlg.close(); return; }
-      if (b.dataset.acao !== "salvar" || !P) return;
+      if (b.dataset.acao !== "salvar" || !P || somenteLeitura()) return;
       const txt = (dlg.querySelector("#opTratTxt").value || "").trim();
       if (!txt) { desenha({ txt: "Escreva a tratativa antes de salvar.", erro: true }); return; }
       b.disabled = true;
@@ -397,5 +406,5 @@
     window.addEventListener("afterprint", desfazerImpressao);
   }
 
-  raiz.OnePage = { render, ajustarImpressao };
+  raiz.OnePage = { render, ajustarImpressao , lerTratativas, usarTratativas };
 })(window);

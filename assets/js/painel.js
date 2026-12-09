@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.12.0";
+  const VERSAO_PAINEL = "3.12.1";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -344,7 +344,9 @@
       for (const sc of [...doc.querySelectorAll("script[src]")]) {
         const n = doc.createElement("script"); n.textContent = (await texto(sc.getAttribute("src"))).replace(/<\/script/gi, "<\\/script"); sc.replaceWith(n);
       }
-      const gz = new Uint8Array(await new Response(new Blob([JSON.stringify({ arrec: baseAtual, dre: dreFontes, cli: cli.res })]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+      // tratativas: cópia de leitura (lida da pasta na hora), para quem abrir o arquivo ver o status e o histórico
+      const trat = window.OnePage && window.OnePage.lerTratativas ? await window.OnePage.lerTratativas() : null;
+      const gz = new Uint8Array(await new Response(new Blob([JSON.stringify({ arrec: baseAtual, dre: dreFontes, cli: cli.res, trat })]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
       const agora = new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
       const dados = doc.createElement("script");
       // leva junto a seleção atual (diretoria, mês, RF, reajuste, visão…): o arquivo abre exatamente como está na tela
@@ -380,6 +382,7 @@
     // formato novo: {arrec, dre}; arquivos antigos traziam só a base de arrecadação
     const pacote = dados && ("arrec" in dados || "dre" in dados) ? dados : { arrec: dados, dre: null };
     if (pacote.cli) { cli.res = pacote.cli; cli.estado = "ok"; }
+    if (pacote.trat && window.OnePage && window.OnePage.usarTratativas) window.OnePage.usarTratativas(pacote.trat);
     if (pacote.dre) usarDRE(pacote.dre);
     if (pacote.arrec) mostrarBase(pacote.arrec, !!E.filtros);
   }
