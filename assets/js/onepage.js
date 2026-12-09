@@ -182,8 +182,8 @@
   function liquidaHero(m) {
     const rep = m.rep || 0, desc = m.desc || 0, tot = rep + desc;
     const v = (x) => (Math.abs(x) < 1 ? "—" : `<span class="${x < 0 ? "op-vneg" : ""}">${x < 0 ? "−" : ""}${ab(Math.abs(x))}</span>`);
-    return `<div class="op-liq"><div class="op-rot">Líquida (L)</div><div class="op-liq-v">${mi(m.arr + tot)}</div>
-      <div class="op-liq-d"><span>Repasse <b>${m.temRep === false ? "—" : v(rep)}</b></span><span>Desconto SAC <b>${v(desc)}</b></span><span>Total <b>${v(tot)}</b></span></div></div>`;
+    return `<div class="op-liq"><div><div class="op-rot">Líquida (L)</div><div class="op-liq-v">${mi(m.arr + tot)}</div></div>
+      <div class="op-liq-d"><span>Repasse</span><b>${m.temRep === false ? "—" : v(rep)}</b><span>Desconto SAC</span><b>${v(desc)}</b><span class="t">Total</span><b class="t">${v(tot)}</b></div></div>`;
   }
   // ---------------- lista detalhada (popup) e Excel ----------------
   const dmA = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");

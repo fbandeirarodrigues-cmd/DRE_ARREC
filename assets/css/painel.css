@@ -369,8 +369,12 @@ body.modo-pendente .filtros { display:none; }
 .op-hero-l .op-hero-v { white-space:nowrap; }
 .op-liq { border-left:1px solid #C9CEEA; padding-left:16px; padding-bottom:3px; }
 .op-liq-v { font-size:16px; color:var(--azul-mar); font-weight:700; }
-.op-liq-d { display:flex; gap:10px; font-size:9.5px; color:var(--cinza-3); margin-top:2px; white-space:nowrap; }
-.op-liq-d b { font-weight:700; color:var(--cinza-4); }
+.op-liq { display:flex; align-items:center; gap:16px; }
+/* repasse, desconto SAC e total um embaixo do outro, valores alinhados à direita */
+.op-liq-d { display:grid; grid-template-columns:auto auto; gap:1px 12px; font-size:9.5px; color:var(--cinza-3); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.op-liq-d b { font-weight:700; text-align:right; }
+.op-liq-d .t { border-top:1px solid #C9CEEA; padding-top:2px; }
+.op-liq-d span.t { color:var(--cinza-4); font-weight:700; }
 .op-vneg { color:var(--pitanga-texto); }
 .op-hero-r { text-align:right; align-self:center; min-width:0; }
 .op-hero-p { font-size:22px; }
