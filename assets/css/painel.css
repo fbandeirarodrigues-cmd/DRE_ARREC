@@ -444,4 +444,32 @@ body.modo-pendente .filtros { display:none; }
   body.modo-onepage #frescor, body.modo-onepage .aviso { display:none !important; }
   body.modo-onepage #abaOne { padding:0; }
   body.modo-onepage .op-pagina { box-shadow:none; width:auto; padding:0; border-radius:0; }
+  /* folgas menores no papel */
+  body.modo-onepage .op-graf { height:180px; margin:16px 0 2px; }
+  body.modo-onepage .op-faixa { padding:6px; margin:6px 0; font-size:14px; }
+  body.modo-onepage .op-sec2 { margin:8px 0 3px; }
+  body.modo-onepage .op-rfs { margin:8px 0; }
+  body.modo-onepage .op-tops, body.modo-onepage .op-top, body.modo-onepage .op-cmps { break-inside:avoid; }
 }
+/* medição para caber em 1 página A4 (largura útil 198 mm = 748 px) */
+body.op-medindo .op-pagina { width:748px !important; padding:0 !important; box-shadow:none !important; }
+body.op-medindo .op-graf { height:180px; margin:16px 0 2px; }
+body.op-medindo .op-faixa { padding:6px; margin:6px 0; font-size:14px; }
+body.op-medindo .op-sec2 { margin:8px 0 3px; }
+body.op-medindo .op-rfs { margin:8px 0; }
+body.op-medindo .no-print { display:none !important; }
+@media print { .op-semg.op-fecha-impressao .op-dia { display:none; } }
+body.op-medindo .op-semg.op-fecha-impressao .op-dia { display:none; }
+/* PDF na última semana do mês: só ela aberta, gráfico mais alto e semanas numa linha */
+@media print {
+  body.modo-onepage .op-graf-alto .op-graf { height:250px; }
+  body.modo-onepage .op-sem small { display:inline; margin-left:8px; }
+  body.modo-onepage .op-sem td { padding:3px 8px; }
+  body.modo-onepage .op-n small { display:inline; margin-left:6px; }
+  body.modo-onepage .op-top li { padding:2px 0; }
+}
+body.op-medindo .op-graf-alto .op-graf { height:250px; }
+body.op-medindo .op-sem small { display:inline; margin-left:8px; }
+body.op-medindo .op-sem td { padding:3px 8px; }
+body.op-medindo .op-n small { display:inline; margin-left:6px; }
+body.op-medindo .op-top li { padding:2px 0; }

@@ -47,7 +47,9 @@
     }).join("");
 
     // semanas em "sanfona": a vigente e a anterior abertas por padrão; o clique abre/fecha (lembrado por diretoria e mês)
-    const sem = M.semanas(f, temOrc ? rf : null, ym).filter((s) => s.dias.some((d) => !d.futuro));
+    const todasSem = M.semanas(f, temOrc ? rf : null, ym), sem = todasSem.filter((s) => s.dias.some((d) => !d.futuro));
+    // já chegou na última semana do mês? (no PDF, só ela fica aberta)
+    const naUltima = sem.length > 0 && todasSem.length > 0 && sem[sem.length - 1].n === todasSem[todasSem.length - 1].n;
     const chaveSem = `${sup}|${ym}`;
     if (!SANFONA.has(chaveSem)) SANFONA.set(chaveSem, new Set(sem.slice(-2).map((s) => s.n)));
     const abertas = SANFONA.get(chaveSem);
@@ -105,7 +107,7 @@
         <label class="op-mes">Mês <select id="opMes">${ctx.meses.map((x) => `<option value="${x}" ${x === ym ? "selected" : ""}>${MESES_L[+x.slice(5, 7) - 1]}/${x.slice(0, 4)}</option>`).join("")}</select></label>
         <button type="button" class="btn-op" id="opImprimir">🖨 Imprimir / salvar PDF</button>
       </div>
-      <article class="op-pagina">
+      <article class="op-pagina" data-ultima="${naUltima ? 1 : 0}">
         <header class="op-tit"><h1>${titulo}</h1></header>
         <div class="op-sec"><span>➤ Arrecadação</span><small>${MESES_L[+ymAnt.slice(5, 7) - 1]}/${ymAnt.slice(2, 4)}: ${mi(mAnt.arr)}${oAnt.total != null && temOrc ? ` (<span class="op-${mAnt.arr / oAnt.total - 1 >= 0 ? "pos" : "neg"}">${pctS(mAnt.arr / oAnt.total - 1)}</span> vs ${esc(rf)})` : ""}</small></div>
         <section class="op-hero">
@@ -257,5 +259,51 @@
   }
   function somaDia(iso, n) { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 
-  raiz.OnePage = { render };
+  // ---------------- impressão em 1 página A4 ----------------
+  // Mede a página na largura do A4 (198 mm úteis) e, se passar da altura útil (285 mm), reduz com zoom até caber.
+  const ALTURA_UTIL = 1040; // px (285 mm = 1077 px, com folga para a diferença de fontes entre computadores)
+  function medir(pg) {
+    document.body.classList.add("op-medindo");
+    const h = pg.getBoundingClientRect().height;
+    document.body.classList.remove("op-medindo");
+    return h;
+  }
+  function ajustarImpressao() {
+    const pg = document.querySelector("#abaOne:not([hidden]) .op-pagina");
+    if (!pg || !document.body.classList.contains("modo-onepage")) return;
+    pg.style.zoom = "";
+    let h = medir(pg);
+    if (h <= ALTURA_UTIL && pg.dataset.ultima !== "1") return;
+    const grupos = [...pg.querySelectorAll(".op-semg.aberta")];
+    // na última semana do mês, o PDF mostra só ela aberta e dá mais altura ao gráfico
+    if (pg.dataset.ultima === "1") {
+      const todos = [...pg.querySelectorAll(".op-semg")];
+      todos.slice(0, -1).forEach((g) => g.classList.add("op-fecha-impressao"));
+      todos.slice(-1).forEach((g) => g.classList.remove("op-fecha-impressao"));
+      pg.classList.add("op-graf-alto");
+      h = medir(pg);
+      if (h > ALTURA_UTIL) pg.style.zoom = (Math.floor((ALTURA_UTIL / h) * 1000) / 1000).toString();
+      return;
+    }
+    // senão, fecha os dias das semanas mais antigas (a vigente e a anterior continuam abertas)
+    for (const g of grupos.slice(0, -2)) {
+      g.classList.add("op-fecha-impressao");
+      h = medir(pg);
+      if (h <= ALTURA_UTIL) return;
+    }
+    // 2º: se ainda não couber, reduz o conjunto
+    pg.style.zoom = (Math.floor((ALTURA_UTIL / h) * 1000) / 1000).toString();
+  }
+  function desfazerImpressao() {
+    const pg = document.querySelector(".op-pagina"); if (!pg) return;
+    pg.style.zoom = "";
+    pg.classList.remove("op-graf-alto");
+    pg.querySelectorAll(".op-fecha-impressao").forEach((g) => g.classList.remove("op-fecha-impressao"));
+  }
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("beforeprint", ajustarImpressao);
+    window.addEventListener("afterprint", desfazerImpressao);
+  }
+
+  raiz.OnePage = { render, ajustarImpressao };
 })(window);
