@@ -11,6 +11,12 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.11.1 — 09/12/2026
+- One Page Arrecadação: no destaque, a Líquida (L) aparece ao lado do realizado. À direita dela ficam Repasse, Desconto SAC e Total, um embaixo do outro.
+- One Page: "(meta …)" vai para a linha de baixo do "vs RF… no período".
+- "Desconto" passa a se chamar "Desconto SAC" em todo o painel.
+- Tabela mês a mês (Caixa): nova linha de Repasse; a arrecadação líquida também desconta o repasse.
+
 ## 3.11.0 — 09/12/2026
 - Arrecadação: repasse lido da aba "Repasse" da planilha, com a mesma regra da aba do mês (ex.: "Dezembro-26").
   - Repasse do bloco (1 e 4) × MIN(1, N ÷ maior dia útil do repasse no mês) × participação do recorte na arrecadação do bloco.

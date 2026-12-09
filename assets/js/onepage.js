@@ -112,7 +112,7 @@
         <div class="op-sec"><span>➤ Arrecadação</span><small>${MESES_L[+ymAnt.slice(5, 7) - 1]}/${ymAnt.slice(2, 4)}: ${mi(mAnt.arr)}${oAnt.total != null && temOrc ? ` (<span class="op-${mAnt.arr / oAnt.total - 1 >= 0 ? "pos" : "neg"}">${pctS(mAnt.arr / oAnt.total - 1)}</span> vs ${esc(rf)})` : ""}</small></div>
         <section class="op-hero">
           <div class="op-hero-l"><div><div class="op-rot">Realizado ${parcial ? "até " + dm(dataRef) : "no mês"}</div><div class="op-hero-v">${mi(m.arr)}</div></div>${liquidaHero(m)}</div>
-          <div class="op-hero-r"><div class="op-hero-p">${seta(dRef)}</div>${temOrc ? `<div class="op-hero-n">vs ${esc(rf)} ${parcial ? "no período" : "no mês"}: ${mi(m.arr - ref)} (meta ${mi(ref)})</div>` : `<div class="op-hero-n">Sem orçamento ${esc(rf || "")} neste mês</div>`}</div>
+          <div class="op-hero-r"><div class="op-hero-p">${seta(dRef)}</div>${temOrc ? `<div class="op-hero-n">vs ${esc(rf)} ${parcial ? "no período" : "no mês"}: ${mi(m.arr - ref)}<br>(meta ${mi(ref)})</div>` : `<div class="op-hero-n">Sem orçamento ${esc(rf || "")} neste mês</div>`}</div>
           ${temOrc ? `<div class="op-barras">
             ${parcial ? `<div class="op-b"><div class="op-b-c"><span>Parcial · 01 a ${dm(dataRef)} (${m.du} dias úteis)</span><span>${miC(m.arr)} de ${miC(ref)} · ${N1.format((m.arr / ref) * 100)}%</span></div><div class="op-trilho"><i style="width:${Math.min(100, (m.arr / ref) * 100)}%"></i></div></div>` : ""}
             <div class="op-b"><div class="op-b-c"><span>Meta final do mês (${esc(rf)})</span><span>${miC(m.arr)} de ${miC(o.total)} · ${N1.format((m.arr / o.total) * 100)}%</span></div><div class="op-trilho clara"><i style="width:${Math.min(100, (m.arr / o.total) * 100)}%"></i></div></div>
