@@ -4,7 +4,12 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.10.3";
+  const VERSAO_PAINEL = "3.10.4";
+  // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
+  (function abasFixas() {
+    const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
+    new ResizeObserver(() => document.documentElement.style.setProperty("--alt-abas", abas.offsetHeight + "px")).observe(abas);
+  })();
   const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
