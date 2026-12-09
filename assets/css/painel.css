@@ -195,7 +195,16 @@ main { padding:18px 28px 32px; max-width:1680px; margin:0 auto; display:flex; fl
 .bm-obs { font-weight:400; color:var(--cinza-3, #6B7080); font-size:.9em; }
 
 /* Conferência das bases (faixa no topo) */
-.frescor { position:relative; z-index:1; display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; margin:0 0 12px; padding:7px 14px; border-radius:8px; font-size:12.5px; font-weight:700; }
+.frescor { position:relative; z-index:1; margin:0 0 10px; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:700; }
+.fr-resumo { all:unset; box-sizing:border-box; width:100%; display:flex; align-items:center; gap:4px 14px; flex-wrap:wrap; cursor:pointer; padding:2px 0; }
+.fr-resumo:focus-visible { outline:2px solid currentColor; outline-offset:2px; border-radius:4px; }
+.fr-pontos { display:flex; flex-wrap:wrap; gap:2px 12px; flex:1; }
+.fr-p { display:inline-flex; align-items:center; gap:5px; font-weight:500; font-size:11.5px; color:#2B3440; white-space:nowrap; }
+.fr-p i { width:8px; height:8px; border-radius:50%; background:#1FA35B; display:inline-block; }
+.fr-p.atencao i { background:#E8A21B; } .fr-p.velha i, .fr-p.falta i { background:#D33A3F; }
+.fr-p.falta { opacity:.75; }
+.fr-seta { font-size:11px; font-weight:600; opacity:.8; white-space:nowrap; margin-left:auto; }
+.fr-det { display:flex; flex-wrap:wrap; gap:6px 10px; padding:6px 0 4px; border-top:1px solid rgba(0,0,0,.08); margin-top:3px; }
 .frescor.ok { background:#E3F9EC; color:#13663A; border:1px solid #9FE0B9; }
 .frescor.atencao { background:#FFF3E0; color:#8A4B00; border:1px solid #FFC98A; }
 .frescor.velha { background:#FDE7E8; color:#A3262B; border:1px solid #F4A8AB; }

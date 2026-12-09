@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.8.3";
+  const VERSAO_PAINEL = "3.9.0";
   const CHAVE_FILTROS = window.__BASE_EMBUTIDA ? "dre_arrec::filtros_independente" : "dre_arrec::filtros";
 
   // ---------------- formatação ----------------
@@ -168,13 +168,13 @@
       });
       cli.assinatura = assin; cli.estado = "ok";
     } catch (e) { console.error(e); cli.estado = "erro"; cli.msg = e.message || String(e); }
-    if (F.aba === "onepage") render();
+    if (F.aba === "onepage") render(); else renderFrescor();
   }
 
   function processaPasta(r) {
     itensClientes = r.arquivos.filter(ehBaseCliente);
     cli.res = null; cli.estado = null;
-    if (F.aba === "onepage") carregarClientes();
+    if (F.aba === "onepage") carregarClientes(); else renderFrescor();
     carregarDRE(r.arquivos).catch((e) => avisar("Não foi possível ler os arquivos da DRE: " + (e.message || e), true));
     candidatos = window.Base.candidatos(r.arquivos.filter((a) => !/\.csv$/i.test(a.nome) && !ehPlanilhaRF(a)));
     if (!candidatos.length) {
@@ -249,42 +249,73 @@
       const estado = atraso == null ? "atencao" : atraso === 0 ? (internos.length ? "atencao" : "ok") : atraso === 1 ? "atencao" : "velha";
       const salva = !mod ? "data de gravação desconhecida" : atraso === 0 ? `salva ${isoLocal(mod) === hojeIso ? "hoje" : "em " + dia(mod)} ${hora(mod)}` : `salva em ${dia(mod)}`;
       const alerta = atraso >= 2 ? `${atraso} dias úteis sem atualizar` : atraso === 1 ? "atualizar hoje" : internos.length ? "incompleta: " + internos.join(", ") : "";
-      itens.push({ nome: "Arrecadação", freq: "diária", estado, alerta,
+      itens.push({ nome: "Arrecadação", freq: "diária", estado, alerta, arq: [meta.arquivo || "nome do arquivo desconhecido"],
         texto: `dados até ${c.data.slice(8, 10)}/${c.data.slice(5, 7)} (${c.du}º DU) · ${salva}`,
-        dica: `${meta.arquivo || ""}\nAtualização diária: a cada dia útil novo a planilha precisa ser salva de novo.\nTraz arrecadação diária, notas pagas, perfil de pagamento, vencimentos, descontos, orçamento RF da arrecadação e calendário de dias úteis.` });
-    } else itens.push({ nome: "Arrecadação", freq: "diária", estado: "falta", alerta: "não carregada", texto: "", dica: "Planilha de arrecadação mais recente, fora da pasta Fechamentos." });
+        dica: `Atualização diária: a cada dia útil novo a planilha precisa ser salva de novo.\nTraz arrecadação diária, notas pagas, perfil de pagamento, vencimentos, descontos, orçamento RF da arrecadação e calendário de dias úteis.` });
+    } else itens.push({ nome: "Arrecadação", freq: "diária", estado: "falta", alerta: "não carregada", texto: "", arq: [], dica: "Esperado: a planilha Arrecadação Diária mais recente em HOST_BASES › DRE_ARREC, fora da pasta Fechamentos." });
 
     // 2) DRE do BI (mensal), um arquivo por superintendência
     const mesAtras = (n) => isoLocal(new Date(hoje.getFullYear(), hoje.getMonth() - n, 1)).slice(0, 7);
     const esperado = mesAtras(1);
     for (const sup of ["LESTE", "INTERIOR"]) {
       const nome = `DRE ${sup === "LESTE" ? "Leste" : "Interior"}`;
-      if (!dre || !dre.diretorias().includes(sup)) { itens.push({ nome, freq: "mensal", estado: "falta", alerta: "não carregada", texto: "", dica: `DRE - BI/DRE_${sup}_MM.AA.csv` }); continue; }
+      if (!dre || !dre.diretorias().includes(sup)) { itens.push({ nome, freq: "mensal", estado: "falta", alerta: "não carregada", texto: "", arq: [], dica: `Esperado: DRE_ARREC › DRE - BI › DRE_${sup}_MM.AA.csv` }); continue; }
       const ult = dre.ultimoMes(sup), falta = ult < esperado;
       itens.push({ nome, freq: "mensal", estado: !falta ? "ok" : ult >= mesAtras(2) ? "atencao" : "velha",
         alerta: falta ? `falta ${dre.rotuloMes(esperado).toLowerCase()}` : "",
-        texto: `até ${dre.rotuloMes(ult).toLowerCase()}`,
-        dica: `${(dre.meta.nomes || {})[sup] || ""}\nAtualização mensal: espera o mês anterior fechado (${dre.rotuloMes(esperado)}).` });
+        texto: `até ${dre.rotuloMes(ult).toLowerCase()}`, arq: [(dre.meta.nomes || {})[sup] || "nome do arquivo desconhecido"],
+        dica: `Atualização mensal: espera o mês anterior fechado (${dre.rotuloMes(esperado)}).` });
     }
 
-    // 3) Planilhas de RF (trimestral): só informa
+    // 3) Bases por cliente do One Page (diárias): Acomp. de Arrecadação e Faturas de ciclo, na pasta HTML_ANL_PG
+    const semAcento = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const grupos = [
+      { nome: "Acomp. de Arrecadação", re: /arrecada/i, dica: "HTML_ANL_PG › \"AA.MM - Acomp. de Arrecadação.csv\"\nAtualização diária: alimenta o Top 5 pagantes e a baixa das faturas pagas." },
+      { nome: "Faturamento", re: /fatura|ciclo/i, dica: "HTML_ANL_PG › Faturamento › \"Fatura de ciclo MM-AAAA ….csv\"\nAtualização diária: alimenta o Top 5 inadimplentes." },
+    ];
+    for (const g of grupos) {
+      const L = itensClientes.filter((a) => !window.Clientes.ehBaseMat(a.nome) && g.re.test(semAcento(a.nome)));
+      if (!L.length) { itens.push({ nome: g.nome, freq: "diária", estado: "falta", alerta: "não carregada", texto: "", arq: [], dica: g.dica }); continue; }
+      const mod = new Date(Math.max(...L.map((a) => a.modificado || 0)));
+      const atraso = mod.getTime() ? modelo ? modelo.duEntre(isoLocal(mod), hojeIso) : (isoLocal(mod) === hojeIso ? 0 : 1) : null;
+      const ruins = ((cli.res && cli.res.avisos) || []).filter((x) => g.re.test(semAcento(x)));
+      const estado = atraso == null || ruins.length ? "atencao" : atraso === 0 ? "ok" : atraso === 1 ? "atencao" : "velha";
+      itens.push({ nome: g.nome, freq: "diária", estado,
+        alerta: ruins.length ? `${ruins.length} arquivo(s) com problema` : atraso >= 2 ? `${atraso} dias úteis sem atualizar` : atraso === 1 ? "atualizar hoje" : "",
+        texto: `${L.length} arquivo${L.length > 1 ? "s" : ""} · ${!mod.getTime() ? "data desconhecida" : isoLocal(mod) === hojeIso ? "salvo hoje " + hora(mod) : "salvo em " + dia(mod)}`,
+        arq: L.slice().sort((a, b) => (b.modificado || 0) - (a.modificado || 0)).map((a) => `${a.nome}${a.modificado ? " (salvo em " + dia(new Date(a.modificado)) + ")" : ""}`),
+        dica: `${g.dica}${ruins.length ? "\nCom problema: " + ruins.join("; ") : ""}` });
+    }
+
+    // 4) Planilhas de RF (trimestral): só informa
     if (dre) for (const e of dre.extras) itens.push({ nome: `Orçamento ${e.rf}`, freq: "trimestral", estado: "ok", alerta: "",
-      texto: `${dre.rotuloMes(e.de).toLowerCase()} a ${dre.rotuloMes(e.ate).toLowerCase()}`, dica: `${e.arquivo}\nOrçamento da DRE em moeda nominal. Troca a cada revisão trimestral do RF.` });
+      texto: `${dre.rotuloMes(e.de).toLowerCase()} a ${dre.rotuloMes(e.ate).toLowerCase()}`, arq: [e.arquivo], dica: `Orçamento da DRE em moeda nominal. Troca a cada revisão trimestral do RF.` });
     return itens;
   }
 
+  let frescorAberto = false;
+  // tooltip de cada base: situação, arquivo(s) lido(s) e regra de atualização
+  const dicaBase = (x) => [x.nome + (x.texto ? " · " + x.texto : "") + (x.alerta ? " · " + x.alerta : ""),
+    (x.arq && x.arq.length ? (x.arq.length > 1 ? "Arquivos:\n  " + x.arq.join("\n  ") : "Arquivo: " + x.arq[0]) : "Arquivo: nenhum encontrado"),
+    x.dica].filter(Boolean).join("\n");
   function renderFrescor() {
     const el = $("#frescor");
-    if (!modelo && !dre) { el.hidden = true; return; }
+    // no HTML independente os avisos de atualização não aparecem
+    if (window.__BASE_EMBUTIDA || (!modelo && !dre)) { el.hidden = true; return; }
     const itens = checkBases();
     const pior = itens.some((x) => x.estado === "velha") ? "velha" : itens.some((x) => x.estado !== "ok") ? "atencao" : "ok";
     const acoes = itens.filter((x) => x.estado === "velha" || x.estado === "atencao").map((x) => x.nome);
     const faltam = itens.filter((x) => x.estado === "falta").map((x) => x.nome);
     const titulo = pior === "ok" ? "Bases em dia ✓" : [acoes.length ? `Atualizar: ${acoes.join(", ")}` : "", faltam.length ? `Não carregada: ${faltam.join(", ")}` : ""].filter(Boolean).join(" · ");
-    el.className = "frescor " + pior;
-    el.innerHTML = `<b class="fr-tit">${esc(titulo)}</b>` + itens.map((x) =>
-      `<span class="fr-item ${x.estado}" title="${esc(x.dica)}"><i></i><b>${esc(x.nome)}</b><em>${esc(x.freq)}</em>${x.texto ? `<span>${esc(x.texto)}</span>` : ""}${x.alerta ? `<strong>${esc(x.alerta)}</strong>` : ""}</span>`).join("")
-      + (window.__BASE_EMBUTIDA ? `<span class="fr-item emb">Arquivo independente gerado em ${esc(window.__BASE_EMBUTIDA.geradoEm)}</span>` : "");
+    // linha compacta: título + bolinhas por base; o clique abre o detalhe de cada uma
+    el.className = "frescor " + pior + (frescorAberto ? " aberto" : "");
+    el.innerHTML = `<button type="button" class="fr-resumo" aria-expanded="${frescorAberto}" title="Clique para ${frescorAberto ? "fechar" : "ver"} o detalhe das bases">
+        <b class="fr-tit">${esc(titulo)}</b>
+        <span class="fr-pontos">${itens.map((x) => `<span class="fr-p ${x.estado}" title="${esc(dicaBase(x))}"><i></i>${esc(x.nome)}</span>`).join("")}</span>
+        <span class="fr-seta">${frescorAberto ? "▴ fechar" : "▾ detalhes"}</span></button>`
+      + (frescorAberto ? `<div class="fr-det">${itens.map((x) =>
+        `<span class="fr-item ${x.estado}" title="${esc(dicaBase(x))}"><i></i><b>${esc(x.nome)}</b><em>${esc(x.freq)}</em>${x.texto ? `<span>${esc(x.texto)}</span>` : ""}${x.alerta ? `<strong>${esc(x.alerta)}</strong>` : ""}</span>`).join("")}</div>` : "");
+    el.querySelector(".fr-resumo").onclick = () => { frescorAberto = !frescorAberto; renderFrescor(); };
     el.hidden = false;
   }
 
@@ -360,7 +391,7 @@
       const novos = deCliente.map(comoItem), nomes = new Set(novos.map((x) => x.nome));
       itensClientes = itensClientes.filter((x) => !nomes.has(x.nome)).concat(novos);
       cli.res = null; cli.estado = null;
-      if (F.aba === "onepage") carregarClientes();
+      if (F.aba === "onepage") carregarClientes(); else renderFrescor();
     }
     const resto = lista.filter((f) => !deCliente.includes(f));
     const daDre = resto.filter((f) => /\.csv$/i.test(f.name) || ehPlanilhaRF(comoArq(f)));

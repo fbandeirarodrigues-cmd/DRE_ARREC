@@ -11,6 +11,13 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.9.0 — 09/12/2026
+- Avisos de atualização: entram o **Acomp. de Arrecadação** e o **Faturamento** (Faturas de ciclo), ambos diários,
+  com alerta de "atualizar hoje" / "N dias úteis sem atualizar" e de arquivo com problema.
+- Faixa de avisos **compacta**: uma linha com uma bolinha por base; "▾ detalhes" abre o detalhe de cada uma.
+- Tooltip de cada base mostra o **nome do arquivo** lido (ou os arquivos, com a data em que foram salvos).
+- No **HTML independente** os avisos de atualização não aparecem.
+
 ## 3.8.3 — 08/12/2026
 - Versão congelada em `versoes/v3.8-onepage/` (One Page Arrecadação com Top 5 pagantes e inadimplentes).
 - Fatura de ciclo: linhas com ";" dentro do endereço (arquivo sem aspas) eram descartadas porque as colunas
