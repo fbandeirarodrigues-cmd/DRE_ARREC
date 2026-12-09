@@ -105,7 +105,7 @@
         itens.push({ nome, texto: du ? `até ${du}º DU de ${mes}` : `sem ${mes}`, ok: du >= c.du });
       }
       itens.push({ nome: "Vencimentos", texto: temMes(VENC) ? mes : `sem ${mes}`, ok: temMes(VENC) });
-      itens.push({ nome: "Descontos", texto: temMes(DESC) ? mes : `sem ${mes}`, ok: temMes(DESC) });
+      itens.push({ nome: "Descontos SAC", texto: temMes(DESC) ? mes : `sem ${mes}`, ok: temMes(DESC) });
       const rfs = [...new Set(ORC.filter((r) => r.sup === sup && r.ym === c.ym).map((r) => r.rf))].sort((a, b) => ordemRF(b) - ordemRF(a));
       itens.push({ nome: "Orçamento", texto: rfs.length ? rfs[0] : `sem ${mes}`, ok: rfs.length > 0 });
       itens.push({ nome: "Calendário D.U.", texto: duMes[c.ym] ? `${duMes[c.ym]} DU em ${mes}` : `sem ${mes}`, ok: !!duMes[c.ym] });

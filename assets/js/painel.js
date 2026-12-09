@@ -588,12 +588,12 @@
         <div class="kpi-rot2">Comercial (C)</div><div class="val">${moeda(m.arr)}</div>
         <div class="kpi-sub"><span>Líquida (L)</span><b>${moeda(liq)}</b>
         <small>${temOrc
-          ? `<span class="cl" title="C = arrecadação comercial (bruta) · L = arrecadação líquida (comercial − desconto − repasse), ambas comparadas com o ${F.rf}${ateData}">C: ${sinal(at - 1)} <i>|</i> L: ${sinal(liq / ref - 1)}</span> vs ${F.rf}${ateData}`
+          ? `<span class="cl" title="C = arrecadação comercial (bruta) · L = arrecadação líquida (comercial − desconto SAC − repasse), ambas comparadas com o ${F.rf}${ateData}">C: ${sinal(at - 1)} <i>|</i> L: ${sinal(liq / ref - 1)}</span> vs ${F.rf}${ateData}`
           : semOrc}</small></div></div>`,
       // 2. repasse e desconto
-      `<div class="kpi rep-desc"><div class="rot">Repasse e desconto</div>
+      `<div class="kpi rep-desc"><div class="rot">Repasse e desconto SAC</div>
         <div class="kpi-rot2">Repasse</div><div class="val">${negMoeda(m.rep)}</div>
-        <div class="kpi-sub"><span>Desconto</span><b>${negMoeda(m.desc)}</b>
+        <div class="kpi-sub"><span>Desconto SAC</span><b>${negMoeda(m.desc)}</b>
         <small>Total: ${negMoeda((m.rep || 0) + (m.desc || 0))}${ateData}${m.temRep === false ? ` <span class="sem" title="A planilha de arrecadação ainda não tem a aba Repasse">· sem repasse na base</span>` : ""}</small></div></div>`,
       // 3. RF com o atingimento embaixo
       `<div class="kpi ${temOrc ? (at >= 1 ? "bom" : "ruim") : ""}"><div class="rot">${F.rf || "Orçamento"}</div>
@@ -946,7 +946,7 @@
   // Unidades compactas para a tabela caber sem rolagem: "Mi" = R$ milhões, "mil" = R$ milhares.
   const INDICADORES = [
     ["Arrecadação", null],
-    ["Arrecadação", "Mi", "arr"], ["Desconto", "mil", "desc"], ["Arrecadação líquida", "Mi", (m) => m.arr + m.desc],
+    ["Arrecadação", "Mi", "arr"], ["Repasse", "mil", "rep"], ["Desconto SAC", "mil", "desc"], ["Arrecadação líquida", "Mi", (m) => m.arr + m.desc + (m.rep || 0)],
     ["Pagamentos", null],
     ["Clientes pagantes", "Qtde", "cli"], ["Faturas pagas", "Qtde", "fat"], ["NFC pagas", "Qtde", "nfc"],
     ["NFA pagas", "Qtde", "nfa"], ["Parcelas pagas", "Qtde", "parc"], ["Economias pagantes", "Qtde", "eco"],

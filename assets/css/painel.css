@@ -362,9 +362,17 @@ body.modo-pendente .filtros { display:none; }
 .op-sec small, .op-sec2 small { font-size:9.5px; color:var(--cinza-3); font-weight:700; }
 .op-rot { font-size:9.5px; font-weight:700; color:var(--cinza-3); }
 .op-pos { color:#13863F; font-weight:700; } .op-neg { color:var(--pitanga-texto); font-weight:700; }
-.op-hero { display:grid; grid-template-columns:1fr auto; gap:4px 12px; background:#EEF1FB; border-left:6px solid var(--azul-mar); padding:12px 16px; }
+.op-hero { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; background:#EEF1FB; border-left:6px solid var(--azul-mar); padding:12px 16px; }
 .op-hero-v { font-size:30px; color:var(--azul-mar); font-weight:700; }
-.op-hero-r { text-align:right; align-self:center; }
+.op-hero-l { display:flex; align-items:flex-end; gap:20px; min-width:0; }
+.op-hero-l > div:first-child { flex:none; }
+.op-hero-l .op-hero-v { white-space:nowrap; }
+.op-liq { border-left:1px solid #C9CEEA; padding-left:16px; padding-bottom:3px; }
+.op-liq-v { font-size:16px; color:var(--azul-mar); font-weight:700; }
+.op-liq-d { display:flex; gap:10px; font-size:9.5px; color:var(--cinza-3); margin-top:2px; white-space:nowrap; }
+.op-liq-d b { font-weight:700; color:var(--cinza-4); }
+.op-vneg { color:var(--pitanga-texto); }
+.op-hero-r { text-align:right; align-self:center; min-width:0; }
 .op-hero-p { font-size:22px; }
 .op-hero-n { font-size:9.5px; color:var(--cinza-3); margin-top:2px; }
 .op-barras { grid-column:1 / -1; display:flex; flex-direction:column; gap:6px; margin-top:6px; }

@@ -111,7 +111,7 @@
         <header class="op-tit"><h1>${titulo}</h1></header>
         <div class="op-sec"><span>➤ Arrecadação</span><small>${MESES_L[+ymAnt.slice(5, 7) - 1]}/${ymAnt.slice(2, 4)}: ${mi(mAnt.arr)}${oAnt.total != null && temOrc ? ` (<span class="op-${mAnt.arr / oAnt.total - 1 >= 0 ? "pos" : "neg"}">${pctS(mAnt.arr / oAnt.total - 1)}</span> vs ${esc(rf)})` : ""}</small></div>
         <section class="op-hero">
-          <div class="op-hero-l"><div class="op-rot">Realizado ${parcial ? "até " + dm(dataRef) : "no mês"}</div><div class="op-hero-v">${mi(m.arr)}</div></div>
+          <div class="op-hero-l"><div><div class="op-rot">Realizado ${parcial ? "até " + dm(dataRef) : "no mês"}</div><div class="op-hero-v">${mi(m.arr)}</div></div>${liquidaHero(m)}</div>
           <div class="op-hero-r"><div class="op-hero-p">${seta(dRef)}</div>${temOrc ? `<div class="op-hero-n">vs ${esc(rf)} ${parcial ? "no período" : "no mês"}: ${mi(m.arr - ref)} (meta ${mi(ref)})</div>` : `<div class="op-hero-n">Sem orçamento ${esc(rf || "")} neste mês</div>`}</div>
           ${temOrc ? `<div class="op-barras">
             ${parcial ? `<div class="op-b"><div class="op-b-c"><span>Parcial · 01 a ${dm(dataRef)} (${m.du} dias úteis)</span><span>${miC(m.arr)} de ${miC(ref)} · ${N1.format((m.arr / ref) * 100)}%</span></div><div class="op-trilho"><i style="width:${Math.min(100, (m.arr / ref) * 100)}%"></i></div></div>` : ""}
@@ -178,6 +178,13 @@
       if (z && Math.abs(z - 1) > 0.01 && args.event && args.event.x != null) { args.event.x /= z; args.event.y /= z; }
     },
   };
+  // arrecadação líquida ao lado do realizado, com repasse, desconto SAC e o total embaixo
+  function liquidaHero(m) {
+    const rep = m.rep || 0, desc = m.desc || 0, tot = rep + desc;
+    const v = (x) => (Math.abs(x) < 1 ? "—" : `<span class="${x < 0 ? "op-vneg" : ""}">${x < 0 ? "−" : ""}${ab(Math.abs(x))}</span>`);
+    return `<div class="op-liq"><div class="op-rot">Líquida (L)</div><div class="op-liq-v">${mi(m.arr + tot)}</div>
+      <div class="op-liq-d"><span>Repasse <b>${m.temRep === false ? "—" : v(rep)}</b></span><span>Desconto SAC <b>${v(desc)}</b></span><span>Total <b>${v(tot)}</b></span></div></div>`;
+  }
   // ---------------- lista detalhada (popup) e Excel ----------------
   const dmA = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
   const tag = (s, cls) => (s && s !== "-" ? `<span class="op-tag ${cls || ""}">${esc(s)}</span>` : "");
