@@ -18,10 +18,10 @@
 (function (raiz) {
   "use strict";
 
-  const VERSAO = 6; // 6: economias (Eco_total da Base_Mat). 5: 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
+  const VERSAO = 7; // 7: guarda os 50 maiores pagantes (Excel Top 50). 6: 6: economias (Eco_total da Base_Mat). 5: 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
   const VALIDO = new Set(["quitada", "quitada a maior", "quitada a menor"]);
   const CARTEIRAS_NP = /^\s*[1357]\s*\./; // 1. Empresarial, 3. Público, 5. MCMV, 7. Privado
-  const TOP_GUARDA = 30;
+  const TOP_GUARDA = 50; // maiores pagantes guardados por diretoria e mês (popup Top 30 e Excel Top 50)
   const p2 = (n) => String(n).padStart(2, "0");
   const norm = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const num = (s) => {

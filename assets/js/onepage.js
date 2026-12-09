@@ -203,10 +203,10 @@
   const eco = (e) => (e == null ? "—" : N0.format(e));
   const ST = { vencida: "vencida", avencer: "a vencer", paga: "paga", sem: "sem fatura" };
 
-  function dadosLista(tipo, o) {
+  function dadosLista(tipo, o, n = 30) {
     const { C, CL, sup, ym, hoje } = o;
-    if (tipo === "pag") return { lista: CL.topPagantes(C.res, sup, ym, 30) || [] };
-    const np = CL.naoPagantes(C.res, sup, ym, hoje, 30);
+    if (tipo === "pag") return { lista: CL.topPagantes(C.res, sup, ym, n) || [] };
+    const np = CL.naoPagantes(C.res, sup, ym, hoje, n);
     const m0 = CL.mesAnt(CL.mesAnt(ym)), meses = [m0, CL.mesAnt(ym), ym];
     return { lista: np.lista, refs: np.refs, meses, lidos: C.res.mesesArr || [], total: np.total };
   }
@@ -234,14 +234,15 @@
           : `<td class="n">${N0.format(x.q || 0)}</td><td class="n"><b title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>`}</tr>`).join("");
     dlg.innerHTML = `<div class="op-dlg-c">
         <div class="op-dlg-t"><div><h2>${esc(titulo)} · ${esc(o.sup.charAt(0) + o.sup.slice(1).toLowerCase())}</h2><p>${esc(sub)}</p></div>
-          <div class="op-dlg-b"><button type="button" class="btn-op" data-acao="xlsx">⬇ Baixar Excel (Top 30)</button><button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
+          <div class="op-dlg-b"><button type="button" class="btn-op btn-op-50" data-acao="xlsx50" title="Baixar os 50 maiores em Excel">⬇ Baixar Excel (Top 50)</button><button type="button" class="btn-op" data-acao="xlsx">⬇ Baixar Excel (Top 30)</button><button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
         <div class="op-dlg-s">${d.lista.length ? `<table class="op-lista"><thead>${cab}</thead><tbody>${linhas}</tbody></table>` : `<p class="op-vazio">Nenhum cliente na lista.</p>`}</div>
         <p class="op-dlg-r">Clique no número da ligação para copiar.</p></div>`;
     dlg.onclick = async (e) => {
       if (e.target === dlg) { dlg.close(); return; }
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.acao === "fechar") dlg.close();
-      else if (b.dataset.acao === "xlsx") baixarLista(tipo, d, o);
+      else if (b.dataset.acao === "xlsx") baixarLista(tipo, d, o, 30);
+      else if (b.dataset.acao === "xlsx50") baixarLista(tipo, dadosLista(tipo, o, 50), o, 50);
       else if (b.dataset.trat) {
         const it = d.lista.find((x) => String(x.l) === b.dataset.trat);
         if (it) abrirTratativa(document.getElementById("opTrat"), it, o.sup, () => { b.innerHTML = chipTrat(it.l); pintarTrat(document.getElementById("abaOne")); });
@@ -332,7 +333,7 @@
     }
   }
 
-  function baixarLista(tipo, d, o) {
+  function baixarLista(tipo, d, o, n = 30) {
     const X = raiz.XlsxGravar; if (!X) return;
     const np = tipo === "np", base = [{ t: "#", w: 5, tipo: "inteiro" }, { t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente", w: 44 }, { t: "Economias", w: 11, tipo: "inteiro" },
       { t: "Carteira", w: 15 }, { t: "Curva", w: 13 }, { t: "Categoria", w: 22 }, { t: "Localidade", w: 20 }];
@@ -349,7 +350,7 @@
       colunas = base.concat([{ t: "Pagamentos", w: 12, tipo: "inteiro" }, { t: "Arrecadado no mês", w: 18, tipo: "moeda" }]);
       linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.e, x.c, x.k, x.u, x.z, x.q || 0, x.v]);
     }
-    const nome = `Top30_${np ? "Inadimplentes" : "Pagantes"}_${o.sup}_${o.ym}.xlsx`;
+    const nome = `Top${n}_${np ? "Inadimplentes" : "Pagantes"}_${o.sup}_${o.ym}.xlsx`;
     X.baixar(nome, [{ nome: np ? "Inadimplentes" : "Pagantes", colunas, linhas }]);
   }
 

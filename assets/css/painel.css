@@ -523,4 +523,6 @@ body.op-medindo .op-sem td { padding:3px 8px; }
 body.op-medindo .op-n small { display:inline; margin-left:6px; }
 body.op-medindo .op-top li { padding:2px 0; }
 .op-trat-ro { margin:0 0 12px; padding:9px 12px; background:#F1F3F8; border-radius:8px; font-size:12px; color:var(--cinza-4); }
-.op-trat-a .btn-op { margin-left:0; } .btn-op:disabled { opacity:.45; cursor:not-allowed; }
+.op-trat-a .btn-op { margin-left:0; }
+.btn-op.btn-op-50 { background:#2F7FD0; }
+.btn-op.btn-op-50:hover { background:#256BB3; } .btn-op:disabled { opacity:.45; cursor:not-allowed; }

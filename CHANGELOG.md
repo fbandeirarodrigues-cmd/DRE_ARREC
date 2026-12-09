@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.13.0 — 09/12/2026
+- One Page Arrecadação: novo botão "⬇ Baixar Excel (Top 50)", em azul mais claro, ao lado do Top 30, nas listas de inadimplentes e de pagantes. Gera arquivos como "Top50_Inadimplentes_LESTE_2026-12.xlsx".
+- Bases por cliente: passam a guardar os 50 maiores pagantes (versão 7; a primeira abertura relê os arquivos).
+
 ## 3.12.1 — 09/12/2026
 - HTML independente: leva uma cópia das tratativas, lida da pasta na hora em que o arquivo é gerado.
   - Quem abrir o arquivo vê o status (Pendente ou Em andamento) e o histórico de cada cliente.
