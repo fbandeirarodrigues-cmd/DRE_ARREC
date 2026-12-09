@@ -159,7 +159,7 @@
       data: { labels: dias.map((d) => dmAbrev(d.data)), datasets: [
         G.linha("Realizado", r, G.COR.real, { tension: 0, order: 1, pointRadius: 3 }),
         G.barra(`Orçado ${rf || ""}`, p, "#C9CEDD", { order: 2 })] },
-      plugins: [G.pluginRotulos(0, (i, v) => N2.format(v), undefined, `700 ${dias.length > 16 ? 12 : 14}px ${FONTE_G}`),
+      plugins: [ZOOM_MOUSE, G.pluginRotulos(0, (i, v) => N2.format(v), undefined, `700 ${dias.length > 16 ? 12 : 14}px ${FONTE_G}`),
         temOrc ? G.pluginDeltas((i) => (ok(r[i]) && ok(p[i]) ? { texto: N2.format(Math.abs(r[i] - p[i])), positivo: r[i] >= p[i] } : null), { dataset: 1, alto: 6, alternar: dias.length > 12 ? 15 : 0, fonte: `700 ${dias.length > 16 ? 11.5 : 14}px ${FONTE_G}` }) : { id: "nada" }],
       options: {
         maintainAspectRatio: false, animation: false, layout: { padding: { top: dias.length > 12 ? 40 : 26 } }, interaction: { mode: "index", intersect: false },
@@ -168,6 +168,14 @@
       },
     });
   }
+  // a página tem zoom na tela do PC: corrige a posição do mouse para a dica do gráfico cair no dia certo
+  const ZOOM_MOUSE = {
+    id: "zoomMouse",
+    beforeEvent(ch, args) {
+      const z = ch.canvas.getBoundingClientRect().width / ch.width;
+      if (z && Math.abs(z - 1) > 0.01 && args.event && args.event.x != null) { args.event.x /= z; args.event.y /= z; }
+    },
+  };
   // ---------------- lista detalhada (popup) e Excel ----------------
   const dmA = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
   const tag = (s, cls) => (s && s !== "-" ? `<span class="op-tag ${cls || ""}">${esc(s)}</span>` : "");

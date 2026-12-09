@@ -452,7 +452,10 @@ body.modo-pendente .filtros { display:none; }
   body.modo-onepage .op-tops, body.modo-onepage .op-top, body.modo-onepage .op-cmps { break-inside:avoid; }
 }
 /* medição para caber em 1 página A4 (largura útil 198 mm = 748 px) */
-body.op-medindo .op-pagina { width:748px !important; padding:0 !important; box-shadow:none !important; }
+/* tela do PC: página do One Page maior (só na tela; papel e medição em tamanho real) */
+@media screen and (min-width:1300px) { .op-pagina { zoom:1.2; } }
+@media screen and (min-width:1600px) { .op-pagina { zoom:1.4; } }
+body.op-medindo .op-pagina { width:748px !important; padding:0 !important; box-shadow:none !important; zoom:1 !important; }
 body.op-medindo .op-graf { height:180px; margin:16px 0 2px; }
 body.op-medindo .op-faixa { padding:6px; margin:6px 0; font-size:14px; }
 body.op-medindo .op-sec2 { margin:8px 0 3px; }
