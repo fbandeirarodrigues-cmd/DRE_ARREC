@@ -18,7 +18,7 @@
 (function (raiz) {
   "use strict";
 
-  const VERSAO = 4; // 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
+  const VERSAO = 5; // 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
   const VALIDO = new Set(["quitada", "quitada a maior", "quitada a menor"]);
   const CARTEIRAS_NP = /^\s*[1357]\s*\./; // 1. Empresarial, 3. Público, 5. MCMV, 7. Privado
   const TOP_GUARDA = 30;
@@ -60,6 +60,8 @@
       return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes));
     } catch (e) { return s; }
   };
+  // "16-SAO GONCALO" -> "SAO GONCALO"; "100-RESIDENCIAL NORMAL" -> "RESIDENCIAL NORMAL"
+  const semCodigo = (s) => consertaNome(String(s == null ? "" : s).replace(/^\s*\d+\s*-\s*/, ""));
   const mesSeg = (ym) => { let [a, m] = ym.split("-").map(Number); m++; if (m > 12) { m = 1; a++; } return `${a}-${p2(m)}`; };
   const mesAnt = (ym) => { let [a, m] = ym.split("-").map(Number); m--; if (!m) { m = 12; a--; } return `${a}-${p2(m)}`; };
   const supDe = (s) => { const n = norm(s); return n === "leste" ? "LESTE" : n === "interior" || n === "lagos" ? "INTERIOR" : null; };
@@ -215,9 +217,10 @@
   // ---------------- Arrecadação por cliente (um mês) ----------------
   async function lerArrecadacao(blob, h, mes, busca, aoBytes) {
     const c = h.cab, ix = (n) => c.indexOf(n);
-    const iL = ix("nligacao"), iMes = ix("mes"), iAno = ix("ano"), iDc = ix("datacredito"), iVa = ix("valautenticado"), iCli = ix("cliente"), iS = ix("situacaopagto");
+    const iL = ix("nligacao"), iMes = ix("mes"), iAno = ix("ano"), iDc = ix("datacredito"), iVa = ix("valautenticado"), iCli = ix("cliente"), iS = ix("situacaopagto"),
+      iZ = ix("zonalocalidade"), iU = ix("utilizacaosubcateg");
     if ([iL, iMes, iAno, iDc, iVa, iS].some((i) => i < 0)) throw new Error("o Acompanhamento de Arrecadação não tem as colunas esperadas");
-    const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {};
+    const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {}, extra = new Map();
     await lerCsv(blob, h, (f) => {
       const va = num(f[iVa]);
       if (!(va > 0) || !VALIDO.has(String(f[iS]).trim().toLowerCase())) return;
@@ -226,6 +229,7 @@
       if (data(f[iDc]).slice(0, 7) === mes) {
         soma.set(l, (soma.get(l) || 0) + va); qtd.set(l, (qtd.get(l) || 0) + 1);
         if (!nomes.has(l) && iCli >= 0) nomes.set(l, consertaNome(f[iCli]));
+        if (!extra.has(l)) extra.set(l, [semCodigo(f[iZ]), semCodigo(f[iU])]);
       }
       if (CARTEIRAS_NP.test(x.c)) {
         const ref = `${String(f[iAno]).trim()}-${p2(String(f[iMes]).trim())}`;
@@ -237,7 +241,7 @@
     const top = { LESTE: [], INTERIOR: [] };
     for (const [l, v] of soma) { const x = busca(l); top[x.s].push({ l, v }); }
     for (const s of Object.keys(top)) {
-      top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = busca(o.l); return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
+      top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = busca(o.l); const e = extra.get(o.l) || ["", ""]; return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, z: e[0], u: e[1], v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
     }
     return { mes, top, pg };
   }
@@ -245,7 +249,8 @@
   // ---------------- Fatura de ciclo (uma referência, um arquivo) ----------------
   async function lerFatura(blob, h, busca, aoBytes) {
     const c = h.cab, ix = (n) => { const i = c.indexOf(n); return i >= 0 ? i : c.findIndex((x) => x.endsWith(n)); };
-    const iL = ix("ndaligacao") >= 0 ? ix("ndaligacao") : ix("ligacao"), iV = ix("valorparcela"), iVe = ix("datadevencimento"), iN = ix("nomecliente"), iSc = ix("situacaoconta");
+    const iL = ix("ndaligacao") >= 0 ? ix("ndaligacao") : ix("ligacao"), iV = ix("valorparcela"), iVe = ix("datadevencimento"), iN = ix("nomecliente"), iSc = ix("situacaoconta"),
+      iLo = ix("nomedalocalidade"), iCa = ix("categoria");
     const falta = [["N. da Ligacao", iL], ["Valor Parcela", iV], ["Data de Vencimento", iVe]].filter((x) => x[1] < 0).map((x) => x[0]);
     if (falta.length) throw new Error(`sem a coluna ${falta.join(", ")}`);
     const ft = {};
@@ -258,7 +263,7 @@
       const l = Math.round(num(f[iL])), x = busca(l);
       if (!x || !CARTEIRAS_NP.test(x.c)) return;
       if (iSc >= 0 && f[iSc] && norm(f[iSc]) !== "liberada") return;
-      const o = ft[l] || (ft[l] = [0, "", iN >= 0 ? consertaNome(f[iN]) : ""]);
+      const o = ft[l] || (ft[l] = [0, "", iN >= 0 ? consertaNome(f[iN]) : "", semCodigo(f[iLo]), semCodigo(f[iCa])]);
       o[0] += num(f[iV]);
       const v = data(f[iVe]); if (v > o[1]) o[1] = v;
     }, aoBytes);
@@ -313,13 +318,13 @@
       }
       feito += f.it.tamanho || 1;
       const T = ft[f.ref] || (ft[f.ref] = {});
-      for (const [l, o] of Object.entries(r)) { const t = T[l] || (T[l] = [0, "", o[2]]); t[0] += o[0]; if (o[1] > t[1]) t[1] = o[1]; if (!t[2]) t[2] = o[2]; }
+      for (const [l, o] of Object.entries(r)) { const t = T[l] || (T[l] = [0, "", o[2], o[3], o[4]]); t[0] += o[0]; if (o[1] > t[1]) t[1] = o[1]; if (!t[2]) t[2] = o[2]; if (!t[3]) t[3] = o[3]; if (!t[4]) t[4] = o[4]; }
     }
     // candidatos: carteiras do filtro com alguma fatura lida
     const cand = {};
     for (const [ref, T] of Object.entries(ft)) for (const [l, o] of Object.entries(T)) {
       const x = busca(+l);
-      const c = cand[l] || (cand[l] = { n: o[2], c: x.c, k: x.k, s: x.s, pg: pg[l] || [], ft: {} });
+      const c = cand[l] || (cand[l] = { n: o[2], c: x.c, k: x.k, s: x.s, z: o[3] || "", u: o[4] || "", pg: pg[l] || [], ft: {} });
       c.ft[ref] = [Math.round(o[0] * 100) / 100, o[1]];
       if (!c.n) c.n = o[2];
     }
@@ -354,7 +359,15 @@
       const pago = (r) => c.pg.some((k) => k.startsWith(r + "@") && k.slice(-7) <= hoje.slice(0, 7));
       const venc = refs.filter((r) => c.ft[r] && c.ft[r][0] > 0.5 && c.ft[r][1] && c.ft[r][1] < hoje && !pago(r));
       if (!venc.length) continue;
-      out.push({ l: +l, n: c.n, c: c.c, k: c.k, v: venc.reduce((a, r) => a + c.ft[r][0], 0), f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])) });
+      // detalhe por referência (lista do popup): valor, vencimento e situação
+      const det = refs.map((r) => {
+        const x = c.ft[r];
+        if (!x || !(x[0] > 0.5)) return { ref: r, st: "sem" };
+        return { ref: r, v: x[0], venc: x[1], st: pago(r) ? "paga" : x[1] && x[1] < hoje ? "vencida" : "avencer" };
+      });
+      const pagouEm = (m) => c.pg.some((k) => k.endsWith("@" + m));
+      out.push({ l: +l, n: c.n, c: c.c, k: c.k, z: c.z || "", u: c.u || "", v: venc.reduce((a, r) => a + c.ft[r][0], 0),
+        f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])), det, pagou: pagouEm });
     }
     out.sort((a, b) => b.v - a.v);
     // arrecadação necessária: de M-1 até o mês de hoje (pagamentos feitos depois do mês analisado também contam)

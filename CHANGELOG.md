@@ -11,6 +11,13 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.10.0 — 09/12/2026
+- One Page: botão **☰ Top 30** nos quadros de pagantes e inadimplentes abre uma lista detalhada (popup) com nº da
+  ligação, carteira, curva, categoria, localidade e, nos inadimplentes, os meses em que pagou, as faturas de cada
+  referência (valor, vencimento e situação) e o débito vencido.
+- Clique no **nº da ligação** copia o número.
+- Botão **⬇ Baixar Excel (Top 30)** gera um .xlsx com a lista (gerador próprio, sem biblioteca: `assets/js/xlsx-gravar.js`).
+
 ## 3.9.0 — 09/12/2026
 - Avisos de atualização: entram o **Acomp. de Arrecadação** e o **Faturamento** (Faturas de ciclo), ambos diários,
   com alerta de "atualizar hoje" / "N dias úteis sem atualizar" e de arquivo com problema.

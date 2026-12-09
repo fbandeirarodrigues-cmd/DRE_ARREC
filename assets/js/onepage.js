@@ -124,11 +124,12 @@
         <div class="op-cmps">${comp}</div>
         <div class="op-sec2"><b>Top 5 pagantes e inadimplentes</b></div>
         <div class="op-tops">
-          <div class="op-top bom"><div class="op-top-c">Maiores pagantes – ${mesAbrev(ym)}${parcial ? ` (até ${dm(dataRef)})` : ""}</div><ol>${topP}</ol></div>
-          <div class="op-top ruim"><div class="op-top-c">Maiores inadimplentes – ${refsNp}</div><ol>${topN}</ol></div>
+          <div class="op-top bom"><div class="op-top-c"><span>Maiores pagantes – ${mesAbrev(ym)}${parcial ? ` (até ${dm(dataRef)})` : ""}</span>${C.res ? `<button type="button" class="op-mais no-print" data-lista="pag" title="Abrir os 30 maiores pagantes com detalhes">☰ Top 30</button>` : ""}</div><ol>${topP}</ol></div>
+          <div class="op-top ruim"><div class="op-top-c"><span>Maiores inadimplentes – ${refsNp}</span>${C.res ? `<button type="button" class="op-mais no-print" data-lista="np" title="Abrir os 30 maiores inadimplentes com detalhes">☰ Top 30</button>` : ""}</div><ol>${topN}</ol></div>
         </div>
         <footer class="op-fonte">${fonte}</footer>
-      </article>`;
+      </article>
+      <dialog class="op-dlg no-print" id="opDlg" aria-label="Lista detalhada"></dialog>`;
 
     el.querySelector(".op-controles").onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
@@ -141,6 +142,10 @@
       const g = tr.parentElement, n = +g.dataset.n;
       g.classList.toggle("aberta");
       if (g.classList.contains("aberta")) abertas.add(n); else abertas.delete(n);
+    };
+    el.querySelector(".op-tops").onclick = (e) => {
+      const b = e.target.closest(".op-mais"); if (!b) return;
+      abrirLista(el.querySelector("#opDlg"), b.dataset.lista, { C, CL, sup, ym, hoje: ctx.hoje, parcial, dataRef, refsNp });
     };
     el.querySelector("#opMes").onchange = (e) => ctx.aoMudar("ym", e.target.value);
 
@@ -161,6 +166,87 @@
       },
     });
   }
+  // ---------------- lista detalhada (popup) e Excel ----------------
+  const dmA = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
+  const tag = (s, cls) => (s && s !== "-" ? `<span class="op-tag ${cls || ""}">${esc(s)}</span>` : "");
+  const ST = { vencida: "vencida", avencer: "a vencer", paga: "paga", sem: "sem fatura" };
+
+  function dadosLista(tipo, o) {
+    const { C, CL, sup, ym, hoje } = o;
+    if (tipo === "pag") return { lista: CL.topPagantes(C.res, sup, ym, 30) || [] };
+    const np = CL.naoPagantes(C.res, sup, ym, hoje, 30);
+    const m0 = CL.mesAnt(CL.mesAnt(ym)), meses = [m0, CL.mesAnt(ym), ym];
+    return { lista: np.lista, refs: np.refs, meses, lidos: C.res.mesesArr || [], total: np.total };
+  }
+
+  function abrirLista(dlg, tipo, o) {
+    const d = dadosLista(tipo, o), np = tipo === "np";
+    const titulo = np ? `Maiores inadimplentes – ${o.refsNp}` : `Maiores pagantes – ${mesAbrev(o.ym)}${o.parcial ? ` (até ${dm(o.dataRef)})` : ""}`;
+    const sub = np ? `Faturas das referências ${o.refsNp} vencidas até ${dm(somaDia(o.hoje, -1))} e sem pagamento dessas referências · ${N0.format(d.total)} clientes no total`
+      : "Pagamentos quitados com crédito no mês (Acomp. de Arrecadação)";
+    const chip = (m, l) => {
+      const rot = MESES[+m.slice(5, 7) - 1];
+      if (!d.lidos.includes(m)) return `<span class="op-mchip sem" title="Sem o Acomp. de Arrecadação de ${rot}">${rot}</span>`;
+      return l.pagou(m) ? `<span class="op-mchip ok" title="Teve pagamento com crédito em ${rot}">${rot}</span>` : `<span class="op-mchip nao" title="Nenhum pagamento com crédito em ${rot}">${rot}</span>`;
+    };
+    const fat = (f) => f.st === "sem" ? `<span class="op-f-v">—</span><small>sem fatura</small>`
+      : `<span class="op-f-v">${esc("R$ " + N2.format(f.v))}</span><small class="op-st-${f.st}">${ST[f.st]}${f.venc ? " · " + dm(f.venc) : ""}</small>`;
+    const lig = (l) => `<button type="button" class="op-lig" data-lig="${l}" title="Clique para copiar o número da ligação">${l}</button>`;
+    const cab = np
+      ? `<tr><th>#</th><th>Cliente</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th>${d.refs.map((r) => `<th class="n">Fatura ${r.slice(5)}/${r.slice(2, 4)}</th>`).join("")}<th class="n">Débito vencido</th></tr>`
+      : `<tr><th>#</th><th>Cliente</th><th>Nº ligação</th><th>Localidade</th><th class="n">Pagamentos</th><th class="n">Arrecadado no mês</th></tr>`;
+    const linhas = d.lista.map((x, i) => `<tr><td class="op-i">${i + 1}</td>
+        <td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c !== "-" ? x.c : "sem carteira", x.u].filter(Boolean).join(" · "))}</small></td>
+        <td>${lig(x.l)}</td><td>${esc(x.z || "—")}</td>
+        ${np ? `<td class="op-chips">${d.meses.map((m) => chip(m, x)).join("")}</td>${x.det.map((f) => `<td class="n">${fat(f)}</td>`).join("")}<td class="n"><b class="op-deb">${esc("R$ " + N2.format(x.v))}</b></td>`
+          : `<td class="n">${N0.format(x.q || 0)}</td><td class="n"><b>${esc("R$ " + N2.format(x.v))}</b></td>`}</tr>`).join("");
+    dlg.innerHTML = `<div class="op-dlg-c">
+        <div class="op-dlg-t"><div><h2>${esc(titulo)} · ${esc(o.sup.charAt(0) + o.sup.slice(1).toLowerCase())}</h2><p>${esc(sub)}</p></div>
+          <div class="op-dlg-b"><button type="button" class="btn-op" data-acao="xlsx">⬇ Baixar Excel (Top 30)</button><button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
+        <div class="op-dlg-s">${d.lista.length ? `<table class="op-lista"><thead>${cab}</thead><tbody>${linhas}</tbody></table>` : `<p class="op-vazio">Nenhum cliente na lista.</p>`}</div>
+        <p class="op-dlg-r">Clique no número da ligação para copiar.</p></div>`;
+    dlg.onclick = async (e) => {
+      if (e.target === dlg) { dlg.close(); return; }
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.acao === "fechar") dlg.close();
+      else if (b.dataset.acao === "xlsx") baixarLista(tipo, d, o);
+      else if (b.dataset.lig) {
+        const ok = await copiar(b.dataset.lig);
+        b.classList.add(ok ? "copiado" : "erro"); const t0 = b.textContent; b.textContent = ok ? "✓ copiado" : "não copiou";
+        setTimeout(() => { b.textContent = t0; b.classList.remove("copiado", "erro"); }, 1200);
+      }
+    };
+    dlg.showModal();
+  }
+
+  async function copiar(txt) {
+    try { await navigator.clipboard.writeText(txt); return true; } catch (e) {
+      const ta = document.createElement("textarea"); ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand("copy"); } catch (e2) { ok = false; } ta.remove(); return ok;
+    }
+  }
+
+  function baixarLista(tipo, d, o) {
+    const X = raiz.XlsxGravar; if (!X) return;
+    const np = tipo === "np", base = [{ t: "#", w: 5, tipo: "inteiro" }, { t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente", w: 44 },
+      { t: "Carteira", w: 15 }, { t: "Curva", w: 13 }, { t: "Categoria", w: 22 }, { t: "Localidade", w: 20 }];
+    const MES = (m) => MESES[+m.slice(5, 7) - 1] + "/" + m.slice(2, 4);
+    let colunas, linhas;
+    if (np) {
+      colunas = base.concat(d.meses.map((m) => ({ t: `Pagou em ${MES(m)}`, w: 11 })),
+        ...d.refs.map((r) => [{ t: `Fatura ${MES(r)}`, w: 14, tipo: "moeda" }, { t: `Vencimento ${MES(r)}`, w: 13 }, { t: `Situação ${MES(r)}`, w: 12 }]),
+        [{ t: "Débito vencido", w: 16, tipo: "moeda" }]);
+      linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.c, x.k, x.u, x.z,
+        ...d.meses.map((m) => (!d.lidos.includes(m) ? "sem arquivo" : x.pagou(m) ? "sim" : "não")),
+        ...x.det.flatMap((f) => (f.st === "sem" ? [null, "", "sem fatura"] : [f.v, dmA(f.venc), ST[f.st]])), x.v]);
+    } else {
+      colunas = base.concat([{ t: "Pagamentos", w: 12, tipo: "inteiro" }, { t: "Arrecadado no mês", w: 18, tipo: "moeda" }]);
+      linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.c, x.k, x.u, x.z, x.q || 0, x.v]);
+    }
+    const nome = `Top30_${np ? "Inadimplentes" : "Pagantes"}_${o.sup}_${o.ym}.xlsx`;
+    X.baixar(nome, [{ nome: np ? "Inadimplentes" : "Pagantes", colunas, linhas }]);
+  }
+
   // último dia útil com dados no mês de comparação, no mesmo número de dias úteis
   function ultimoDiaUtil(M, f, ym, du) {
     const d = M.diario(f, ym), ds = Object.keys(d).filter((k) => d[k].du <= du).sort();
