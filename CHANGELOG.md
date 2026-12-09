@@ -11,6 +11,13 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.10.2 — 09/12/2026
+- One Page Arrecadação: o PDF cabe em uma página A4.
+  - Quando o mês chega na última semana (ou está fechado), só essa semana fica com os dias abertos no PDF, e o gráfico fica mais alto.
+  - No meio do mês, a semana vigente e a anterior continuam abertas; as mais antigas fecham se não couber.
+  - No papel, a semana e as datas ficam na mesma linha, e a carteira fica ao lado do nome no Top 5.
+  - Só reduz o tamanho se ainda não couber. A tela não muda.
+
 ## 3.10.1 — 09/12/2026
 - Lista Top 30: nova coluna **Economias** (Eco_total da Base_Mat), também no Excel.
 - Lista Top 30: valores abreviados em **mil / Mi** (o valor completo aparece ao passar o mouse; no Excel vai o valor
