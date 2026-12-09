@@ -461,6 +461,28 @@ body.modo-pendente .filtros { display:none; }
 .op-st-vencida { color:var(--pitanga-texto) !important; font-weight:700; }
 .op-st-paga { color:#13863F !important; }
 .op-deb { color:var(--azul-mar-sombra); white-space:nowrap; }
+/* tratativas */
+.op-li-trat { cursor:pointer; }
+.op-li-trat:hover { background:#F7F8FC; }
+.op-v-st { display:flex; flex-direction:column; align-items:flex-end; gap:2px; }
+.op-trat { display:inline-block; font-size:8.5px; font-weight:700; padding:1px 7px; border-radius:6px; white-space:nowrap; }
+.op-trat.pend { background:#EEF0F4; color:#6B7385; }
+.op-trat.em { background:#FFEBD2; color:#A85400; }
+.op-trat-b { border:0; background:none; padding:0; cursor:pointer; }
+.op-lista .op-trat { font-size:10.5px; padding:2px 8px; }
+.op-trat-dlg { width:min(720px, 94vw); }
+.op-trat-dlg .op-dlg-b .op-trat { font-size:11px; padding:3px 9px; }
+.op-trat-c { padding:14px 20px; }
+.op-trat-l { display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:700; color:var(--cinza-4); }
+.op-trat-l textarea { font:13px Arial, sans-serif; padding:9px 10px; border:1px solid #C9CEEA; border-radius:8px; resize:vertical; }
+.op-trat-l textarea:focus { outline:2px solid var(--azul-mar); border-color:transparent; }
+.op-trat-a { display:flex; align-items:center; gap:12px; margin:8px 0 14px; }
+.op-trat-msg { font-size:11.5px; color:#13863F; } .op-trat-msg.erro { color:var(--pitanga-texto); }
+.op-trat-c h3 { font-size:12.5px; color:var(--azul-mar); margin:6px 0; }
+.op-trat-h { list-style:none; margin:0; padding:0; }
+.op-trat-h li { border-left:3px solid #FFB766; padding:5px 10px; margin-bottom:8px; background:#FFF8EF; }
+.op-trat-h time { font-size:10.5px; color:var(--cinza-3); font-weight:700; }
+.op-trat-h p { margin:2px 0 0; font-size:12.5px; white-space:pre-wrap; }
 .op-fonte { margin-top:8px; font-size:8px; color:var(--cinza-2); line-height:1.35; }
 @page onepage { size:A4 portrait; margin:6mm; }
 @media print {
@@ -500,3 +522,4 @@ body.op-medindo .op-sem small { display:inline; margin-left:8px; }
 body.op-medindo .op-sem td { padding:3px 8px; }
 body.op-medindo .op-n small { display:inline; margin-left:6px; }
 body.op-medindo .op-top li { padding:2px 0; }
+.op-trat-a .btn-op { margin-left:0; } .btn-op:disabled { opacity:.45; cursor:not-allowed; }

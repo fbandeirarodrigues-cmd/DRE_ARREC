@@ -83,7 +83,7 @@
       const np = CL.naoPagantes(C.res, sup, ym, ctx.hoje, 5);
       topN = np.faltam.length ? `<li class="op-vazio">Falta a Fatura de ciclo ${np.faltam.map((r) => r.slice(5) + "-" + r.slice(0, 4)).join(" e ")} na pasta HTML_ANL_PG › Faturamento.</li>` : "";
       if (np.faltamArr.length) topN += `<li class="op-vazio op-aviso">⚠ Falta o Acomp. de Arrecadação de ${np.faltamArr.map(mesAbrev).join(" e ")}: sem ele não dá para saber quem pagou.</li>`;
-      topN += np.lista.length ? np.lista.map((x, i) => `<li><span class="op-n">${i + 1}. ${esc(x.n)}<small>${esc(x.c)} · venc. ${Object.values(x.f).map((v) => dm(v[1])).join(" e ")}</small></span><b>${mil(x.v)}</b></li>`).join("")
+      topN += np.lista.length ? np.lista.map((x, i) => `<li class="op-li-trat" data-l="${x.l}" title="Clique para ver ou registrar a tratativa"><span class="op-n">${i + 1}. ${esc(x.n)}<small>${esc(x.c)} · venc. ${Object.values(x.f).map((v) => dm(v[1])).join(" e ")}</small></span><span class="op-v-st"><b>${mil(x.v)}</b>${chipTrat(x.l)}</span></li>`).join("")
         : np.faltam.length === 2 ? "" : `<li class="op-vazio">Nenhum cliente das carteiras com fatura vencida e sem pagamento.</li>`;
       const av = C.res.avisos || [], ehFat = (x) => /fatura|ciclo/i.test(x);
       const liAv = (L) => L.map((x) => `<li class="op-vazio op-aviso">⚠ Arquivo ignorado: ${esc(x)}</li>`).join("");
@@ -133,7 +133,9 @@
         </div>
         <footer class="op-fonte">${fonte}</footer>
       </article>
-      <dialog class="op-dlg no-print" id="opDlg" aria-label="Lista detalhada"></dialog>`;
+      <dialog class="op-dlg no-print" id="opDlg" aria-label="Lista detalhada"></dialog>
+      <dialog class="op-dlg op-trat-dlg no-print" id="opTrat" aria-label="Tratativa do cliente"></dialog>`;
+    carregarTrat().then((mudou) => { if (mudou) pintarTrat(el); });
 
     el.querySelector(".op-controles").onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
@@ -148,6 +150,12 @@
       if (g.classList.contains("aberta")) abertas.add(n); else abertas.delete(n);
     };
     el.querySelector(".op-tops").onclick = (e) => {
+      const li = e.target.closest(".op-li-trat");
+      if (li) {
+        const it = CL.naoPagantes(C.res, sup, ym, ctx.hoje, 30).lista.find((x) => String(x.l) === li.dataset.l);
+        if (it) abrirTratativa(el.querySelector("#opTrat"), it, sup, () => pintarTrat(el));
+        return;
+      }
       const b = e.target.closest(".op-mais"); if (!b) return;
       abrirLista(el.querySelector("#opDlg"), b.dataset.lista, { C, CL, sup, ym, hoje: ctx.hoje, parcial, dataRef, refsNp });
     };
@@ -217,12 +225,12 @@
       : `<span class="op-f-v" title="${esc("R$ " + N2.format(f.v))}">${esc(ab(f.v))}</span><small class="op-st-${f.st}">${ST[f.st]}${f.venc ? " · " + dm(f.venc) : ""}</small>`;
     const lig = (l) => `<button type="button" class="op-lig" data-lig="${l}" title="Clique para copiar o número da ligação">${l}</button>`;
     const cab = np
-      ? `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th>${d.refs.map((r) => `<th class="n">Fatura ${r.slice(5)}/${r.slice(2, 4)}</th>`).join("")}<th class="n">Débito vencido</th></tr>`
+      ? `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th>${d.refs.map((r) => `<th class="n">Fatura ${r.slice(5)}/${r.slice(2, 4)}</th>`).join("")}<th class="n">Débito vencido</th><th>Tratativa</th></tr>`
       : `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th class="n">Pagamentos</th><th class="n">Arrecadado no mês</th></tr>`;
     const linhas = d.lista.map((x, i) => `<tr><td class="op-i">${i + 1}</td>
         <td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c !== "-" ? x.c : "sem carteira", x.u].filter(Boolean).join(" · "))}</small></td>
         <td class="n">${eco(x.e)}</td><td>${lig(x.l)}</td><td class="op-loc">${esc(x.z || "—")}</td>
-        ${np ? `<td class="op-chips">${d.meses.map((m) => chip(m, x)).join("")}</td>${x.det.map((f) => `<td class="n">${fat(f)}</td>`).join("")}<td class="n"><b class="op-deb" title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>`
+        ${np ? `<td class="op-chips">${d.meses.map((m) => chip(m, x)).join("")}</td>${x.det.map((f) => `<td class="n">${fat(f)}</td>`).join("")}<td class="n"><b class="op-deb" title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td><td><button type="button" class="op-trat-b" data-trat="${x.l}" title="Ver ou registrar a tratativa">${chipTrat(x.l)}</button></td>`
           : `<td class="n">${N0.format(x.q || 0)}</td><td class="n"><b title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>`}</tr>`).join("");
     dlg.innerHTML = `<div class="op-dlg-c">
         <div class="op-dlg-t"><div><h2>${esc(titulo)} · ${esc(o.sup.charAt(0) + o.sup.slice(1).toLowerCase())}</h2><p>${esc(sub)}</p></div>
@@ -234,6 +242,10 @@
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.acao === "fechar") dlg.close();
       else if (b.dataset.acao === "xlsx") baixarLista(tipo, d, o);
+      else if (b.dataset.trat) {
+        const it = d.lista.find((x) => String(x.l) === b.dataset.trat);
+        if (it) abrirTratativa(document.getElementById("opTrat"), it, o.sup, () => { b.innerHTML = chipTrat(it.l); pintarTrat(document.getElementById("abaOne")); });
+      }
       else if (b.dataset.lig) {
         const ok = await copiar(b.dataset.lig);
         b.classList.add(ok ? "copiado" : "erro"); const t0 = b.textContent; b.textContent = ok ? "✓ copiado" : "não copiou";
@@ -241,6 +253,67 @@
       }
     };
     dlg.showModal();
+  }
+
+  // ---------------- tratativas (gravadas em "tratativas_clientes.json" na pasta conectada) ----------------
+  const ARQ_TRAT = "tratativas_clientes.json";
+  let TRAT = {}, tratLido = false;
+  const pastaTrat = () => (!raiz.__BASE_EMBUTIDA && raiz.PastaPainel && raiz.PastaPainel.pastaAtual ? raiz.PastaPainel : null);
+  async function carregarTrat() {
+    const P = pastaTrat(); if (!P || tratLido) return false;
+    try { TRAT = (await P.lerJson(ARQ_TRAT)) || {}; tratLido = true; return true; } catch (e) { return false; }
+  }
+  const histTrat = (l) => (TRAT[l] && TRAT[l].hist) || [];
+  function chipTrat(l) {
+    if (raiz.__BASE_EMBUTIDA) return "";
+    const h = histTrat(l);
+    return h.length ? `<span class="op-trat em">Em andamento</span>` : `<span class="op-trat pend">Pendente</span>`;
+  }
+  function pintarTrat(el) {
+    if (!el) return;
+    el.querySelectorAll(".op-li-trat").forEach((li) => { const c = li.querySelector(".op-trat"); if (c) c.outerHTML = chipTrat(li.dataset.l); });
+  }
+  const dataHora = (iso) => { const d = new Date(iso); const p = (n) => String(n).padStart(2, "0"); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+  function abrirTratativa(dlg, x, sup, aoSalvar) {
+    if (!dlg) return;
+    const P = pastaTrat();
+    const desenha = (msg) => {
+      const h = histTrat(x.l).slice().reverse();
+      dlg.innerHTML = `<div class="op-dlg-c">
+        <div class="op-dlg-t"><div><h2>${esc(x.n || "—")}</h2>
+          <p>Ligação <b>${x.l}</b> · ${esc(x.c || "")} · débito vencido <b>${esc(ab(x.v))}</b>${x.det ? " · venc. " + x.det.filter((f) => f.st === "vencida").map((f) => dm(f.venc)).join(" e ") : ""}</p></div>
+          <div class="op-dlg-b">${chipTrat(x.l)}<button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
+        <div class="op-dlg-s op-trat-c">
+          <label class="op-trat-l">Nova tratativa<textarea id="opTratTxt" rows="4" placeholder="Ex.: liguei para o financeiro, prometeram pagar até 15/12."></textarea></label>
+          <div class="op-trat-a"><button type="button" class="btn-op" data-acao="salvar" ${P ? "" : "disabled"}>Salvar tratativa</button>
+            <span class="op-trat-msg ${msg && msg.erro ? "erro" : ""}">${msg ? esc(msg.txt) : P ? "" : "Conecte a pasta HOST_BASES para registrar tratativas."}</span></div>
+          <h3>Histórico</h3>
+          ${h.length ? `<ol class="op-trat-h">${h.map((r) => `<li><time>${dataHora(r.em)}</time><p>${esc(r.txt)}</p></li>`).join("")}</ol>` : `<p class="op-vazio">Nenhuma tratativa registrada ainda.</p>`}
+        </div>
+        <p class="op-dlg-r">As tratativas ficam gravadas no arquivo "${ARQ_TRAT}", na pasta HOST_BASES (compartilhada no OneDrive).</p></div>`;
+    };
+    desenha();
+    dlg.onclick = async (e) => {
+      if (e.target === dlg) { dlg.close(); return; }
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.acao === "fechar") { dlg.close(); return; }
+      if (b.dataset.acao !== "salvar" || !P) return;
+      const txt = (dlg.querySelector("#opTratTxt").value || "").trim();
+      if (!txt) { desenha({ txt: "Escreva a tratativa antes de salvar.", erro: true }); return; }
+      b.disabled = true;
+      try {
+        const novo = await P.atualizarJson(ARQ_TRAT, (d) => {
+          const k = String(x.l);
+          d[k] = d[k] || { nome: x.n, diretoria: sup, hist: [] };
+          d[k].hist.push({ em: new Date().toISOString(), txt });
+        });
+        if (!novo) { desenha({ txt: "Não foi possível gravar na pasta.", erro: true }); return; }
+        TRAT = novo; tratLido = true;
+        desenha({ txt: "Tratativa salva." });
+        if (aoSalvar) aoSalvar();
+      } catch (err) { desenha({ txt: "Erro ao gravar: " + (err && err.message ? err.message : err), erro: true }); }
+    };
+    if (!dlg.open) dlg.showModal();
   }
 
   async function copiar(txt) {

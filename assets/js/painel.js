@@ -87,6 +87,7 @@
 
   // ---------------- pasta e arquivo ----------------
   const pasta = window.criaPastaConectada({ escopo: "dre_arrec", extensoes: [".xlsx", ".xlsm", ".csv"] });
+  window.PastaPainel = pasta; // usada pelo One Page para gravar as tratativas na pasta
   pasta.aoAvisar = (t, e) => avisar(t, e);
 
   async function arquivoDe(c) {
