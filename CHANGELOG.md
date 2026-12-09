@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.11.3 — 09/12/2026
+- One Page Arrecadação: a faixa da comparação volta a citar os dias úteis comparados: "01 a 09/Dez vs 01 a 11/Nov (7 dias úteis)".
+
 ## 3.11.2 — 09/12/2026
 - One Page Arrecadação: faixa da comparação com o mês escrito, ex.: "01 a 09/Dez vs 01 a 11/Nov". No mês fechado: "Outubro vs Setembro (mês fechado)".
 

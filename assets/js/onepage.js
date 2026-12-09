@@ -67,7 +67,7 @@
     const cp = M.comparavel(f, ym, ymAnt), A = cp.atual, B = cp.comp;
     // mês sempre escrito: "01 a 09/Dez vs 01 a 11/Nov"
     const dMes = (d) => `${d.slice(8, 10)}/${MESES_L[+d.slice(5, 7) - 1].slice(0, 3)}`;
-    const faixa = parcial ? `01 a ${dMes(c.data)} vs 01 a ${dMes(ultimoDiaUtil(M, f, ymAnt, A.du))}` : `${MESES_L[+ym.slice(5, 7) - 1]} vs ${MESES_L[+ymAnt.slice(5, 7) - 1]} (mês fechado)`;
+    const faixa = parcial ? `01 a ${dMes(c.data)} vs 01 a ${dMes(ultimoDiaUtil(M, f, ymAnt, A.du))} (${A.du} dias úteis)` : `${MESES_L[+ym.slice(5, 7) - 1]} vs ${MESES_L[+ymAnt.slice(5, 7) - 1]} (mês fechado)`;
     const comp = [["Arrecadação", mi(A.arr), mi(B.arr), A.arr, B.arr], ["Pagantes", N0.format(A.cli), N0.format(B.cli), A.cli, B.cli],
       ["Faturas", N0.format(A.fat), N0.format(B.fat), A.fat, B.fat], ["Economias", N0.format(A.eco), N0.format(B.eco), A.eco, B.eco]]
       .map(([n, a, b, va, vb]) => `<div class="op-cmp"><div class="op-rot">${n}</div><div class="op-cmp-v">${a}</div>
@@ -98,7 +98,7 @@
 
     const fonte = [
       `Fonte: ${esc(M.meta.arquivo || "planilha de arrecadação")}${M.meta.modificado ? ` (salva em ${new Date(M.meta.modificado).toLocaleDateString("pt-BR")})` : ""}, corte ${dm(c.data)}/${c.data.slice(2, 4)}.`,
-      parcial ? `Comparação: ${faixa} (${A.du} dias úteis).` : "",
+      parcial ? `Comparação: ${faixa}.` : "",
       C.res ? `Pagantes: Acomp. de Arrecadação de ${mesAbrev(ym)} (pagamentos quitados com crédito no mês). Inadimplentes: carteiras 1. Empresarial, 3. Público, 5. MCMV e 7. Privado, faturas das referências ${refsNp} vencidas até ${dm(somaDia(ctx.hoje, -1))} e ainda sem pagamento dessas referências no Acomp. de Arrecadação (débito em aberto hoje).` : "",
     ].filter(Boolean).join(" ");
 
