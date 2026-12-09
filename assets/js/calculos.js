@@ -150,9 +150,26 @@
       const c = corte(f.sup);
       const m = { ym, arr: 0, fat: 0, cli: 0, eco: 0, nfc: 0, nfa: 0, parc: 0, ant: 0, dentro: 0, recup: 0,
         venc: 0, vfat: 0, vcli: 0, veco: 0, desc: 0, rep: 0, temRep: !!(base.REP && base.REP.linhas), temDados: false };
+      const porBloco = {}; let ultData = null;
       for (const r of ARREC) {
         if (r.ym !== ym || !passa(r, f) || r.data > c.data || r.du > lim) continue;
         m.arr += f.reaj ? r.v[1] : r.v[0]; m.fat += r.v[2]; m.cli += r.v[3]; m.eco += r.v[4]; m.temDados = true;
+        if (r.extra) porBloco[r.extra] = (porBloco[r.extra] || 0) + r.v[0];
+        if (!ultData || r.data > ultData) ultData = r.data;
+      }
+      // Repasse (mesma regra da aba do mês, ex. "Dezembro-26"): repasse do bloco × MIN(1, N ÷ maior dia útil do repasse no mês)
+      // × participação do recorte na arrecadação do bloco com dia útil ≤ N. Na planilha, N conta os dias corridos
+      // do mês até a data de corte (ex.: 9 em 09/12), e não os dias úteis. Entra negativo.
+      if (m.temRep && base.ARREC.totBloco && ultData) {
+        const N = +ultData.slice(8, 10);
+        const maxDu = base.REP.maxDu[ym], frac = maxDu ? Math.min(1, N / maxDu) : 0;
+        for (const [k, valor] of Object.entries(base.REP.linhas)) {
+          const [kym, bloco] = k.split("|");
+          if (kym !== ym || !porBloco[bloco]) continue;
+          let den = 0;
+          for (const [kt, v] of Object.entries(base.ARREC.totBloco)) { const p = kt.split("|"); if (p[0] === ym && p[2] === bloco && +p[1] >= 1 && +p[1] <= N) den += v; }
+          if (den) m.rep -= valor * frac * (porBloco[bloco] / den);
+        }
       }
       for (const r of NOTA) {
         if (r.ym !== ym || !passa(r, f) || r.du > lim) continue;

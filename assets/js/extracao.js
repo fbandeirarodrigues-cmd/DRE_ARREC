@@ -20,7 +20,8 @@
   const ABAS = {
     ARREC: { // diário: data de crédito ajustada
       aba: "ARREC", sup: 1, emp: 7, dia: 15, du: 14,
-      dims: { car: 2, cur: 3 }, val: [8, 9, 10, 11, 12], // arrecadado, reajuste, faturas, clientes, economias
+      dims: { car: 2, cur: 3, bloco: 4 }, val: [8, 9, 10, 11, 12], // arrecadado, reajuste, faturas, clientes, economias
+      totBloco: true, // total da empresa por mês|dia útil|bloco (todas as diretorias), para ratear o repasse
     },
     NOTA: {
       aba: "Arrec_Nota", sup: 1, emp: 7, mes: 12, du: 13,
@@ -46,8 +47,13 @@
     const linhas = Object.create(null), nomes = Object.create(null);
     const dimCols = Object.values(e.dims);
     let ignoradas = 0;
+    const tot = e.totBloco ? Object.create(null) : null;
     await X.lerAba(zip, e.aba, sst, (c, n) => {
       if (n === 1) return; // cabeçalho
+      if (tot && up(c[e.emp]) === EMPRESA) {
+        const d = X.serialParaData(c[e.dia]);
+        if (d) { const k = d.slice(0, 7) + "|" + (num(c[e.du]) || 0) + "|" + up(c[e.dims.bloco]); tot[k] = (tot[k] || 0) + num(c[e.val[0]]); }
+      }
       const sup = up(c[e.sup]);
       if (!DIRETORIAS.includes(sup)) return;
       if (up(c[e.emp]) !== EMPRESA) { ignoradas++; return; }
@@ -65,7 +71,7 @@
       if (!a) a = linhas[chave] = new Array(e.val.length).fill(0);
       for (let i = 0; i < e.val.length; i++) a[i] += num(c[e.val[i]]);
     }, aoProgresso, 20);
-    return { linhas, nomes, ignoradas };
+    return tot ? { linhas, nomes, ignoradas, totBloco: tot } : { linhas, nomes, ignoradas };
   }
 
   const ALIAS_SUP = { LAGOS: "INTERIOR" };
@@ -98,13 +104,30 @@
     return { dias };
   }
 
-  const TAREFAS = ["ARREC", "CLUSTER", "NOTA", "VENC", "DESC", "ORC", "CAL"];
+  // Repasse (aba Repasse): F=valor, V=Bloco_Padrao, W=Empresa_Padrao, X=Ano_Mes, Y=Dia_Util.
+  // Guarda o total da empresa por "mês|bloco" e o maior dia útil com repasse em cada mês (de qualquer empresa).
+  async function extrairRepasse(zip, sst, aoProgresso) {
+    const linhas = Object.create(null), maxDu = Object.create(null);
+    await X.lerAba(zip, "Repasse", sst, (c, n) => {
+      if (n === 1) return;
+      const ym = mes(c[23]); if (!ym) return;
+      const du = num(c[24]); if (du > (maxDu[ym] || 0)) maxDu[ym] = du;
+      if (up(c[22]) !== EMPRESA) return;
+      const k = ym + "|" + up(c[21]);
+      linhas[k] = (linhas[k] || 0) + num(c[5]);
+    }, aoProgresso, 26);
+    return { linhas, maxDu };
+  }
+
+  const TAREFAS = ["ARREC", "CLUSTER", "NOTA", "VENC", "DESC", "ORC", "CAL", "REP"];
+  const OPCIONAIS = ["REP"]; // abas que planilhas antigas não têm
 
   async function executarTarefa(blob, tarefa, aoProgresso) {
     const zip = await X.abrir(blob);
     const sst = await X.lerTextosCompartilhados(zip);
     if (tarefa === "ORC") return extrairOrcamento(zip, sst, aoProgresso);
     if (tarefa === "CAL") return extrairCalendario(zip, sst, aoProgresso);
+    if (tarefa === "REP") return extrairRepasse(zip, sst, aoProgresso);
     return extrairFatos(zip, sst, tarefa, aoProgresso);
   }
 
@@ -112,11 +135,12 @@
   async function pesos(blob) {
     const zip = await X.abrir(blob);
     const abas = await X.mapaAbas(zip);
-    const nomeAba = { ORC: "ARQUIVO", CAL: "Dia.Util" };
+    const nomeAba = { ORC: "ARQUIVO", CAL: "Dia.Util", REP: "Repasse" };
     const out = {};
     for (const t of TAREFAS) {
       const aba = nomeAba[t] || ABAS[t].aba;
       const parte = abas.get(aba);
+      if (!parte && OPCIONAIS.includes(t)) continue;
       if (!parte) throw new Error(`A planilha não tem a aba "${aba}". Confira se é o arquivo de Arrecadação Diária.`);
       out[t] = zip.entradas.get(parte).tamComp;
     }

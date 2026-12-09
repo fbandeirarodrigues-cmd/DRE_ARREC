@@ -275,20 +275,16 @@ body.modo-pendente .filtros { display:none; }
 /* KPIs: 5 cards, os complementares juntos */
 .kpis { grid-template-columns:1.3fr 1.05fr 1.1fr 1fr 1.1fr 1fr; }
 /* card do realizado em destaque suave */
-.kpi.real-destaque { background:linear-gradient(180deg, #F1F4FE 0%, #E8EDFC 100%); border-color:#D5DDF7; border-left-color:var(--azul-mar); }
-.kpi-lin { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:11.5px; color:var(--cinza-3); font-variant-numeric:tabular-nums; }
-.kpi-lin b { color:var(--cinza-4); white-space:nowrap; }
-.kpi-lin.forte { margin:4px 0 1px; }
-.kpi-lin.forte b.val { margin:0; font-size:23px; }
-.kpi.real-destaque .kpi-lin:not(.forte) { padding-bottom:5px; margin-bottom:4px; border-bottom:1px dashed #C9D2F0; }
-.kpi.rep-desc .kpi-lin { font-size:12px; padding:5px 0; border-bottom:1px dashed var(--cinza-1); }
-.kpi.rep-desc .kpi-lin span:last-child { font-weight:700; font-size:16px; white-space:nowrap; }
+.kpi.real-destaque { background:#F2FBF9; border-color:#CDEBE5; border-left-color:var(--azul-mar); }
+.kpi-rot2 { font-size:11px; color:var(--cinza-3); margin-top:5px; }
+.kpi-rot2 + .val { margin-top:0; }
 .kpi .vneg { color:var(--pitanga-texto); }
 .kpi .sem { color:var(--cinza-2); font-weight:400; }
-.kpi.rep-desc .det { margin-top:5px; }
-.kpi-sub { display:grid; grid-template-columns:1fr auto; gap:0 8px; margin-top:7px; padding-top:6px; border-top:1px dashed var(--cinza-1); font-size:11px; color:var(--cinza-3); }
-.kpi-sub b { font-size:15px; color:var(--azul-mar-sombra); text-align:right; font-variant-numeric:tabular-nums; }
-.kpi-sub small { grid-column:1 / -1; font-size:10.5px; }
+/* indicador secundário: mesmo alinhamento à esquerda do número principal, um pouco menor */
+.kpi-sub { margin-top:7px; padding-top:6px; border-top:1px dashed var(--cinza-1); font-size:11px; color:var(--cinza-3); }
+.kpi-sub > span { display:block; font-size:10px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; }
+.kpi-sub b { display:block; font-size:17px; font-weight:800; color:var(--azul-mar-sombra); margin:2px 0 1px; font-variant-numeric:tabular-nums; }
+.kpi-sub small { display:block; font-size:11px; }
 .kpi.duplo { display:grid; grid-template-columns:1fr 1fr; gap:0; }
 .kpi.duplo > div { min-width:0; }
 .kpi.duplo > div + div { border-left:1px solid var(--cinza-1); padding-left:14px; margin-left:4px; }

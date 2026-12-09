@@ -6,7 +6,7 @@
 (function (raiz) {
   "use strict";
 
-  const VERSAO_EXTRACAO = 4; // mude quando as regras de extração mudarem (invalida o cache)
+  const VERSAO_EXTRACAO = 5; // mude quando as regras de extração mudarem (invalida o cache)
   const DB = "dre_arrec_cache", LOJA = "bases";
 
   // ---------- escolha do arquivo ----------
@@ -73,8 +73,8 @@
   }
 
   async function lerArquivo(f, aoProgresso) {
-    const T = raiz.Extracao.TAREFAS;
     const pesos = await raiz.Extracao.pesos(f);
+    const T = Object.keys(pesos); // abas opcionais que não existem ficam de fora
     const total = Object.values(pesos).reduce((a, b) => a + b, 0);
     const lidos = Object.fromEntries(T.map((t) => [t, 0]));
     const informa = () => aoProgresso && aoProgresso(Object.values(lidos).reduce((a, b) => a + b, 0) / total);

@@ -582,20 +582,19 @@
     const negMoeda = (v) => !ok(v) || Math.abs(v) < 1 ? `<span class="sem">—</span>` : `<span class="${v < 0 ? "vneg" : ""}">${v < 0 ? "−" : ""}${moeda(Math.abs(v))}</span>`;
     const ateData = m.parcial ? " até a data" : "";
     const liq = m.arr + (m.desc || 0) + (m.rep || 0);
-    const linha = (r, v, cls = "") => `<div class="kpi-lin ${cls}"><span>${r}</span>${v}</div>`;
     const html = [
-      // 1. realizado: comercial em destaque, líquida embaixo, % vs RF
+      // 1. realizado: comercial em destaque, líquida embaixo, % vs RF (números alinhados à esquerda, como nos outros cards)
       `<div class="kpi real-destaque"><div class="rot">Realizado</div>
-        ${linha("Comercial (C)", `<b class="val">${moeda(m.arr)}</b>`, "forte")}
-        ${linha("Líquida (L)", `<b>${moeda(liq)}</b>`)}
-        <div class="det">${temOrc
-          ? `<span class="cl" title="C = arrecadação comercial (bruta) · L = arrecadação líquida (comercial + desconto + repasse), ambas comparadas com o ${F.rf}${ateData}">C: ${sinal(at - 1)} <i>|</i> L: ${sinal(liq / ref - 1)}</span> vs ${F.rf}${ateData}`
-          : semOrc}</div></div>`,
+        <div class="kpi-rot2">Comercial (C)</div><div class="val">${moeda(m.arr)}</div>
+        <div class="kpi-sub"><span>Líquida (L)</span><b>${moeda(liq)}</b>
+        <small>${temOrc
+          ? `<span class="cl" title="C = arrecadação comercial (bruta) · L = arrecadação líquida (comercial − desconto − repasse), ambas comparadas com o ${F.rf}${ateData}">C: ${sinal(at - 1)} <i>|</i> L: ${sinal(liq / ref - 1)}</span> vs ${F.rf}${ateData}`
+          : semOrc}</small></div></div>`,
       // 2. repasse e desconto
       `<div class="kpi rep-desc"><div class="rot">Repasse e desconto</div>
-        ${linha("Repasse", negMoeda(m.rep))}
-        ${linha("Desconto", negMoeda(m.desc))}
-        <div class="det">Total: ${negMoeda((m.rep || 0) + (m.desc || 0))}${ateData}${m.temRep === false ? ` <span class="sem" title="A planilha de arrecadação ainda não trouxe o repasse">· sem repasse na base</span>` : ""}</div></div>`,
+        <div class="kpi-rot2">Repasse</div><div class="val">${negMoeda(m.rep)}</div>
+        <div class="kpi-sub"><span>Desconto</span><b>${negMoeda(m.desc)}</b>
+        <small>Total: ${negMoeda((m.rep || 0) + (m.desc || 0))}${ateData}${m.temRep === false ? ` <span class="sem" title="A planilha de arrecadação ainda não tem a aba Repasse">· sem repasse na base</span>` : ""}</small></div></div>`,
       // 3. RF com o atingimento embaixo
       `<div class="kpi ${temOrc ? (at >= 1 ? "bom" : "ruim") : ""}"><div class="rot">${F.rf || "Orçamento"}</div>
         <div class="val">${temOrc ? moeda(orc.total) : "—"}</div>
