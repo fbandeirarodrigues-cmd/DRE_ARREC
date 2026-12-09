@@ -11,6 +11,13 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.12.0 — 09/12/2026
+- One Page Arrecadação: tratativas dos maiores inadimplentes.
+  - No Top 5, cada cliente mostra o status: Pendente (cinza, sem tratativa) ou Em andamento (laranja, com tratativa escrita).
+  - Clique no cliente (ou na coluna Tratativa do Top 30) para registrar a tratativa. O histórico fica com data e hora, do mais novo para o mais antigo.
+  - As tratativas são gravadas em "tratativas_clientes.json" na pasta conectada (HOST_BASES), nunca no repositório.
+  - No HTML independente, ou sem a pasta conectada, não dá para registrar.
+
 ## 3.11.3 — 09/12/2026
 - One Page Arrecadação: a faixa da comparação volta a citar os dias úteis comparados: "01 a 09/Dez vs 01 a 11/Nov (7 dias úteis)".
 
