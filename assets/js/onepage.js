@@ -30,6 +30,7 @@
   // ctx: { modelo, f, ym, rf, orcRef(f, rf, ym), clientes: { res, estado, msg, frac }, sups, meses, aoMudar(k, v), hoje }
   function render(el, ctx) {
     const { modelo: M, f, ym, rf } = ctx, sup = f.sup, c = M.corte(sup);
+    mesTrat = ym; // status da tratativa: só conta o que foi registrado no mês em análise
     const m = M.mensal(f, ym), parcial = m.parcial && ym === c.ym;
     const dataRef = parcial ? c.data : ultimoDia(ym);
     const o = ctx.orcRef(f, rf, ym), temOrc = M.orcamentoDisponivel(f) && rf && o.total != null;
@@ -284,6 +285,10 @@
     try { TRAT = (await P.lerJson(ARQ_TRAT)) || {}; tratLido = true; return true; } catch (e) { return false; }
   }
   const histTrat = (l) => (TRAT[l] && TRAT[l].hist) || [];
+  // mês em análise (filtro "Mês"): "Em andamento" só com tratativa registrada nesse mês; senão volta a "Pendente"
+  let mesTrat = null;
+  const mesLocal = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+  const histMes = (l) => histTrat(l).filter((r) => !mesTrat || mesLocal(r.em) === mesTrat);
   // HTML independente: as tratativas vêm embutidas no arquivo e só podem ser lidas
   const somenteLeitura = () => !!raiz.__BASE_EMBUTIDA;
   // lê da pasta na hora (para levar a versão mais nova ao gerar o HTML independente)
@@ -298,12 +303,13 @@
     const h = histTrat(l);
     if (!h.length) return ["Pendente", "", ""];
     const novas = h.slice().reverse();
-    return ["Em andamento", dataHora(novas[0].em), novas.map((r) => `${dataHora(r.em)} – ${r.txt}`).join("\n")];
+    return [histMes(l).length ? "Em andamento" : "Pendente", dataHora(novas[0].em), novas.map((r) => `${dataHora(r.em)} – ${r.txt}`).join("\n")];
   }
   function chipTrat(l) {
     if (somenteLeitura() && !tratLido) return "";
-    const h = histTrat(l);
-    return h.length ? `<span class="op-trat em">Em andamento</span>` : `<span class="op-trat pend">Pendente</span>`;
+    const h = histTrat(l), hm = histMes(l), mes = mesTrat ? mesAbrev(mesTrat) : "";
+    const dica = !h.length ? "Nenhuma tratativa registrada" : `${hm.length} tratativa${hm.length === 1 ? "" : "s"} em ${mes} · ${h.length} no histórico`;
+    return hm.length ? `<span class="op-trat em" title="${esc(dica)}">Em andamento</span>` : `<span class="op-trat pend" title="${esc(dica)}">Pendente</span>`;
   }
   function pintarTrat(el) {
     if (!el) return;
@@ -323,8 +329,9 @@
           ${somenteLeitura() ? `<p class="op-trat-ro">🔒 Somente leitura: este arquivo mostra as tratativas registradas até ${esc(raiz.__BASE_EMBUTIDA.geradoEm || "a data em que foi gerado")}. Para registrar, use o painel com a pasta HOST_BASES conectada.</p>` : `<label class="op-trat-l">Nova tratativa<textarea id="opTratTxt" rows="4" placeholder="Ex.: liguei para o financeiro, prometeram pagar até 15/12."></textarea></label>
           <div class="op-trat-a"><button type="button" class="btn-op" data-acao="salvar" ${P ? "" : "disabled"}>Salvar tratativa</button>
             <span class="op-trat-msg ${msg && msg.erro ? "erro" : ""}">${msg ? esc(msg.txt) : P ? "" : "Conecte a pasta HOST_BASES para registrar tratativas."}</span></div>`}
-          <h3>Histórico</h3>
-          ${h.length ? `<ol class="op-trat-h">${h.map((r) => `<li><time>${dataHora(r.em)}</time><p>${esc(r.txt)}</p></li>`).join("")}</ol>` : `<p class="op-vazio">Nenhuma tratativa registrada ainda.</p>`}
+          <h3>Histórico (todos os meses)</h3>
+          ${mesTrat ? `<p class="op-trat-nota">O status de ${esc(mesAbrev(mesTrat))} considera só as tratativas registradas nesse mês (marcadas em laranja).</p>` : ""}
+          ${h.length ? `<ol class="op-trat-h">${h.map((r) => `<li class="${mesTrat && mesLocal(r.em) === mesTrat ? "mes" : ""}"><time>${dataHora(r.em)}</time><p>${esc(r.txt)}</p></li>`).join("")}</ol>` : `<p class="op-vazio">Nenhuma tratativa registrada ainda.</p>`}
         </div>
         <p class="op-dlg-r">${somenteLeitura() ? "Cópia das tratativas gravada no HTML independente no momento em que ele foi gerado." : `As tratativas ficam gravadas no arquivo "${ARQ_TRAT}", na pasta HOST_BASES (compartilhada no OneDrive).`}</p></div>`;
     };

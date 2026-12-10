@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.15.1 — 10/12/2026
+- Saldo vencido em vermelho na lista dos inadimplentes.
+- Tratativas por mês: "Em andamento" só quando há tratativa registrada no mês escolhido no filtro; sem registro no mês, o cliente volta a "Pendente". O histórico continua completo, com as tratativas do mês marcadas em laranja. O Excel segue a mesma regra no status.
+
 ## 3.15.0 — 10/12/2026
 - One Page Arrecadação: lista dos maiores inadimplentes ganha a coluna "Saldo vencido", lida do arquivo "Saldo de contas - Vencido DD.MM.xlsx" (HTML_ANL_PG › SDC - Att), com a quantidade de contas; multa e juros no tooltip. No Excel: saldo vencido, contas vencidas, multa e juros.
 - Popup da lista mais largo (até 1600 px), sem rolagem lateral.
