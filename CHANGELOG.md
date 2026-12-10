@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.13.2 — 10/12/2026
+- One Page Arrecadação: corrigido o gráfico que crescia e passava por cima da página ao trocar de aba do navegador ou redimensionar a janela.
+  - O redimensionamento automático do gráfico contava o zoom da tela duas vezes. Agora o tamanho é controlado pelo painel e refeito ao redimensionar, ao voltar para a aba e na impressão.
+
 ## 3.13.1 — 09/12/2026
 - Excel dos inadimplentes (Top 30 e Top 50): três colunas novas no fim, lidas da pasta na hora do download.
   - Status da tratativa.

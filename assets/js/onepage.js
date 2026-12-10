@@ -165,7 +165,7 @@
     const G = raiz.Graficos; if (!G) return;
     const dias = sem.flatMap((s) => s.dias.filter((d) => !d.futuro));
     const r = dias.map((d) => d.real / 1e6), p = dias.map((d) => (temOrc ? d.orc / 1e6 : null));
-    G.desenhar("gOnePage", {
+    const ch = G.desenhar("gOnePage", {
       data: { labels: dias.map((d) => dmAbrev(d.data)), datasets: [
         G.linha("Realizado", r, G.COR.real, { tension: 0, order: 1, pointRadius: 3 }),
         G.barra(`Orçado ${rf || ""}`, p, "#C9CEDD", { order: 2 })] },
@@ -174,11 +174,28 @@
       options: {
         // a página tem zoom na tela do PC: desenha o gráfico com mais pixels para não ficar borrado (e nítido no PDF)
         devicePixelRatio: Math.max(2, (window.devicePixelRatio || 1) * (parseFloat(getComputedStyle(el.querySelector(".op-pagina")).zoom) || 1)),
+        // tamanho controlado aqui (a página tem zoom na tela: o redimensionamento automático contaria o zoom duas vezes)
+        responsive: false,
         maintainAspectRatio: false, animation: false, layout: { padding: { top: dias.length > 12 ? 40 : 26 } }, interaction: { mode: "index", intersect: false },
         plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11, family: FONTE_G } } }, tooltip: { callbacks: { label: (x) => `${x.dataset.label}: R$ ${N2.format(x.parsed.y)} Mi` } } },
         scales: { y: { display: false, beginAtZero: true, grace: "12%" }, x: { grid: { display: false }, ticks: { font: { size: 10, family: FONTE_G }, maxRotation: 45, minRotation: 45 } } },
       },
     });
+    void ch; ajustarGrafico();
+  }
+  // Tamanho do gráfico = tamanho do quadro (em px sem o zoom da tela). Refeito ao redimensionar, trocar de aba e imprimir.
+  function ajustarGrafico() {
+    const C = raiz.Chart, ch = C && C.getChart ? C.getChart("gOnePage") : null;
+    if (!ch) return;
+    const q = ch.canvas.parentElement, w = q.clientWidth, h = q.clientHeight;
+    if (w > 0 && h > 0 && (Math.round(ch.width) !== w || Math.round(ch.height) !== h)) ch.resize(w, h);
+  }
+  if (typeof window !== "undefined" && window.addEventListener) {
+    let pendente = 0;
+    const agenda = () => { cancelAnimationFrame(pendente); pendente = requestAnimationFrame(ajustarGrafico); };
+    window.addEventListener("resize", agenda);
+    document.addEventListener("visibilitychange", agenda);
+    if (window.matchMedia) { const mq = window.matchMedia("print"); (mq.addEventListener ? mq.addEventListener("change", ajustarGrafico) : mq.addListener(ajustarGrafico)); }
   }
   // a página tem zoom na tela do PC: corrige a posição do mouse para a dica do gráfico cair no dia certo
   const ZOOM_MOUSE = {
@@ -393,6 +410,7 @@
       todos.slice(0, -1).forEach((g) => g.classList.add("op-fecha-impressao"));
       todos.slice(-1).forEach((g) => g.classList.remove("op-fecha-impressao"));
       pg.classList.add("op-graf-alto");
+      ajustarGrafico();
       h = medir(pg);
       if (h > ALTURA_UTIL) pg.style.zoom = (Math.floor((ALTURA_UTIL / h) * 1000) / 1000).toString();
       return;
@@ -411,6 +429,7 @@
     pg.style.zoom = "";
     pg.classList.remove("op-graf-alto");
     pg.querySelectorAll(".op-fecha-impressao").forEach((g) => g.classList.remove("op-fecha-impressao"));
+    ajustarGrafico();
   }
   if (typeof window !== "undefined" && window.addEventListener) {
     window.addEventListener("beforeprint", ajustarImpressao);
