@@ -13,6 +13,8 @@
  *   - Top não pagantes do mês M: carteiras 1. Empresarial, 3. Público, 5. MCMV e 7. Privado; faturas das referências
  *     M-1 e M já vencidas (vencimento antes de hoje, em M-1 ou M); nenhum pagamento dessas referências, em qualquer
  *     mês lido; ordem pela soma das faturas vencidas.
+ *   - Saldo de contas vencido (SDC - Att\"Saldo de contas - Vencido DD.MM.xlsx"): NUM_LIGACAO, Contas_por_cliente,
+ *     SumVALOR_MULTA, SumVALOR_JUROS, Saldo_total. Só informa o saldo vencido de cada cliente na lista de inadimplentes.
  * A leitura é por partes e guardada no navegador (IndexedDB) por arquivo: no dia a dia só o CSV do mês corrente é relido.
  */
 (function (raiz) {
@@ -109,6 +111,7 @@
   // itens: [{ nome (caminho relativo), modificado, tamanho?, abrir: () => Promise<Blob> }]
   const ehBaseMat = (caminho) => /\.xlsx$/i.test(caminho) && !nomeArq(caminho).startsWith("~$")
     && (/^base[\s_.-]*mat/i.test(nomeArq(caminho)) || /(^|\/)bd[\s_-]*matriculas\//i.test(String(caminho).replace(/\\/g, "/")));
+  const ehSaldo = (caminho) => /\.xlsx$/i.test(caminho) && !nomeArq(caminho).startsWith("~$") && /saldo[\s_.-]*de[\s_.-]*contas/i.test(nomeArq(caminho));
   function juntarTop(a, b) {
     if (!a || !a.length) return b;
     if (!b || !b.length) return a;
@@ -121,11 +124,12 @@
     return [...m.values()].sort((p, q) => q.v - p.v).slice(0, TOP_GUARDA);
   }
   async function identificar(itens) {
-    const mat = [], arr = [], fat = [];
+    const mat = [], arr = [], fat = [], sdc = [];
     for (const it of itens) {
       const nome = nomeArq(it.nome);
       if (nome.startsWith("~$")) continue;
       if (ehBaseMat(it.nome)) { mat.push({ it }); continue; }
+      if (ehSaldo(it.nome)) { sdc.push({ it }); continue; }
       if (!/\.(csv|txt)$/i.test(nome) || /^DRE_/i.test(nome)) continue;
       // reconhece pelo nome antes de abrir (evita ler cabeçalho de todo CSV da pasta)
       if (!/arrecada|fatura|ciclo/i.test(norm(nome))) continue;
@@ -157,6 +161,7 @@
     const refs = [...new Set(fats.map((x) => x.ref))].sort().slice(-3);
     return {
       mat: mat.sort((a, b) => (b.it.modificado || 0) - (a.it.modificado || 0))[0] || null,
+      sdc: sdc.sort((a, b) => (b.it.modificado || 0) - (a.it.modificado || 0) || nomeArq(b.it.nome).localeCompare(nomeArq(a.it.nome)))[0] || null,
       arr: arrs, fat: fats.filter((x) => refs.includes(x.ref)).sort((a, b) => a.ref.localeCompare(b.ref)),
     };
   }
@@ -229,6 +234,32 @@
     };
   }
 
+  // ---------------- Saldo de contas vencido ----------------
+  // Guarda só as ligações da Base_Mat (Leste e Interior) com saldo: [ligação, saldo, contas, multa, juros]
+  async function lerSaldo(blob, busca, aoProg) {
+    const X = raiz.XlsxStream;
+    if (!X) throw new Error("leitor de .xlsx não carregado");
+    const zip = await X.abrir(blob), sst = await X.lerTextosCompartilhados(zip), abas = await X.mapaAbas(zip);
+    const out = [];
+    let col = null;
+    await X.lerAba(zip, [...abas.keys()][0], sst, (c) => {
+      if (!col) {
+        const m = {}; c.forEach((v, i) => { if (v != null) m[norm(v)] = i; });
+        if (m.numligacao == null || m.saldototal == null) return;
+        col = { l: m.numligacao, s: m.saldototal, q: m.contasporcliente, mu: m.sumvalormulta, ju: m.sumvalorjuros };
+        return;
+      }
+      const l = Math.round(num(c[col.l])), s = num(c[col.s]);
+      if (!l || !(s > 0.005) || !busca(l)) return;
+      const v = (i) => (i == null ? 0 : Math.round(num(c[i]) * 100) / 100);
+      out.push([l, Math.round(s * 100) / 100, col.q == null ? 0 : Math.round(num(c[col.q])), v(col.mu), v(col.ju)]);
+    }, aoProg, 8);
+    if (!col) throw new Error("sem as colunas NUM_LIGACAO e Saldo_total");
+    return out;
+  }
+  // "Saldo de contas - Vencido 10.12.xlsx" -> "10/12"
+  const dataSaldo = (nome) => { const m = /(\d{1,2})[.\-/](\d{1,2})(?:[.\-/](\d{2,4}))?\s*\.xlsx$/i.exec(nomeArq(nome)); return m ? `${p2(m[1])}/${p2(m[2])}` : ""; };
+
   // ---------------- Arrecadação por cliente (um mês) ----------------
   async function lerArrecadacao(blob, h, mes, busca, aoBytes) {
     const c = h.cab, ix = (n) => c.indexOf(n);
@@ -292,7 +323,7 @@
     prog("Procurando as bases por cliente...", 0);
     const id = await identificar(itens);
     if (!id.mat) throw new Error("não encontrei a base de matrículas (BD_MATRICULAS\\Base_Mat...xlsx)");
-    const tarefas = [id.mat, ...id.arr, ...id.fat];
+    const tarefas = [id.mat, ...(id.sdc ? [id.sdc] : []), ...id.arr, ...id.fat];
     const total = tarefas.reduce((a, x) => a + (x.it.tamanho || 1), 0);
     let feito = 0;
     const avanca = (rot, tam) => (lidos, t) => prog(rot, Math.min(0.99, (feito + (tam || 1) * (lidos / (t || 1))) / total));
@@ -309,6 +340,17 @@
     const busca = consulta(mat);
 
     const top = { LESTE: {}, INTERIOR: {} }, pg = {}, avisos = [], falhou = new Set(), mesesArr = [];
+    let saldo = null;
+    if (id.sdc) {
+      const k = `sdc|${assinatura(id.sdc.it)}|${kMat}`;
+      manter.add(k);
+      saldo = await ler(k);
+      if (!saldo) {
+        try { saldo = await lerSaldo(await id.sdc.it.abrir(), busca, avanca("Lendo o saldo de contas vencido...", id.sdc.it.tamanho)); await gravar(k, saldo); }
+        catch (e) { avisos.push(`${nomeArq(id.sdc.it.nome)}: ${e.message || e}`); saldo = null; }
+      }
+      feito += id.sdc.it.tamanho || 1;
+    }
     for (const a of id.arr) {
       const k = `arr|${assinatura(a.it)}|${kMat}`;
       manter.add(k);
@@ -344,6 +386,7 @@
       c.ft[ref] = [Math.round(o[0] * 100) / 100, o[1]];
       if (!c.n) c.n = o[2];
     }
+    if (saldo) for (const [l, s, q, mu, ju] of saldo) { const c = cand[l]; if (c) c.sd = [s, q, mu, ju]; }
     limparExceto(manter);
     prog("Pronto", 1);
     return {
@@ -351,6 +394,7 @@
       arquivos: {
         mat: { nome: id.mat.it.nome, modificado: id.mat.it.modificado },
         arr: id.arr.map((a) => ({ mes: a.mes, nome: a.it.nome, modificado: a.it.modificado })),
+        sdc: id.sdc && saldo ? { nome: id.sdc.it.nome, modificado: id.sdc.it.modificado, data: dataSaldo(id.sdc.it.nome) } : null,
         fat: id.fat.filter((f) => !falhou.has(f)).map((f) => ({ ref: f.ref, nome: f.it.nome, modificado: f.it.modificado })),
       },
       top, cand, avisos, mesesArr,
@@ -383,7 +427,7 @@
       });
       const pagouEm = (m) => c.pg.some((k) => k.endsWith("@" + m));
       out.push({ l: +l, n: c.n, c: c.c, k: c.k, e: c.e, z: c.z || "", u: c.u || "", v: venc.reduce((a, r) => a + c.ft[r][0], 0),
-        f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])), det, pagou: pagouEm });
+        f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])), det, pagou: pagouEm, sd: c.sd || null });
     }
     out.sort((a, b) => b.v - a.v);
     // arrecadação necessária: de M-1 até o mês de hoje (pagamentos feitos depois do mês analisado também contam)
@@ -392,6 +436,6 @@
     return { lista: out.slice(0, n || 5), total: out.length, refs, faltam, faltamArr };
   }
 
-  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, ehBaseMat, mesAnt, _interno: { consertaNome, refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
+  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, ehBaseMat, ehSaldo, mesAnt, _interno: { lerSaldo, dataSaldo, consertaNome, refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
   if (typeof module !== "undefined" && module.exports) module.exports = raiz.Clientes;
 })(typeof window !== "undefined" ? window : globalThis);

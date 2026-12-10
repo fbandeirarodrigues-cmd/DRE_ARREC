@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.14.1";
+  const VERSAO_PAINEL = "3.15.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -157,7 +157,7 @@
   // ---------------- bases por cliente (OnePage) ----------------
   let itensClientes = [];
   const cli = { res: null, estado: null, msg: "", frac: null, assinatura: "" };
-  const ehBaseCliente = (a) => window.Clientes.ehBaseMat(a.nome) || (/\.(csv|txt)$/i.test(a.nome) && !RE_DRE.test(a.nome) && /arrecada|fatura|ciclo/i.test(a.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
+  const ehBaseCliente = (a) => window.Clientes.ehBaseMat(a.nome) || window.Clientes.ehSaldo(a.nome) || (/\.(csv|txt)$/i.test(a.nome) && !RE_DRE.test(a.nome) && /arrecada|fatura|ciclo/i.test(a.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
   let tempoCli = 0;
   async function carregarClientes() {
     if (!itensClientes.length || cli.estado === "lendo") return;
@@ -278,6 +278,7 @@
     const grupos = [
       { nome: "Acomp. de Arrecadação", re: /arrecada/i, dica: "HTML_ANL_PG › \"AA.MM - Acomp. de Arrecadação.csv\"\nAtualização diária: alimenta o Top 5 pagantes e a baixa das faturas pagas." },
       { nome: "Faturamento", re: /fatura|ciclo/i, dica: "HTML_ANL_PG › Faturamento › \"Fatura de ciclo MM-AAAA ….csv\"\nAtualização diária: alimenta o Top 5 inadimplentes." },
+      { nome: "Saldo de contas", re: /saldo[\s_.-]*de[\s_.-]*contas/i, dica: "HTML_ANL_PG › SDC - Att › \"Saldo de contas - Vencido DD.MM.xlsx\"\nAtualização diária: saldo vencido dos clientes na lista de inadimplentes." },
     ];
     for (const g of grupos) {
       const L = itensClientes.filter((a) => !window.Clientes.ehBaseMat(a.nome) && g.re.test(semAcento(a.nome)));

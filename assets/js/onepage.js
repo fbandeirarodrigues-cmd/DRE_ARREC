@@ -225,7 +225,7 @@
     if (tipo === "pag") return { lista: CL.topPagantes(C.res, sup, ym, n) || [] };
     const np = CL.naoPagantes(C.res, sup, ym, hoje, n);
     const m0 = CL.mesAnt(CL.mesAnt(ym)), meses = [m0, CL.mesAnt(ym), ym];
-    return { lista: np.lista, refs: np.refs, meses, lidos: C.res.mesesArr || [], total: np.total };
+    return { lista: np.lista, refs: np.refs, meses, lidos: C.res.mesesArr || [], total: np.total, sdc: C.res.arquivos.sdc || null };
   }
 
   function abrirLista(dlg, tipo, o) {
@@ -240,14 +240,16 @@
     };
     const fat = (f) => f.st === "sem" ? `<span class="op-f-v">—</span><small>sem fatura</small>`
       : `<span class="op-f-v" title="${esc("R$ " + N2.format(f.v))}">${esc(ab(f.v))}</span><small class="op-st-${f.st}">${ST[f.st]}${f.venc ? " · " + dm(f.venc) : ""}</small>`;
+    const saldo = (s) => !s ? `<span class="op-f-v">—</span><small>sem saldo</small>`
+      : `<span class="op-f-v op-sdc" title="${esc(`Saldo vencido: R$ ${N2.format(s[0])}\nMulta: R$ ${N2.format(s[2])} · Juros: R$ ${N2.format(s[3])}`)}">${esc(ab(s[0]))}</span><small>${N0.format(s[1])} conta${s[1] === 1 ? "" : "s"}</small>`;
     const lig = (l) => `<button type="button" class="op-lig" data-lig="${l}" title="Clique para copiar o número da ligação">${l}</button>`;
     const cab = np
-      ? `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th>${d.refs.map((r) => `<th class="n">Fatura ${r.slice(5)}/${r.slice(2, 4)}</th>`).join("")}<th class="n">Débito vencido</th><th>Tratativa</th></tr>`
+      ? `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th>${d.refs.map((r) => `<th class="n">Fatura ${r.slice(5)}/${r.slice(2, 4)}</th>`).join("")}<th class="n">Débito vencido</th>${d.sdc ? `<th class="n" title="${esc(d.sdc.nome)}">Saldo vencido${d.sdc.data ? `<small>em ${esc(d.sdc.data)}</small>` : ""}</th>` : ""}<th>Tratativa</th></tr>`
       : `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th class="n">Pagamentos</th><th class="n">Arrecadado no mês</th></tr>`;
     const linhas = d.lista.map((x, i) => `<tr><td class="op-i">${i + 1}</td>
         <td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c !== "-" ? x.c : "sem carteira", x.u].filter(Boolean).join(" · "))}</small></td>
         <td class="n">${eco(x.e)}</td><td>${lig(x.l)}</td><td class="op-loc">${esc(x.z || "—")}</td>
-        ${np ? `<td class="op-chips">${d.meses.map((m) => chip(m, x)).join("")}</td>${x.det.map((f) => `<td class="n">${fat(f)}</td>`).join("")}<td class="n"><b class="op-deb" title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td><td><button type="button" class="op-trat-b" data-trat="${x.l}" title="Ver ou registrar a tratativa">${chipTrat(x.l)}</button></td>`
+        ${np ? `<td class="op-chips">${d.meses.map((m) => chip(m, x)).join("")}</td>${x.det.map((f) => `<td class="n">${fat(f)}</td>`).join("")}<td class="n"><b class="op-deb" title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>${d.sdc ? `<td class="n">${saldo(x.sd)}</td>` : ""}<td><button type="button" class="op-trat-b" data-trat="${x.l}" title="Ver ou registrar a tratativa">${chipTrat(x.l)}</button></td>`
           : `<td class="n">${N0.format(x.q || 0)}</td><td class="n"><b title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>`}</tr>`).join("");
     dlg.innerHTML = `<div class="op-dlg-c">
         <div class="op-dlg-t"><div><h2>${esc(titulo)} · ${esc(o.sup.charAt(0) + o.sup.slice(1).toLowerCase())}</h2><p>${esc(sub)}</p></div>
@@ -367,11 +369,14 @@
       colunas = base.concat(d.meses.map((m) => ({ t: `Pagou em ${MES(m)}`, w: 11 })),
         ...d.refs.map((r) => [{ t: `Fatura ${MES(r)}`, w: 14, tipo: "moeda" }, { t: `Vencimento ${MES(r)}`, w: 13 }, { t: `Situação ${MES(r)}`, w: 12 }]),
         [{ t: "Débito vencido", w: 16, tipo: "moeda" }],
+        d.sdc ? [{ t: `Saldo vencido${d.sdc.data ? " em " + d.sdc.data : ""}`, w: 18, tipo: "moeda" }, { t: "Contas vencidas", w: 10, tipo: "inteiro" },
+          { t: "Multa", w: 13, tipo: "moeda" }, { t: "Juros", w: 13, tipo: "moeda" }] : [],
         [{ t: "Status da tratativa", w: 15 }, { t: "Data da última tratativa", w: 17 }, { t: "Tratativas (mais nova primeiro)", w: 70, tipo: "quebra" }]);
       await lerTratativas(); // pega o que estiver gravado na pasta agora
       linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.e, x.c, x.k, x.u, x.z,
         ...d.meses.map((m) => (!d.lidos.includes(m) ? "sem arquivo" : x.pagou(m) ? "sim" : "não")),
         ...x.det.flatMap((f) => (f.st === "sem" ? [null, "", "sem fatura"] : [f.v, dmA(f.venc), ST[f.st]])), x.v,
+        ...(d.sdc ? (x.sd ? [x.sd[0], x.sd[1], x.sd[2], x.sd[3]] : [null, null, null, null]) : []),
         ...celulasTrat(x.l)]);
     } else {
       colunas = base.concat([{ t: "Pagamentos", w: 12, tipo: "inteiro" }, { t: "Arrecadado no mês", w: 18, tipo: "moeda" }]);

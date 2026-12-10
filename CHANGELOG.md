@@ -11,6 +11,11 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.15.0 — 10/12/2026
+- One Page Arrecadação: lista dos maiores inadimplentes ganha a coluna "Saldo vencido", lida do arquivo "Saldo de contas - Vencido DD.MM.xlsx" (HTML_ANL_PG › SDC - Att), com a quantidade de contas; multa e juros no tooltip. No Excel: saldo vencido, contas vencidas, multa e juros.
+- Popup da lista mais largo (até 1600 px), sem rolagem lateral.
+- Aviso de bases: "Saldo de contas" entra na checagem diária.
+
 ## 3.14.1 — 10/12/2026
 - Desfeita a 3.14.0: o One Page volta a contar só os pagamentos de ligações que estão na Base_Mat, como na 3.13.3.
 
