@@ -533,8 +533,9 @@ body.op-medindo .op-top li { padding:2px 0; }
 .btn-op.btn-op-50:hover { background:#256BB3; } .btn-op:disabled { opacity:.45; cursor:not-allowed; }
 
 /* radar das tratativas (One Page): barra fina na linha do título, sobre o quadro dos inadimplentes */
-.op-sec2.com-radar { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end; }
-.op-radar { display:block; width:100%; padding:0; border:0; background:none; cursor:pointer; text-align:left; font-family:Arial, Helvetica, sans-serif; }
+/* posição absoluta: não muda a altura da linha (layout e impressão iguais aos de antes) */
+.op-sec2.com-radar { position:relative; }
+.op-radar { position:absolute; right:0; bottom:0; display:block; width:calc(50% - 5px); padding:0; border:0; background:none; cursor:pointer; text-align:left; font-family:Arial, Helvetica, sans-serif; }
 .op-radar-b { display:flex; gap:2px; height:5px; border-radius:3px; overflow:hidden; background:#EEF0F6; }
 .op-radar-b i { display:block; min-width:3px; }
 .op-radar-b i.pend { background:#A9AFBD; }

@@ -11,6 +11,12 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.16.0 — 10/12/2026
+- One Page Arrecadação: radar das tratativas do mês. Barra fina na linha do título "Top 5 pagantes e inadimplentes", sobre o quadro dos inadimplentes: cinza = pendentes (Top 30 sem tratativa no mês), laranja = em andamento (com tratativa no mês e ainda com débito vencido), verde = recuperados (com tratativa no mês e sem débito vencido).
+- Clique na barra: popup com as abas Recuperados, Em andamento e Pendentes, e download do radar em Excel.
+- Cada tratativa salva passa a guardar o débito vencido do cliente no momento do registro.
+- A barra não altera a altura da página: a impressão em A4 fica igual à da 3.15.1.
+
 ## 3.15.1 — 10/12/2026
 - Saldo vencido em vermelho na lista dos inadimplentes.
 - Tratativas por mês: "Em andamento" só quando há tratativa registrada no mês escolhido no filtro; sem registro no mês, o cliente volta a "Pendente". O histórico continua completo, com as tratativas do mês marcadas em laranja. O Excel segue a mesma regra no status.
