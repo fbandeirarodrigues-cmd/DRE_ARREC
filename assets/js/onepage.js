@@ -300,17 +300,23 @@
   }
   function usarTratativas(obj) { TRAT = obj || {}; tratLido = true; }
   // colunas da tratativa no Excel: status, data da última e todas as anotações com data e hora
+  // plano de ação escolhido em cada tratativa
+  const PLANOS = ["Contato", "Visita", "Corte", "Acordo", "Previsão"];
+  // plano da tratativa mais recente do mês em análise (vazio nas tratativas antigas, sem plano)
+  const planoMes = (l) => { const h = histMes(l); for (let i = h.length - 1; i >= 0; i--) if (h[i].plano) return h[i].plano; return ""; };
+  const txtTrat = (r) => `${dataHora(r.em)} – ${r.plano ? "[" + r.plano + "] " : ""}${r.txt}`;
   function celulasTrat(l) {
     const h = histTrat(l);
-    if (!h.length) return ["Pendente", "", ""];
-    const novas = h.slice().reverse();
-    return [histMes(l).length ? "Em andamento" : "Pendente", dataHora(novas[0].em), novas.map((r) => `${dataHora(r.em)} – ${r.txt}`).join("\n")];
+    if (!h.length) return ["Pendente", "", "", ""];
+    const novas = h.slice().reverse(), em = histMes(l).length;
+    return [em ? "Em andamento" : "Pendente", em ? planoMes(l) : "", dataHora(novas[0].em), novas.map(txtTrat).join("\n")];
   }
   function chipTrat(l) {
     if (somenteLeitura() && !tratLido) return "";
     const h = histTrat(l), hm = histMes(l), mes = mesTrat ? mesAbrev(mesTrat) : "";
     const dica = !h.length ? "Nenhuma tratativa registrada" : `${hm.length} tratativa${hm.length === 1 ? "" : "s"} em ${mes} · ${h.length} no histórico`;
-    return hm.length ? `<span class="op-trat em" title="${esc(dica)}">Em andamento</span>` : `<span class="op-trat pend" title="${esc(dica)}">Pendente</span>`;
+    const pl = hm.length ? planoMes(l) : "";
+    return hm.length ? `<span class="op-trat em" title="${esc(dica + (pl ? " · plano: " + pl : ""))}">${pl ? `<b class="op-plano">${esc(pl)}</b><i class="op-trat-sep"></i>` : ""}Em andamento</span>` : `<span class="op-trat pend" title="${esc(dica)}">Pendente</span>`;
   }
   function pintarTrat(el) {
     if (!el) return;
@@ -328,12 +334,13 @@
           <p>Ligação <b>${x.l}</b> · ${esc(x.c || "")} · débito vencido <b>${esc(ab(x.v))}</b>${x.det ? " · venc. " + x.det.filter((f) => f.st === "vencida").map((f) => dm(f.venc)).join(" e ") : ""}</p></div>
           <div class="op-dlg-b">${chipTrat(x.l)}<button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
         <div class="op-dlg-s op-trat-c">
-          ${somenteLeitura() ? `<p class="op-trat-ro">🔒 Somente leitura: este arquivo mostra as tratativas registradas até ${esc(raiz.__BASE_EMBUTIDA.geradoEm || "a data em que foi gerado")}. Para registrar, use o painel com a pasta HOST_BASES conectada.</p>` : `<label class="op-trat-l">Nova tratativa<textarea id="opTratTxt" rows="4" placeholder="Ex.: liguei para o financeiro, prometeram pagar até 15/12."></textarea></label>
+          ${somenteLeitura() ? `<p class="op-trat-ro">🔒 Somente leitura: este arquivo mostra as tratativas registradas até ${esc(raiz.__BASE_EMBUTIDA.geradoEm || "a data em que foi gerado")}. Para registrar, use o painel com a pasta HOST_BASES conectada.</p>` : `<div class="op-planos" role="radiogroup" aria-label="Plano de ação"><span>Plano de ação</span>${PLANOS.map((p) => `<button type="button" class="op-plano-b" data-plano="${esc(p)}" role="radio" aria-checked="false">${esc(p)}</button>`).join("")}</div>
+          <label class="op-trat-l">Nova tratativa<textarea id="opTratTxt" rows="4" placeholder="Ex.: liguei para o financeiro, prometeram pagar até 15/12."></textarea></label>
           <div class="op-trat-a"><button type="button" class="btn-op" data-acao="salvar" ${P ? "" : "disabled"}>Salvar tratativa</button>
             <span class="op-trat-msg ${msg && msg.erro ? "erro" : ""}">${msg ? esc(msg.txt) : P ? "" : "Conecte a pasta HOST_BASES para registrar tratativas."}</span></div>`}
           <h3>Histórico (todos os meses)</h3>
           ${mesTrat ? `<p class="op-trat-nota">O status de ${esc(mesAbrev(mesTrat))} considera só as tratativas registradas nesse mês (marcadas em laranja).</p>` : ""}
-          ${h.length ? `<ol class="op-trat-h">${h.map((r) => `<li class="${mesTrat && mesLocal(r.em) === mesTrat ? "mes" : ""}"><time>${dataHora(r.em)}</time><p>${esc(r.txt)}</p></li>`).join("")}</ol>` : `<p class="op-vazio">Nenhuma tratativa registrada ainda.</p>`}
+          ${h.length ? `<ol class="op-trat-h">${h.map((r) => `<li class="${mesTrat && mesLocal(r.em) === mesTrat ? "mes" : ""}"><time>${dataHora(r.em)}</time>${r.plano ? `<span class="op-plano-h">${esc(r.plano)}</span>` : ""}<p>${esc(r.txt)}</p></li>`).join("")}</ol>` : `<p class="op-vazio">Nenhuma tratativa registrada ainda.</p>`}
         </div>
         <p class="op-dlg-r">${somenteLeitura() ? "Cópia das tratativas gravada no HTML independente no momento em que ele foi gerado." : `As tratativas ficam gravadas no arquivo "${ARQ_TRAT}", na pasta HOST_BASES (compartilhada no OneDrive).`}</p></div>`;
     };
@@ -342,15 +349,25 @@
       if (e.target === dlg) { dlg.close(); return; }
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.acao === "fechar") { dlg.close(); return; }
+      if (b.dataset.plano) {
+        dlg.querySelectorAll(".op-plano-b").forEach((x) => { const s = x === b; x.classList.toggle("sel", s); x.setAttribute("aria-checked", s ? "true" : "false"); });
+        return;
+      }
       if (b.dataset.acao !== "salvar" || !P || somenteLeitura()) return;
-      const txt = (dlg.querySelector("#opTratTxt").value || "").trim();
-      if (!txt) { desenha({ txt: "Escreva a tratativa antes de salvar.", erro: true }); return; }
+      const txt = (dlg.querySelector("#opTratTxt").value || "").trim(), sel = dlg.querySelector(".op-plano-b.sel"), plano = sel ? sel.dataset.plano : "";
+      if (!plano || !txt) {
+        // mantém o que já foi escrito
+        desenha({ txt: !plano ? "Escolha o plano de ação antes de salvar." : "Escreva a tratativa antes de salvar.", erro: true });
+        const ta = dlg.querySelector("#opTratTxt"); if (ta) ta.value = txt;
+        if (plano) { const nb = dlg.querySelector(`.op-plano-b[data-plano="${plano}"]`); if (nb) nb.click(); }
+        return;
+      }
       b.disabled = true;
       try {
         const novo = await P.atualizarJson(ARQ_TRAT, (d) => {
           const k = String(x.l);
           d[k] = d[k] || { nome: x.n, diretoria: sup, hist: [] };
-          d[k].hist.push({ em: new Date().toISOString(), txt, deb: Math.round((x.v || 0) * 100) / 100 });
+          d[k].hist.push({ em: new Date().toISOString(), plano, txt, deb: Math.round((x.v || 0) * 100) / 100 });
         });
         if (!novo) { desenha({ txt: "Não foi possível gravar na pasta.", erro: true }); return; }
         TRAT = novo; tratLido = true;
@@ -436,9 +453,9 @@
     await lerTratativas();
     const colunas = [{ t: "Status", w: 14 }, { t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente", w: 44 }, { t: "Carteira", w: 15 }, { t: "Curva", w: 13 },
       { t: "Localidade", w: 20 }, { t: "Débito na tratativa", w: 16, tipo: "moeda" }, { t: "Débito vencido hoje", w: 16, tipo: "moeda" }, { t: "Posição no ranking", w: 10, tipo: "inteiro" },
-      { t: "Data da última tratativa", w: 17 }, { t: "Tratativas (mais nova primeiro)", w: 70, tipo: "quebra" }];
+      { t: "Plano de ação", w: 13 }, { t: "Data da última tratativa", w: 17 }, { t: "Tratativas (mais nova primeiro)", w: 70, tipo: "quebra" }];
     const linha = (st) => (x) => { const h = histTrat(x.l).slice().reverse();
-      return [st, x.l, x.n, x.c, x.k, x.z, debTrat(x.l), x.v || 0, r.pos.has(x.l) ? r.pos.get(x.l) + 1 : null, h.length ? dataHora(h[0].em) : "", h.map((q) => `${dataHora(q.em)} – ${q.txt}`).join("\n")]; };
+      return [st, x.l, x.n, x.c, x.k, x.z, debTrat(x.l), x.v || 0, r.pos.has(x.l) ? r.pos.get(x.l) + 1 : null, st === "Pendente" ? "" : planoMes(x.l), h.length ? dataHora(h[0].em) : "", h.map(txtTrat).join("\n")]; };
     const linhas = [...r.rec.map(linha("Recuperado")), ...r.and.map(linha("Em andamento")), ...r.pend.map(linha("Pendente"))];
     X.baixar(`Radar_Tratativas_${o.sup}_${o.ym}.xlsx`, [{ nome: "Radar", colunas, linhas }]);
   }
@@ -462,7 +479,7 @@
         [{ t: "Débito vencido", w: 16, tipo: "moeda" }],
         d.sdc ? [{ t: `Saldo vencido${d.sdc.data ? " em " + d.sdc.data : ""}`, w: 18, tipo: "moeda" }, { t: "Contas vencidas", w: 10, tipo: "inteiro" },
           { t: "Multa", w: 13, tipo: "moeda" }, { t: "Juros", w: 13, tipo: "moeda" }] : [],
-        [{ t: "Status da tratativa", w: 15 }, { t: "Data da última tratativa", w: 17 }, { t: "Tratativas (mais nova primeiro)", w: 70, tipo: "quebra" }]);
+        [{ t: "Status da tratativa", w: 15 }, { t: "Plano de ação", w: 13 }, { t: "Data da última tratativa", w: 17 }, { t: "Tratativas (mais nova primeiro)", w: 70, tipo: "quebra" }]);
       await lerTratativas(); // pega o que estiver gravado na pasta agora
       linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.e, x.c, x.k, x.u, x.z,
         ...d.meses.map((m) => (!d.lidos.includes(m) ? "sem arquivo" : x.pagou(m) ? "sim" : "não")),

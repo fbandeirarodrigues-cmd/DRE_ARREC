@@ -11,6 +11,12 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.17.0 — 10/12/2026
+- Tratativas: cada registro exige um plano de ação (Contato, Visita, Corte, Acordo ou Previsão), escolhido junto com o texto.
+- O status mostra o plano da tratativa mais recente do mês na mesma caixinha: "Previsão | Em andamento". O histórico mostra o plano de cada registro.
+- Excel (Top 30/50 e radar): nova coluna "Plano de ação"; o histórico traz o plano entre colchetes.
+- Impressão em A4 igual à da 3.16.0.
+
 ## 3.16.0 — 10/12/2026
 - One Page Arrecadação: radar das tratativas do mês. Barra fina na linha do título "Top 5 pagantes e inadimplentes", sobre o quadro dos inadimplentes: cinza = pendentes (Top 30 sem tratativa no mês), laranja = em andamento (com tratativa no mês e ainda com débito vencido), verde = recuperados (com tratativa no mês e sem débito vencido).
 - Clique na barra: popup com as abas Recuperados, Em andamento e Pendentes, e download do radar em Excel.
