@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.14.0 — 10/12/2026
+- One Page Arrecadação: pagamentos do Acomp. de Arrecadação cuja ligação não está na Base_Mat passam a contar, classificados como Leste ou Interior pela cidade (só cidades com ao menos 95% das ligações numa diretoria). A nota de rodapé informa quantos pagamentos e o valor; no Top 30 aparecem com a etiqueta "fora da Base_Mat".
+- Abas consolidadas (Arrecadação, Caixa, DRE) sem mudança.
+
 ## 3.13.3 — 10/12/2026
 - Acomp. de Arrecadação: um mês pode vir em vários arquivos com sufixos diferentes (ex.: "26.12 - Acomp. de Arrecadação R1" e "… R4"), que são somados.
   - Os maiores pagantes de cada arquivo são juntados, somando a mesma ligação.
