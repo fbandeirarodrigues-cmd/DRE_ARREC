@@ -109,6 +109,17 @@
   // itens: [{ nome (caminho relativo), modificado, tamanho?, abrir: () => Promise<Blob> }]
   const ehBaseMat = (caminho) => /\.xlsx$/i.test(caminho) && !nomeArq(caminho).startsWith("~$")
     && (/^base[\s_.-]*mat/i.test(nomeArq(caminho)) || /(^|\/)bd[\s_-]*matriculas\//i.test(String(caminho).replace(/\\/g, "/")));
+  function juntarTop(a, b) {
+    if (!a || !a.length) return b;
+    if (!b || !b.length) return a;
+    const m = new Map();
+    for (const x of a.concat(b)) {
+      const o = m.get(x.l);
+      if (!o) m.set(x.l, Object.assign({}, x));
+      else { o.v += x.v; o.q = (o.q || 0) + (x.q || 0); }
+    }
+    return [...m.values()].sort((p, q) => q.v - p.v).slice(0, TOP_GUARDA);
+  }
   async function identificar(itens) {
     const mat = [], arr = [], fat = [];
     for (const it of itens) {
@@ -136,7 +147,11 @@
       }
     }
     const maisRecente = (L, k) => { const m = new Map(); L.forEach((x) => { const o = m.get(k(x)); if (!o || (x.it.modificado || 0) > (o.it.modificado || 0)) m.set(k(x), x); }); return [...m.values()]; };
-    const arrs = maisRecente(arr, (x) => x.mes).sort((a, b) => a.mes.localeCompare(b.mes)).slice(-3);
+    // arrecadação: um mês pode vir em vários arquivos (ex.: "26.12 - Acomp. de Arrecadação R1" e "… R4"), que são somados;
+    // o mesmo nome em duas pastas conta uma vez. Ficam os 3 meses mais recentes.
+    const arrTodos = maisRecente(arr, (x) => x.mes + "|" + nomeArq(x.it.nome).toLowerCase());
+    const mesesA = [...new Set(arrTodos.map((x) => x.mes))].sort().slice(-3);
+    const arrs = arrTodos.filter((x) => mesesA.includes(x.mes)).sort((a, b) => a.mes.localeCompare(b.mes));
     // fatura: um ciclo pode ter vários arquivos (somados); o mesmo nome em duas pastas conta uma vez
     const fats = maisRecente(fat, (x) => x.ref + "|" + nomeArq(x.it.nome).toLowerCase());
     const refs = [...new Set(fats.map((x) => x.ref))].sort().slice(-3);
@@ -303,9 +318,10 @@
         catch (e) { avisos.push(`${nomeArq(a.it.nome)}: ${e.message || e}`); feito += a.it.tamanho || 1; continue; }
       }
       feito += a.it.tamanho || 1;
-      for (const s of Object.keys(top)) top[s][r.mes] = r.top[s];
+      // vários arquivos do mesmo mês: junta os maiores pagantes de cada um (somando a mesma ligação)
+      for (const s of Object.keys(top)) top[s][r.mes] = juntarTop(top[s][r.mes], r.top[s]);
       for (const [l, refs] of Object.entries(r.pg)) { const L = pg[l] || (pg[l] = []); refs.forEach((x) => { if (!L.includes(x)) L.push(x); }); }
-      mesesArr.push(r.mes);
+      if (!mesesArr.includes(r.mes)) mesesArr.push(r.mes);
     }
     const ft = {}; // ref -> lig -> [valor, venc, nome]
     for (const f of id.fat) {

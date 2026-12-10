@@ -11,6 +11,12 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.13.3 — 10/12/2026
+- Acomp. de Arrecadação: um mês pode vir em vários arquivos com sufixos diferentes (ex.: "26.12 - Acomp. de Arrecadação R1" e "… R4"), que são somados.
+  - Os maiores pagantes de cada arquivo são juntados, somando a mesma ligação.
+  - Os pagamentos de todos os arquivos contam para os inadimplentes.
+  - O mês vem do prefixo do nome (26.12 = dez/2026). O mesmo nome em duas pastas conta uma vez.
+
 ## 3.13.2 — 10/12/2026
 - One Page Arrecadação: corrigido o gráfico que crescia e passava por cima da página ao trocar de aba do navegador ou redimensionar a janela.
   - O redimensionamento automático do gráfico contava o zoom da tela duas vezes. Agora o tamanho é controlado pelo painel e refeito ao redimensionar, ao voltar para a aba e na impressão.
