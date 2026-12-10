@@ -470,6 +470,7 @@ body.modo-pendente .filtros { display:none; }
 .op-trat { display:inline-block; font-size:8.5px; font-weight:700; padding:1px 7px; border-radius:6px; white-space:nowrap; }
 .op-trat.pend { background:#EEF0F4; color:#6B7385; }
 .op-trat.em { background:#FFEBD2; color:#A85400; }
+.op-trat.rec { background:#DDF3E6; color:#14804A; }
 .op-trat-b { border:0; background:none; padding:0; cursor:pointer; }
 .op-lista .op-trat { font-size:10.5px; padding:2px 8px; }
 .op-trat-dlg { width:min(720px, 94vw); }
@@ -530,3 +531,33 @@ body.op-medindo .op-top li { padding:2px 0; }
 .op-trat-a .btn-op { margin-left:0; }
 .btn-op.btn-op-50 { background:#2F7FD0; }
 .btn-op.btn-op-50:hover { background:#256BB3; } .btn-op:disabled { opacity:.45; cursor:not-allowed; }
+
+/* radar das tratativas (One Page) */
+.op-radar { display:block; width:calc(100% - 16px); margin:4px 8px 8px; padding:7px 9px; border:1px solid #E1E4EE; border-radius:8px; background:#FAFBFD; cursor:pointer; text-align:left; font-family:Arial, Helvetica, sans-serif; }
+.op-radar:hover { border-color:#C9CEEA; background:#F3F5FB; }
+.op-radar-t { display:flex; justify-content:space-between; font:700 9.5px Arial, sans-serif; color:var(--azul-mar); }
+.op-radar-t small { font-weight:700; color:var(--azul-mar); opacity:.7; }
+.op-radar-b { display:flex; gap:2px; height:14px; margin:5px 0 4px; border-radius:4px; overflow:hidden; background:#EEF0F6; }
+.op-radar-b i { display:flex; align-items:center; justify-content:center; font:700 9px Arial, sans-serif; font-style:normal; color:#fff; min-width:4px; }
+.op-radar-b i.pend { background:#A9AFBD; }
+.op-radar-b i.em { background:#F28C1B; }
+.op-radar-b i.rec { background:#1FA35B; }
+.op-radar-l { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:9px; }
+.op-radar-l b { font-weight:700; }
+.op-radar-l b.pend { color:#6B7280; }
+.op-radar-l b.em { color:#B85F00; }
+.op-radar-l b.rec { color:#14804A; }
+.op-rad-abas { display:flex; gap:8px; padding:10px 20px; border-bottom:1px solid var(--cinza-1); }
+.op-rad-aba { font:700 12.5px Arial, sans-serif; padding:7px 16px; border-radius:18px; border:1px solid #D5D9E6; background:#fff; color:var(--azul-mar); cursor:pointer; }
+.op-rad-aba span { display:inline-block; min-width:18px; margin-left:4px; padding:1px 6px; border-radius:9px; background:#EEF0F6; font-size:11px; }
+.op-rad-aba.rec.sel { background:#1FA35B; border-color:#1FA35B; color:#fff; }
+.op-rad-aba.and.sel { background:#F28C1B; border-color:#F28C1B; color:#fff; }
+.op-rad-aba.pend.sel { background:#7C8394; border-color:#7C8394; color:#fff; }
+.op-rad-aba.sel span { background:rgba(255,255,255,.25); }
+.op-rad-f .op-rf-f { display:block; font-size:11px; white-space:nowrap; }
+.op-rf-f.op-st-paga { color:#14804A; font-weight:700; }
+.op-rf-f.op-st-vencida { color:var(--pitanga-texto); font-weight:700; }
+.op-rf-f.op-st-avencer { color:var(--cinza-3); }
+.op-rec-v { color:#14804A; }
+.op-rad-u { display:block; max-width:300px; font-size:11px; color:var(--cinza-4); white-space:normal; }
+.op-rad-u b { color:var(--cinza-3); margin-right:4px; }

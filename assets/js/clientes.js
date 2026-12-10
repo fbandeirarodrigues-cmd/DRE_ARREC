@@ -409,6 +409,23 @@
   // hoje: "aaaa-mm-dd". Débito vencido em aberto: faturas das referências M-1 e M (Fatura de ciclo) vencidas até
   // ontem e SEM pagamento daquela referência em nenhum Acomp. de Arrecadação lido (crédito em qualquer mês até hoje).
   // O valor do cliente é a soma dessas faturas em aberto.
+  // situação de um cliente (ligação) nas referências M-1 e M: débito vencido em aberto, faturas e meses com pagamento
+  function cliente(res, l, mes, hoje) {
+    const c = res && res.cand[l];
+    if (!c) return null;
+    const refs = [mesAnt(mes), mes];
+    const pago = (r) => c.pg.some((k) => k.startsWith(r + "@") && k.slice(-7) <= hoje.slice(0, 7));
+    const venc = refs.filter((r) => c.ft[r] && c.ft[r][0] > 0.5 && c.ft[r][1] && c.ft[r][1] < hoje && !pago(r));
+    // detalhe por referência (lista do popup): valor, vencimento e situação
+    const det = refs.map((r) => {
+      const x = c.ft[r];
+      if (!x || !(x[0] > 0.5)) return { ref: r, st: "sem" };
+      return { ref: r, v: x[0], venc: x[1], st: pago(r) ? "paga" : x[1] && x[1] < hoje ? "vencida" : "avencer" };
+    });
+    const pagouEm = (m) => c.pg.some((k) => k.endsWith("@" + m));
+    return { l: +l, n: c.n, c: c.c, k: c.k, e: c.e, s: c.s, z: c.z || "", u: c.u || "", v: venc.reduce((a, r) => a + c.ft[r][0], 0),
+      f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])), det, pagou: pagouEm, sd: c.sd || null };
+  }
   function naoPagantes(res, sup, mes, hoje, n) {
     if (!res) return null;
     const refs = [mesAnt(mes), mes];
@@ -416,18 +433,8 @@
     const out = [];
     for (const [l, c] of Object.entries(res.cand)) {
       if (c.s !== sup) continue;
-      const pago = (r) => c.pg.some((k) => k.startsWith(r + "@") && k.slice(-7) <= hoje.slice(0, 7));
-      const venc = refs.filter((r) => c.ft[r] && c.ft[r][0] > 0.5 && c.ft[r][1] && c.ft[r][1] < hoje && !pago(r));
-      if (!venc.length) continue;
-      // detalhe por referência (lista do popup): valor, vencimento e situação
-      const det = refs.map((r) => {
-        const x = c.ft[r];
-        if (!x || !(x[0] > 0.5)) return { ref: r, st: "sem" };
-        return { ref: r, v: x[0], venc: x[1], st: pago(r) ? "paga" : x[1] && x[1] < hoje ? "vencida" : "avencer" };
-      });
-      const pagouEm = (m) => c.pg.some((k) => k.endsWith("@" + m));
-      out.push({ l: +l, n: c.n, c: c.c, k: c.k, e: c.e, z: c.z || "", u: c.u || "", v: venc.reduce((a, r) => a + c.ft[r][0], 0),
-        f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])), det, pagou: pagouEm, sd: c.sd || null });
+      const x = cliente(res, l, mes, hoje);
+      if (x && x.v > 0) out.push(x);
     }
     out.sort((a, b) => b.v - a.v);
     // arrecadação necessária: de M-1 até o mês de hoje (pagamentos feitos depois do mês analisado também contam)
@@ -436,6 +443,6 @@
     return { lista: out.slice(0, n || 5), total: out.length, refs, faltam, faltamArr };
   }
 
-  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, ehBaseMat, ehSaldo, mesAnt, _interno: { lerSaldo, dataSaldo, consertaNome, refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
+  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, cliente, ehBaseMat, ehSaldo, mesAnt, _interno: { lerSaldo, dataSaldo, consertaNome, refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
   if (typeof module !== "undefined" && module.exports) module.exports = raiz.Clientes;
 })(typeof window !== "undefined" ? window : globalThis);

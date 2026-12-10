@@ -130,7 +130,7 @@
         <div class="op-sec2"><b>Top 5 pagantes e inadimplentes</b></div>
         <div class="op-tops">
           <div class="op-top bom"><div class="op-top-c"><span>Maiores pagantes – ${mesAbrev(ym)}${parcial ? ` (até ${dm(dataRef)})` : ""}</span>${C.res ? `<button type="button" class="op-mais no-print" data-lista="pag" title="Abrir os 30 maiores pagantes com detalhes">☰ Top 30</button>` : ""}</div><ol>${topP}</ol></div>
-          <div class="op-top ruim"><div class="op-top-c"><span>Maiores inadimplentes – ${refsNp}</span>${C.res ? `<button type="button" class="op-mais no-print" data-lista="np" title="Abrir os 30 maiores inadimplentes com detalhes">☰ Top 30</button>` : ""}</div><ol>${topN}</ol></div>
+          <div class="op-top ruim"><div class="op-top-c"><span>Maiores inadimplentes – ${refsNp}</span>${C.res ? `<button type="button" class="op-mais no-print" data-lista="np" title="Abrir os 30 maiores inadimplentes com detalhes">☰ Top 30</button>` : ""}</div><ol>${topN}</ol>${C.res ? `<button type="button" class="op-radar no-print" title="Abrir o radar das tratativas (pendentes, em andamento e recuperados)">${barraRadar(radar({ C, CL, sup, ym, hoje: ctx.hoje, refsNp }))}</button>` : ""}</div>
         </div>
         <footer class="op-fonte">${fonte}</footer>
       </article>
@@ -157,6 +157,7 @@
         if (it) abrirTratativa(el.querySelector("#opTrat"), it, sup, () => pintarTrat(el));
         return;
       }
+      if (e.target.closest(".op-radar")) { abrirRadar(el.querySelector("#opDlg"), "rec"); return; }
       const b = e.target.closest(".op-mais"); if (!b) return;
       abrirLista(el.querySelector("#opDlg"), b.dataset.lista, { C, CL, sup, ym, hoje: ctx.hoje, parcial, dataRef, refsNp });
     };
@@ -313,6 +314,7 @@
   }
   function pintarTrat(el) {
     if (!el) return;
+    const rb = el.querySelector(".op-radar"); if (rb && radarCtx) rb.innerHTML = barraRadar(radar(radarCtx));
     el.querySelectorAll(".op-li-trat").forEach((li) => { const c = li.querySelector(".op-trat"); if (c) c.outerHTML = chipTrat(li.dataset.l); });
   }
   const dataHora = (iso) => { const d = new Date(iso); const p = (n) => String(n).padStart(2, "0"); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -348,7 +350,7 @@
         const novo = await P.atualizarJson(ARQ_TRAT, (d) => {
           const k = String(x.l);
           d[k] = d[k] || { nome: x.n, diretoria: sup, hist: [] };
-          d[k].hist.push({ em: new Date().toISOString(), txt });
+          d[k].hist.push({ em: new Date().toISOString(), txt, deb: Math.round((x.v || 0) * 100) / 100 });
         });
         if (!novo) { desenha({ txt: "Não foi possível gravar na pasta.", erro: true }); return; }
         TRAT = novo; tratLido = true;
@@ -357,6 +359,90 @@
       } catch (err) { desenha({ txt: "Erro ao gravar: " + (err && err.message ? err.message : err), erro: true }); }
     };
     if (!dlg.open) dlg.showModal();
+  }
+
+  // ---------------- radar das tratativas ----------------
+  // Do mês em análise: pendentes = Top 30 inadimplentes sem tratativa no mês; em andamento = com tratativa no mês e ainda
+  // com débito vencido (em qualquer posição); recuperados = com tratativa no mês e que saíram da lista (sem débito vencido).
+  let radarCtx = null;
+  const debTrat = (l) => { const h = histMes(l).find((r) => r.deb != null); return h ? h.deb : null; };
+  const ultTrat = (l) => { const h = histTrat(l); return h.length ? h[h.length - 1] : null; };
+  function radar(o) {
+    radarCtx = o;
+    const { C, CL, sup, ym, hoje } = o;
+    const full = CL.naoPagantes(C.res, sup, ym, hoje, 1e9).lista, pos = new Map(full.map((x, i) => [x.l, i]));
+    const pend = full.slice(0, 30).filter((x) => !histMes(x.l).length), and = [], rec = [];
+    for (const l of Object.keys(TRAT)) {
+      if ((TRAT[l].diretoria || sup) !== sup || !histMes(l).length) continue;
+      if (pos.has(+l)) and.push(full[pos.get(+l)]);
+      else rec.push(CL.cliente(C.res, l, ym, hoje) || { l: +l, n: TRAT[l].nome, c: "-", k: "-", z: "", u: "", det: [], pagou: () => false, v: 0, sd: null });
+    }
+    and.sort((a, b) => b.v - a.v);
+    rec.sort((a, b) => (debTrat(b.l) || 0) - (debTrat(a.l) || 0));
+    return { pend, and, rec, pos };
+  }
+  function barraRadar(r) {
+    const seg = [["pend", r.pend.length, "pendente", "pendentes"], ["em", r.and.length, "em andamento", "em andamento"], ["rec", r.rec.length, "recuperado", "recuperados"]];
+    const tot = seg.reduce((a, s) => a + s[1], 0) || 1;
+    return `<span class="op-radar-t">Radar das tratativas · ${esc(mesTrat ? mesAbrev(mesTrat) : "")}<small>abrir ›</small></span>
+      <span class="op-radar-b">${seg.filter((s) => s[1]).map((s) => `<i class="${s[0]}" style="flex:${s[1]}">${s[1] / tot >= 0.08 ? s[1] : ""}</i>`).join("")}</span>
+      <span class="op-radar-l">${seg.map((s) => `<b class="${s[0]}">● ${s[1]} ${s[1] === 1 ? s[2] : s[3]}</b>`).join("")}</span>`;
+  }
+  function abrirRadar(dlg, aba) {
+    if (!dlg || !radarCtx) return;
+    const o = radarCtx, r = radar(o), mes = mesAbrev(o.ym);
+    const ABAS = [["rec", "Recuperados", r.rec], ["and", "Em andamento", r.and], ["pend", "Pendentes", r.pend]];
+    const lig = (l) => `<button type="button" class="op-lig" data-lig="${l}" title="Clique para copiar o número da ligação">${l}</button>`;
+    const meses = [raiz.Clientes.mesAnt(raiz.Clientes.mesAnt(o.ym)), raiz.Clientes.mesAnt(o.ym), o.ym], lidos = o.C.res.mesesArr || [];
+    const chip = (m, x) => { const rot = MESES[+m.slice(5, 7) - 1]; return !lidos.includes(m) ? `<span class="op-mchip sem">${rot}</span>` : x.pagou(m) ? `<span class="op-mchip ok">${rot}</span>` : `<span class="op-mchip nao">${rot}</span>`; };
+    const fats = (x) => (x.det || []).filter((f) => f.st !== "sem").map((f) => `<span class="op-rf-f op-st-${f.st}">${f.ref.slice(5)}/${f.ref.slice(2, 4)} ${esc(ab(f.v))} · ${ST[f.st]}</span>`).join("") || "—";
+    const ultima = (l) => { const u = ultTrat(l); return u ? `<small class="op-rad-u"><b>${dataHora(u.em)}</b> ${esc(u.txt.length > 90 ? u.txt.slice(0, 90) + "…" : u.txt)}</small>` : "—"; };
+    const desenha = (a) => {
+      const [, nome, L] = ABAS.find((x) => x[0] === a);
+      const cab = `<tr><th>#</th><th>Cliente</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th><th>Faturas ${esc(o.refsNp || "")}</th>${a === "rec" ? `<th class="n">Débito na tratativa</th>` : `<th class="n">Débito vencido</th>${a === "and" ? `<th class="n">Posição</th>` : ""}`}${a === "pend" ? "" : `<th>Última tratativa</th>`}<th>Tratativa</th></tr>`;
+      const linhas = L.map((x, i) => `<tr><td class="op-i">${i + 1}</td><td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c && x.c !== "-" ? x.c : "", x.u].filter(Boolean).join(" · "))}</small></td>
+        <td>${lig(x.l)}</td><td class="op-loc">${esc(x.z || "—")}</td><td class="op-chips">${meses.map((m) => chip(m, x)).join("")}</td><td class="op-rad-f">${fats(x)}</td>
+        ${a === "rec" ? `<td class="n">${debTrat(x.l) != null ? `<b class="op-rec-v">${esc(ab(debTrat(x.l)))}</b>` : "—"}</td>` : `<td class="n"><b class="op-deb">${esc(ab(x.v))}</b></td>${a === "and" ? `<td class="n">${r.pos.get(x.l) + 1}º</td>` : ""}`}
+        ${a === "pend" ? "" : `<td>${ultima(x.l)}</td>`}<td><button type="button" class="op-trat-b" data-trat="${x.l}" title="Ver ou registrar a tratativa">${a === "rec" ? `<span class="op-trat rec">Recuperado</span>` : chipTrat(x.l)}</button></td></tr>`).join("");
+      const desc = { rec: `Clientes com tratativa em ${mes} que saíram da lista de inadimplentes (sem débito vencido nas referências ${o.refsNp || ""}).`,
+        and: `Clientes com tratativa em ${mes} que ainda têm débito vencido. "Posição" é o lugar no ranking de inadimplentes.`,
+        pend: `Clientes do Top 30 inadimplentes sem nenhuma tratativa registrada em ${mes}.` }[a];
+      dlg.innerHTML = `<div class="op-dlg-c">
+        <div class="op-dlg-t"><div><h2>Radar das tratativas – ${esc(mes)} · ${esc(o.sup.charAt(0) + o.sup.slice(1).toLowerCase())}</h2><p>${esc(desc)}</p></div>
+          <div class="op-dlg-b"><button type="button" class="btn-op" data-acao="xlsx">⬇ Baixar radar (Excel)</button><button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
+        <div class="op-rad-abas">${ABAS.map(([k, n, X]) => `<button type="button" class="op-rad-aba ${k} ${k === a ? "sel" : ""}" data-aba="${k}">${n} <span>${X.length}</span></button>`).join("")}</div>
+        <div class="op-dlg-s">${L.length ? `<table class="op-lista"><thead>${cab}</thead><tbody>${linhas}</tbody></table>` : `<p class="op-vazio">Nenhum cliente ${nome.toLowerCase()} em ${esc(mes)}.</p>`}</div>
+        <p class="op-dlg-r">O radar segue as tratativas registradas no mês escolhido no filtro "Mês". Clique no número da ligação para copiar.</p></div>`;
+      dlg.dataset.aba = a;
+    };
+    desenha(aba || "rec");
+    dlg.onclick = async (e) => {
+      if (e.target === dlg) { dlg.close(); return; }
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.acao === "fechar") dlg.close();
+      else if (b.dataset.aba) desenha(b.dataset.aba);
+      else if (b.dataset.acao === "xlsx") baixarRadar(radar(o), o);
+      else if (b.dataset.trat) {
+        const L = [...r.rec, ...r.and, ...r.pend], it = L.find((x) => String(x.l) === b.dataset.trat);
+        if (it) abrirTratativa(document.getElementById("opTrat"), it, o.sup, () => { pintarTrat(document.getElementById("abaOne")); const a = dlg.dataset.aba; Object.assign(r, radar(o)); ABAS.forEach((x) => { x[2] = r[{ rec: "rec", and: "and", pend: "pend" }[x[0]]]; }); desenha(a); });
+      } else if (b.dataset.lig) {
+        const ok = await copiar(b.dataset.lig);
+        b.classList.add(ok ? "copiado" : "erro"); const t0 = b.textContent; b.textContent = ok ? "✓ copiado" : "não copiou";
+        setTimeout(() => { b.textContent = t0; b.classList.remove("copiado", "erro"); }, 1200);
+      }
+    };
+    if (!dlg.open) dlg.showModal();
+  }
+  async function baixarRadar(r, o) {
+    const X = raiz.XlsxGravar; if (!X) return;
+    await lerTratativas();
+    const colunas = [{ t: "Status", w: 14 }, { t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente", w: 44 }, { t: "Carteira", w: 15 }, { t: "Curva", w: 13 },
+      { t: "Localidade", w: 20 }, { t: "Débito na tratativa", w: 16, tipo: "moeda" }, { t: "Débito vencido hoje", w: 16, tipo: "moeda" }, { t: "Posição no ranking", w: 10, tipo: "inteiro" },
+      { t: "Data da última tratativa", w: 17 }, { t: "Tratativas (mais nova primeiro)", w: 70, tipo: "quebra" }];
+    const linha = (st) => (x) => { const h = histTrat(x.l).slice().reverse();
+      return [st, x.l, x.n, x.c, x.k, x.z, debTrat(x.l), x.v || 0, r.pos.has(x.l) ? r.pos.get(x.l) + 1 : null, h.length ? dataHora(h[0].em) : "", h.map((q) => `${dataHora(q.em)} – ${q.txt}`).join("\n")]; };
+    const linhas = [...r.rec.map(linha("Recuperado")), ...r.and.map(linha("Em andamento")), ...r.pend.map(linha("Pendente"))];
+    X.baixar(`Radar_Tratativas_${o.sup}_${o.ym}.xlsx`, [{ nome: "Radar", colunas, linhas }]);
   }
 
   async function copiar(txt) {
