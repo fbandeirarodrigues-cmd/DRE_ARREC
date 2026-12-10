@@ -99,7 +99,7 @@
     const fonte = [
       `Fonte: ${esc(M.meta.arquivo || "planilha de arrecadação")}${M.meta.modificado ? ` (salva em ${new Date(M.meta.modificado).toLocaleDateString("pt-BR")})` : ""}, corte ${dm(c.data)}/${c.data.slice(2, 4)}.`,
       parcial ? `Comparação: ${faixa}.` : "",
-      C.res ? `Pagantes: Acomp. de Arrecadação de ${mesAbrev(ym)} (pagamentos quitados com crédito no mês)${notaForaBase(C.res, sup, ym)}. Inadimplentes: carteiras 1. Empresarial, 3. Público, 5. MCMV e 7. Privado, faturas das referências ${refsNp} vencidas até ${dm(somaDia(ctx.hoje, -1))} e ainda sem pagamento dessas referências no Acomp. de Arrecadação (débito em aberto hoje).` : "",
+      C.res ? `Pagantes: Acomp. de Arrecadação de ${mesAbrev(ym)} (pagamentos quitados com crédito no mês). Inadimplentes: carteiras 1. Empresarial, 3. Público, 5. MCMV e 7. Privado, faturas das referências ${refsNp} vencidas até ${dm(somaDia(ctx.hoje, -1))} e ainda sem pagamento dessas referências no Acomp. de Arrecadação (débito em aberto hoje).` : "",
     ].filter(Boolean).join(" ");
 
     el.innerHTML = `
@@ -205,11 +205,6 @@
       if (z && Math.abs(z - 1) > 0.01 && args.event && args.event.x != null) { args.event.x /= z; args.event.y /= z; }
     },
   };
-  // pagamentos de ligações que ainda não estão na Base_Mat, contados pela cidade
-  function notaForaBase(res, sup, ym) {
-    const f = res.foraBase && res.foraBase[ym] && res.foraBase[ym][sup];
-    return f && f[0] ? `; inclui ${N0.format(f[0])} pagamentos (${ab(f[1])}) de ligações fora da Base_Mat, classificadas pela cidade` : "";
-  }
   // arrecadação líquida ao lado do realizado, com repasse, desconto SAC e o total embaixo
   function liquidaHero(m) {
     const rep = m.rep || 0, desc = m.desc || 0, tot = rep + desc;
@@ -250,7 +245,7 @@
       ? `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th>${d.refs.map((r) => `<th class="n">Fatura ${r.slice(5)}/${r.slice(2, 4)}</th>`).join("")}<th class="n">Débito vencido</th><th>Tratativa</th></tr>`
       : `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th class="n">Pagamentos</th><th class="n">Arrecadado no mês</th></tr>`;
     const linhas = d.lista.map((x, i) => `<tr><td class="op-i">${i + 1}</td>
-        <td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}${x.fb ? `<span class="op-tag op-tag-fb" title="Ligação ainda não está na Base_Mat: diretoria pela cidade, sem carteira e curva">fora da Base_Mat</span>` : ""}<small>${esc([x.c !== "-" ? x.c : "sem carteira", x.u].filter(Boolean).join(" · "))}</small></td>
+        <td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c !== "-" ? x.c : "sem carteira", x.u].filter(Boolean).join(" · "))}</small></td>
         <td class="n">${eco(x.e)}</td><td>${lig(x.l)}</td><td class="op-loc">${esc(x.z || "—")}</td>
         ${np ? `<td class="op-chips">${d.meses.map((m) => chip(m, x)).join("")}</td>${x.det.map((f) => `<td class="n">${fat(f)}</td>`).join("")}<td class="n"><b class="op-deb" title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td><td><button type="button" class="op-trat-b" data-trat="${x.l}" title="Ver ou registrar a tratativa">${chipTrat(x.l)}</button></td>`
           : `<td class="n">${N0.format(x.q || 0)}</td><td class="n"><b title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>`}</tr>`).join("");

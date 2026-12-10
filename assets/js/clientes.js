@@ -18,7 +18,7 @@
 (function (raiz) {
   "use strict";
 
-  const VERSAO = 8; // 8: ligações fora da Base_Mat classificadas pela cidade. 7: 7: guarda os 50 maiores pagantes (Excel Top 50). 6: 6: economias (Eco_total da Base_Mat). 5: 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
+  const VERSAO = 7; // 7: guarda os 50 maiores pagantes (Excel Top 50). 6: 6: economias (Eco_total da Base_Mat). 5: 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
   const VALIDO = new Set(["quitada", "quitada a maior", "quitada a menor"]);
   const CARTEIRAS_NP = /^\s*[1357]\s*\./; // 1. Empresarial, 3. Público, 5. MCMV, 7. Privado
   const TOP_GUARDA = 50; // maiores pagantes guardados por diretoria e mês (popup Top 30 e Excel Top 50)
@@ -65,8 +65,6 @@
   const mesSeg = (ym) => { let [a, m] = ym.split("-").map(Number); m++; if (m > 12) { m = 1; a++; } return `${a}-${p2(m)}`; };
   const mesAnt = (ym) => { let [a, m] = ym.split("-").map(Number); m--; if (!m) { m = 12; a--; } return `${a}-${p2(m)}`; };
   const supDe = (s) => { const n = norm(s); return n === "leste" ? "LESTE" : n === "interior" || n === "lagos" ? "INTERIOR" : null; };
-  // "2-SAO GONCALO" / "São Gonçalo" -> "SAO GONCALO"
-  const cidadeChave = (z) => String(z == null ? "" : z).replace(/^\s*\d+\s*-\s*/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
   const nomeArq = (c) => String(c).replace(/\\/g, "/").split("/").pop();
 
   // ---------------- CSV por streaming ----------------
@@ -198,37 +196,29 @@
     const zip = await X.abrir(blob), sst = await X.lerTextosCompartilhados(zip), abas = await X.mapaAbas(zip);
     const aba = [...abas.keys()][0];
     const cl = ["-"], cu = ["-"], idx = (L, v) => { v = String(v == null || v === "" ? "-" : v).trim(); let i = L.indexOf(v); if (i < 0) { L.push(v); i = L.length - 1; } return i; };
-    const ligs = [], cods = [], ecos = [], porCidade = {};
+    const ligs = [], cods = [], ecos = [];
     let col = null;
     await X.lerAba(zip, aba, sst, (c) => {
       if (!col) {
         const m = {}; c.forEach((v, i) => { if (v != null) m[norm(v)] = i; });
         if (m.numligacao == null || m.superintendencia == null) return;
-        col = { l: m.numligacao, s: m.superintendencia, c: m.macroclustermacrocluster, k: m.macroclustercurvacliente, e: m.ecototal, z: m.cidade };
+        col = { l: m.numligacao, s: m.superintendencia, c: m.macroclustermacrocluster, k: m.macroclustercurvacliente, e: m.ecototal };
         return;
       }
       const l = Math.round(num(c[col.l])), s = supDe(c[col.s]);
       if (!l || !s) return;
       ligs.push(l); ecos.push(col.e != null ? Math.max(0, Math.round(num(c[col.e]))) : 0);
-      if (col.z != null) { const z = cidadeChave(c[col.z]); if (z) { const o = porCidade[z] || (porCidade[z] = [0, 0]); o[s === "LESTE" ? 0 : 1]++; } }
       cods.push((s === "LESTE" ? 1 : 2) | (idx(cl, col.c != null ? c[col.c] : "-") << 2) | (idx(cu, col.k != null ? c[col.k] : "-") << 8));
     }, aoProg, 20);
     if (!col) throw new Error('a base de matrículas não tem as colunas NUM_LIGACAO e SUPERINTENDENCIA');
     const ord = ligs.map((_, i) => i).sort((a, b) => ligs[a] - ligs[b]);
     const L = new Float64Array(ord.length), C = new Uint16Array(ord.length), E = new Uint32Array(ord.length);
     ord.forEach((o, i) => { L[i] = ligs[o]; C[i] = cods[o]; E[i] = ecos[o]; });
-    // cidade -> diretoria, só para cidades inteiras da base (500+ ligações e 95% numa diretoria).
-    // "RIO DE JANEIRO - A" (só parte da cidade) não casa com "RIO DE JANEIRO" e fica de fora.
-    const cidades = {};
-    for (const [z, [le, it]] of Object.entries(porCidade)) {
-      const n = le + it; if (n < 500) continue;
-      if (le / n >= 0.95) cidades[z] = "LESTE"; else if (it / n >= 0.95) cidades[z] = "INTERIOR";
-    }
-    return { ligs: L, cods: C, ecos: E, carteiras: cl, curvas: cu, cidades };
+    return { ligs: L, cods: C, ecos: E, carteiras: cl, curvas: cu };
   }
   function consulta(mat) {
-    const { ligs, cods, ecos, carteiras, curvas } = mat, cidades = mat.cidades || {};
-    const busca = (lig) => {
+    const { ligs, cods, ecos, carteiras, curvas } = mat;
+    return (lig) => {
       let lo = 0, hi = ligs.length - 1;
       while (lo <= hi) {
         const m = (lo + hi) >> 1, v = ligs[m];
@@ -237,9 +227,6 @@
       }
       return null;
     };
-    // ligação fora da Base_Mat: diretoria pela cidade (sem carteira e curva)
-    busca.pelaCidade = (zona) => { const s = cidades[cidadeChave(zona)]; return s ? { s, c: "-", k: "-", e: null, fb: true } : null; };
-    return busca;
   }
 
   // ---------------- Arrecadação por cliente (um mês) ----------------
@@ -248,16 +235,13 @@
     const iL = ix("nligacao"), iMes = ix("mes"), iAno = ix("ano"), iDc = ix("datacredito"), iVa = ix("valautenticado"), iCli = ix("cliente"), iS = ix("situacaopagto"),
       iZ = ix("zonalocalidade"), iU = ix("utilizacaosubcateg");
     if ([iL, iMes, iAno, iDc, iVa, iS].some((i) => i < 0)) throw new Error("o Acompanhamento de Arrecadação não tem as colunas esperadas");
-    const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {}, extra = new Map(), fora = new Map();
-    const fb = { LESTE: [0, 0], INTERIOR: [0, 0] }; // pagamentos de ligações fora da Base_Mat contados pela cidade: [qtd, valor]
+    const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {}, extra = new Map();
     await lerCsv(blob, h, (f) => {
       const va = num(f[iVa]);
       if (!(va > 0) || !VALIDO.has(String(f[iS]).trim().toLowerCase())) return;
-      const l = Math.round(num(f[iL]));
-      let x = busca(l);
-      if (!x) { x = fora.get(l) || (busca.pelaCidade && iZ >= 0 ? busca.pelaCidade(f[iZ]) : null); if (!x) return; fora.set(l, x); } // fora das diretorias do painel
+      const l = Math.round(num(f[iL])), x = busca(l);
+      if (!x) return; // fora das superintendências da base de matrículas
       if (data(f[iDc]).slice(0, 7) === mes) {
-        if (x.fb) { fb[x.s][0]++; fb[x.s][1] += va; }
         soma.set(l, (soma.get(l) || 0) + va); qtd.set(l, (qtd.get(l) || 0) + 1);
         if (!nomes.has(l) && iCli >= 0) nomes.set(l, consertaNome(f[iCli]));
         if (!extra.has(l)) extra.set(l, [semCodigo(f[iZ]), semCodigo(f[iU])]);
@@ -270,13 +254,11 @@
       }
     }, aoBytes);
     const top = { LESTE: [], INTERIOR: [] };
-    const quem = (l) => busca(l) || fora.get(l);
-    for (const [l, v] of soma) { const x = quem(l); top[x.s].push({ l, v }); }
+    for (const [l, v] of soma) { const x = busca(l); top[x.s].push({ l, v }); }
     for (const s of Object.keys(top)) {
-      top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = quem(o.l); const e = extra.get(o.l) || ["", ""]; return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, e: x.e, fb: x.fb || undefined, z: e[0], u: e[1], v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
+      top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = busca(o.l); const e = extra.get(o.l) || ["", ""]; return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, e: x.e, z: e[0], u: e[1], v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
     }
-    fb.LESTE[1] = Math.round(fb.LESTE[1] * 100) / 100; fb.INTERIOR[1] = Math.round(fb.INTERIOR[1] * 100) / 100;
-    return { mes, top, pg, fb };
+    return { mes, top, pg };
   }
 
   // ---------------- Fatura de ciclo (uma referência, um arquivo) ----------------
@@ -326,7 +308,7 @@
     feito += id.mat.it.tamanho || 1;
     const busca = consulta(mat);
 
-    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, avisos = [], falhou = new Set(), mesesArr = [], foraBase = {};
+    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, avisos = [], falhou = new Set(), mesesArr = [];
     for (const a of id.arr) {
       const k = `arr|${assinatura(a.it)}|${kMat}`;
       manter.add(k);
@@ -340,7 +322,6 @@
       for (const s of Object.keys(top)) top[s][r.mes] = juntarTop(top[s][r.mes], r.top[s]);
       for (const [l, refs] of Object.entries(r.pg)) { const L = pg[l] || (pg[l] = []); refs.forEach((x) => { if (!L.includes(x)) L.push(x); }); }
       if (!mesesArr.includes(r.mes)) mesesArr.push(r.mes);
-      if (r.fb) { const F = foraBase[r.mes] || (foraBase[r.mes] = { LESTE: [0, 0], INTERIOR: [0, 0] }); for (const s of ["LESTE", "INTERIOR"]) { F[s][0] += r.fb[s][0]; F[s][1] += r.fb[s][1]; } }
     }
     const ft = {}; // ref -> lig -> [valor, venc, nome]
     for (const f of id.fat) {
@@ -372,7 +353,7 @@
         arr: id.arr.map((a) => ({ mes: a.mes, nome: a.it.nome, modificado: a.it.modificado })),
         fat: id.fat.filter((f) => !falhou.has(f)).map((f) => ({ ref: f.ref, nome: f.it.nome, modificado: f.it.modificado })),
       },
-      top, cand, avisos, mesesArr, foraBase,
+      top, cand, avisos, mesesArr,
     };
   }
 
