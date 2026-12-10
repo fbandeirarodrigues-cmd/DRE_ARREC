@@ -532,21 +532,20 @@ body.op-medindo .op-top li { padding:2px 0; }
 .btn-op.btn-op-50 { background:#2F7FD0; }
 .btn-op.btn-op-50:hover { background:#256BB3; } .btn-op:disabled { opacity:.45; cursor:not-allowed; }
 
-/* radar das tratativas (One Page) */
-.op-radar { display:block; width:calc(100% - 16px); margin:4px 8px 8px; padding:7px 9px; border:1px solid #E1E4EE; border-radius:8px; background:#FAFBFD; cursor:pointer; text-align:left; font-family:Arial, Helvetica, sans-serif; }
-.op-radar:hover { border-color:#C9CEEA; background:#F3F5FB; }
-.op-radar-t { display:flex; justify-content:space-between; font:700 9.5px Arial, sans-serif; color:var(--azul-mar); }
-.op-radar-t small { font-weight:700; color:var(--azul-mar); opacity:.7; }
-.op-radar-b { display:flex; gap:2px; height:14px; margin:5px 0 4px; border-radius:4px; overflow:hidden; background:#EEF0F6; }
-.op-radar-b i { display:flex; align-items:center; justify-content:center; font:700 9px Arial, sans-serif; font-style:normal; color:#fff; min-width:4px; }
+/* radar das tratativas (One Page): barra fina na linha do título, sobre o quadro dos inadimplentes */
+.op-sec2.com-radar { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end; }
+.op-radar { display:block; width:100%; padding:0; border:0; background:none; cursor:pointer; text-align:left; font-family:Arial, Helvetica, sans-serif; }
+.op-radar-b { display:flex; gap:2px; height:5px; border-radius:3px; overflow:hidden; background:#EEF0F6; }
+.op-radar-b i { display:block; min-width:3px; }
 .op-radar-b i.pend { background:#A9AFBD; }
 .op-radar-b i.em { background:#F28C1B; }
 .op-radar-b i.rec { background:#1FA35B; }
-.op-radar-l { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:9px; }
-.op-radar-l b { font-weight:700; }
+.op-radar-l { display:flex; flex-wrap:wrap; gap:0 10px; margin-top:2px; font-size:8.5px; line-height:1.2; }
+.op-radar-l b { font-weight:700; white-space:nowrap; }
 .op-radar-l b.pend { color:#6B7280; }
 .op-radar-l b.em { color:#B85F00; }
 .op-radar-l b.rec { color:#14804A; }
+.op-radar:hover .op-radar-l { text-decoration:underline; }
 .op-rad-abas { display:flex; gap:8px; padding:10px 20px; border-bottom:1px solid var(--cinza-1); }
 .op-rad-aba { font:700 12.5px Arial, sans-serif; padding:7px 16px; border-radius:18px; border:1px solid #D5D9E6; background:#fff; color:var(--azul-mar); cursor:pointer; }
 .op-rad-aba span { display:inline-block; min-width:18px; margin-left:4px; padding:1px 6px; border-radius:9px; background:#EEF0F6; font-size:11px; }

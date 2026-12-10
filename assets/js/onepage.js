@@ -127,10 +127,10 @@
         <div class="op-graf"><span class="op-delta-rot">Delta</span><canvas id="gOnePage" role="img" aria-label="Arrecadação diária: orçado e realizado"></canvas></div>
         <div class="op-faixa">${faixa}</div>
         <div class="op-cmps">${comp}</div>
-        <div class="op-sec2"><b>Top 5 pagantes e inadimplentes</b></div>
+        <div class="op-sec2 ${C.res ? "com-radar" : ""}"><b>Top 5 pagantes e inadimplentes</b>${C.res ? `<button type="button" class="op-radar" title="Radar das tratativas de ${mesAbrev(ym)}: clique para ver os detalhes">${barraRadar(radar({ C, CL, sup, ym, hoje: ctx.hoje, refsNp }))}</button>` : ""}</div>
         <div class="op-tops">
           <div class="op-top bom"><div class="op-top-c"><span>Maiores pagantes – ${mesAbrev(ym)}${parcial ? ` (até ${dm(dataRef)})` : ""}</span>${C.res ? `<button type="button" class="op-mais no-print" data-lista="pag" title="Abrir os 30 maiores pagantes com detalhes">☰ Top 30</button>` : ""}</div><ol>${topP}</ol></div>
-          <div class="op-top ruim"><div class="op-top-c"><span>Maiores inadimplentes – ${refsNp}</span>${C.res ? `<button type="button" class="op-mais no-print" data-lista="np" title="Abrir os 30 maiores inadimplentes com detalhes">☰ Top 30</button>` : ""}</div><ol>${topN}</ol>${C.res ? `<button type="button" class="op-radar no-print" title="Abrir o radar das tratativas (pendentes, em andamento e recuperados)">${barraRadar(radar({ C, CL, sup, ym, hoje: ctx.hoje, refsNp }))}</button>` : ""}</div>
+          <div class="op-top ruim"><div class="op-top-c"><span>Maiores inadimplentes – ${refsNp}</span>${C.res ? `<button type="button" class="op-mais no-print" data-lista="np" title="Abrir os 30 maiores inadimplentes com detalhes">☰ Top 30</button>` : ""}</div><ol>${topN}</ol></div>
         </div>
         <footer class="op-fonte">${fonte}</footer>
       </article>
@@ -150,6 +150,7 @@
       g.classList.toggle("aberta");
       if (g.classList.contains("aberta")) abertas.add(n); else abertas.delete(n);
     };
+    const rb = el.querySelector(".op-radar"); if (rb) rb.onclick = () => abrirRadar(el.querySelector("#opDlg"), "rec");
     el.querySelector(".op-tops").onclick = (e) => {
       const li = e.target.closest(".op-li-trat");
       if (li) {
@@ -157,7 +158,6 @@
         if (it) abrirTratativa(el.querySelector("#opTrat"), it, sup, () => pintarTrat(el));
         return;
       }
-      if (e.target.closest(".op-radar")) { abrirRadar(el.querySelector("#opDlg"), "rec"); return; }
       const b = e.target.closest(".op-mais"); if (!b) return;
       abrirLista(el.querySelector("#opDlg"), b.dataset.lista, { C, CL, sup, ym, hoje: ctx.hoje, parcial, dataRef, refsNp });
     };
@@ -383,9 +383,7 @@
   }
   function barraRadar(r) {
     const seg = [["pend", r.pend.length, "pendente", "pendentes"], ["em", r.and.length, "em andamento", "em andamento"], ["rec", r.rec.length, "recuperado", "recuperados"]];
-    const tot = seg.reduce((a, s) => a + s[1], 0) || 1;
-    return `<span class="op-radar-t">Radar das tratativas · ${esc(mesTrat ? mesAbrev(mesTrat) : "")}<small>abrir ›</small></span>
-      <span class="op-radar-b">${seg.filter((s) => s[1]).map((s) => `<i class="${s[0]}" style="flex:${s[1]}">${s[1] / tot >= 0.08 ? s[1] : ""}</i>`).join("")}</span>
+    return `<span class="op-radar-b">${seg.filter((s) => s[1]).map((s) => `<i class="${s[0]}" style="flex:${s[1]}"></i>`).join("")}</span>
       <span class="op-radar-l">${seg.map((s) => `<b class="${s[0]}">● ${s[1]} ${s[1] === 1 ? s[2] : s[3]}</b>`).join("")}</span>`;
   }
   function abrirRadar(dlg, aba) {
