@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.18.0 — 11/12/2026
+- One Page Arrecadação: o botão "Imprimir / salvar PDF" abre uma janela para escolher Leste, Interior ou Leste e Interior (separados). Com as duas, o PDF sai com 2 páginas A4, uma por diretoria, Leste na 1ª e Interior na 2ª; os números não são somados.
+- A impressão só da diretoria que está na tela continua igual à de antes; ao terminar, a tela volta para a diretoria em que estava.
+
 ## 3.17.0 — 10/12/2026
 - Tratativas: cada registro exige um plano de ação (Contato, Visita, Corte, Acordo ou Previsão), escolhido junto com o texto.
 - O status mostra o plano da tratativa mais recente do mês na mesma caixinha: "Previsão | Em andamento". O histórico mostra o plano de cada registro.

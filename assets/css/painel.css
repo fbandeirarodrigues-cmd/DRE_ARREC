@@ -537,6 +537,25 @@ body.op-medindo .op-n small { display:inline; margin-left:6px; }
 body.op-medindo .op-top li { padding:2px 0; }
 .op-trat-ro { margin:0 0 12px; padding:9px 12px; background:#F1F3F8; border-radius:8px; font-size:12px; color:var(--cinza-4); }
 .op-trat-a .btn-op { margin-left:0; }
+/* janela "Imprimir": Leste, Interior ou as duas (uma página por diretoria) */
+.op-imp-dlg { width:min(440px, 94vw); }
+.op-imp-o { display:flex; flex-direction:column; gap:8px; padding:14px 20px; }
+.op-imp-o label { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid #D5D9E6; border-radius:8px; cursor:pointer; font-size:13px; }
+.op-imp-o label:has(input:checked) { border-color:var(--azul-mar); background:#F3F5FC; }
+.op-imp-o input { accent-color:var(--azul-mar); width:16px; height:16px; margin:0; }
+.op-imp-o small { margin-left:auto; color:var(--cinza-3); font-size:11px; }
+.op-imp-a { display:flex; justify-content:flex-end; gap:8px; padding:4px 20px 16px; }
+.op-imp-a .btn-op { margin-left:0; }
+.btn-op.op-btn-sec { background:#fff; color:var(--azul-mar); border:1px solid #C9CEEA; }
+/* várias páginas: cópias prontas para o papel, uma por diretoria */
+#opImpressao { display:none; }
+#opImpressao .op-graf-img { display:block; width:100%; height:100%; }
+@media print {
+  body.op-multi #abaOne > .op-pagina { display:none !important; }
+  body.op-multi #opImpressao { display:block; }
+  #opImpressao .op-pagina { break-after:page; }
+  #opImpressao .op-pagina:last-child { break-after:auto; }
+}
 .btn-op.btn-op-50 { background:#2F7FD0; }
 .btn-op.btn-op-50:hover { background:#256BB3; } .btn-op:disabled { opacity:.45; cursor:not-allowed; }
 

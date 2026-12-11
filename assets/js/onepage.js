@@ -135,14 +135,15 @@
         <footer class="op-fonte">${fonte}</footer>
       </article>
       <dialog class="op-dlg no-print" id="opDlg" aria-label="Lista detalhada"></dialog>
-      <dialog class="op-dlg op-trat-dlg no-print" id="opTrat" aria-label="Tratativa do cliente"></dialog>`;
+      <dialog class="op-dlg op-trat-dlg no-print" id="opTrat" aria-label="Tratativa do cliente"></dialog>
+      <dialog class="op-dlg op-imp-dlg no-print" id="opImp" aria-label="Imprimir"></dialog>`;
     carregarTrat().then((mudou) => { if (mudou) pintarTrat(el); });
 
     el.querySelector(".op-controles").onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.sup) ctx.aoMudar("sup", b.dataset.sup);
       else if (b.dataset.rf) ctx.aoMudar("rf", b.dataset.rf);
-      else if (b.id === "opImprimir") raiz.print();
+      else if (b.id === "opImprimir") perguntarImpressao(el.querySelector("#opImp"), ctx);
     };
     el.querySelector(".op-tab").onclick = (e) => {
       const tr = e.target.closest(".op-sem"); if (!tr) return;
@@ -511,8 +512,12 @@
     return h;
   }
   function ajustarImpressao() {
+    if (document.body.classList.contains("op-multi")) return; // páginas já preparadas (Leste e Interior)
     const pg = document.querySelector("#abaOne:not([hidden]) .op-pagina");
     if (!pg || !document.body.classList.contains("modo-onepage")) return;
+    ajustarPagina(pg);
+  }
+  function ajustarPagina(pg) {
     pg.style.zoom = "";
     let h = medir(pg);
     if (h <= ALTURA_UTIL && pg.dataset.ultima !== "1") return;
@@ -538,7 +543,12 @@
     pg.style.zoom = (Math.floor((ALTURA_UTIL / h) * 1000) / 1000).toString();
   }
   function desfazerImpressao() {
-    const pg = document.querySelector(".op-pagina"); if (!pg) return;
+    if (document.body.classList.contains("op-multi")) {
+      document.body.classList.remove("op-multi");
+      const x = document.getElementById("opImpressao"); if (x) x.remove();
+      return;
+    }
+    const pg = document.querySelector("#abaOne .op-pagina"); if (!pg) return;
     pg.style.zoom = "";
     pg.classList.remove("op-graf-alto");
     pg.querySelectorAll(".op-fecha-impressao").forEach((g) => g.classList.remove("op-fecha-impressao"));
@@ -547,6 +557,67 @@
   if (typeof window !== "undefined" && window.addEventListener) {
     window.addEventListener("beforeprint", ajustarImpressao);
     window.addEventListener("afterprint", desfazerImpressao);
+  }
+
+  // ---------------- impressão de uma ou das duas diretorias ----------------
+  const ordemSup = (L) => L.slice().sort((a, b) => (a === "LESTE" ? 0 : 1) - (b === "LESTE" ? 0 : 1) || a.localeCompare(b));
+  const nomeSup = (s) => s.charAt(0) + s.slice(1).toLowerCase();
+  function perguntarImpressao(dlg, ctx) {
+    if (!dlg) { raiz.print(); return; }
+    const sups = ordemSup(ctx.sups), atual = ctx.f.sup;
+    const opc = [...sups.map((s) => [s, nomeSup(s), "1 página"]), ...(sups.length > 1 ? [[sups.join(","), sups.map(nomeSup).join(" e ") + " (separados)", `${sups.length} páginas: ${sups.map((s, i) => nomeSup(s) + " na " + (i + 1) + "ª").join(", ")}`]] : [])];
+    dlg.innerHTML = `<div class="op-dlg-c">
+        <div class="op-dlg-t"><div><h2>Imprimir / salvar PDF</h2><p>${esc(MESES_L[+ctx.ym.slice(5, 7) - 1])}/${ctx.ym.slice(0, 4)} · uma página A4 por diretoria</p></div>
+          <div class="op-dlg-b"><button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
+        <div class="op-dlg-s op-imp-o">${opc.map(([v, n, d]) => `<label><input type="radio" name="opImpSup" value="${v}" ${v === atual ? "checked" : ""}><b>${esc(n)}</b><small>${esc(d)}</small></label>`).join("")}</div>
+        <div class="op-imp-a"><button type="button" class="btn-op op-btn-sec" data-acao="fechar">Cancelar</button><button type="button" class="btn-op" data-acao="imprimir">🖨 Imprimir</button></div></div>`;
+    dlg.onclick = (e) => {
+      if (e.target === dlg) { dlg.close(); return; }
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.acao === "fechar") { dlg.close(); return; }
+      if (b.dataset.acao !== "imprimir") return;
+      const v = (dlg.querySelector('input[name="opImpSup"]:checked') || {}).value || atual;
+      dlg.close();
+      const lista = v.split(",");
+      if (lista.length === 1 && lista[0] === atual) { setTimeout(() => raiz.print(), 50); return; } // igual a antes
+      imprimirVarias(ctx, lista);
+    };
+    dlg.showModal();
+  }
+  const quadro = () => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 60)));
+  // Monta uma cópia de cada página já ajustada para o A4 (gráfico vira imagem) e imprime todas; depois volta à diretoria da tela.
+  async function imprimirVarias(ctx, lista) {
+    const orig = ctx.f.sup, paginas = [];
+    let cur = orig;
+    try {
+      for (const s of lista) {
+        if (s !== cur) { ctx.aoMudar("sup", s); cur = s; }
+        await quadro();
+        const pg = document.querySelector("#abaOne .op-pagina"); if (!pg) continue;
+        document.body.classList.add("op-medindo");
+        ajustarPagina(pg);
+        document.body.classList.add("op-medindo"); // a medição tira a classe; fica para desenhar o gráfico no tamanho do papel
+        ajustarGrafico();
+        const cv = pg.querySelector("canvas"), img = cv ? cv.toDataURL("image/png") : null;
+        const cp = pg.cloneNode(true);
+        document.body.classList.remove("op-medindo");
+        if (img) { const c2 = cp.querySelector("canvas"); const im = document.createElement("img"); im.src = img; im.className = "op-graf-img"; im.alt = "Gráfico diário"; c2.replaceWith(im); }
+        cp.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
+        paginas.push(cp);
+        desfazerImpressao();
+      }
+    } finally {
+      if (cur !== orig) ctx.aoMudar("sup", orig);
+    }
+    await quadro();
+    const box = document.createElement("div"); box.id = "opImpressao";
+    paginas.forEach((p) => box.appendChild(p));
+    // dentro da aba, no lugar da página da tela: o papel fica igual ao da impressão de uma diretoria
+    (document.getElementById("abaOne") || document.body).appendChild(box);
+    document.body.classList.add("op-multi");
+    raiz.print();
+    // alguns navegadores não disparam "afterprint": limpa de qualquer forma quando a janela de impressão fecha
+    setTimeout(() => { if (document.body.classList.contains("op-multi") && !raiz.matchMedia("print").matches) desfazerImpressao(); }, 1500);
   }
 
   raiz.OnePage = { render, ajustarImpressao , lerTratativas, usarTratativas };
