@@ -11,6 +11,13 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.19.0 — 15/12/2026
+- Nova aba **Fechamento de Arrecadação**: os 7 slides do fechamento mensal (Panorama, Realizado vs orçamentos, Acumulado no ano, Volume operacional, Composição, Tabela mensal e Conclusão), montados a partir da aba "Analise - Diarizado" da planilha de arrecadação.
+- Escolha de diretoria (Leste/Interior), mês de fechamento (só meses fechados), Eq.: Reajustes SIM/NÃO e **RF master** (RF3T25, RF1T26, RF2T26, RF3T26); os demais RFs aparecem como citação.
+- Meses sem orçamento do RF master: orçado = realizado, marcado com *.
+- Textos gerados por regras a partir dos números, editáveis na tela antes de exportar ("↺ Textos originais" desfaz).
+- Exportação em PDF (uma página 16:9 por slide) e em PPT (.pptx com gráficos editáveis), usando a biblioteca PptxGenJS (MIT), carregada só ao gerar o PPT.
+
 ## 3.18.0 — 11/12/2026
 - One Page Arrecadação: o botão "Imprimir / salvar PDF" abre uma janela para escolher Leste, Interior ou Leste e Interior (separados). Com as duas, o PDF sai com 2 páginas A4, uma por diretoria, Leste na 1ª e Interior na 2ª; os números não são somados.
 - A impressão só da diretoria que está na tela continua igual à de antes; ao terminar, a tela volta para a diretoria em que estava.
