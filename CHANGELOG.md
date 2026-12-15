@@ -12,6 +12,7 @@ ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia 
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
 ## 3.19.3 — 15/12/2026
+- Versão congelada em `versoes/v3.19-fechamento/`.
 - Fechamento de Arrecadação: os gráficos não crescem mais ao imprimir/gerar PDF (antes invadiam a caixa "Leitura do gráfico" e ficavam assim mesmo depois de cancelar a impressão).
 
 ## 3.19.2 — 15/12/2026
