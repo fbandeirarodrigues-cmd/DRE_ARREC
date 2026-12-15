@@ -33,6 +33,26 @@
     const VENC = parse(base.VENC.linhas), DESC = parse(base.DESC.linhas);
     const ORC = Object.entries(base.ORC.linhas).map(([k, v]) => { const p = k.split("|"); return { sup: p[0], data: p[1], ym: p[1].slice(0, 7), rf: p[2], v }; });
     const CAL = base.CAL.dias;
+    // Orçamento de arrecadação da planilha do RF (aba CONSOLIDAÇÃO_DRE), quando carregada: o total do mês vem dela,
+    // distribuído nos dias no mesmo formato da aba ARQUIVO (ou igualmente nos dias úteis, se a ARQUIVO não tiver o mês).
+    const rfFonte = {}; // "RF|SUP|ym" -> arquivo
+    for (const ex of opcoes.rfMensal || []) {
+      for (const [sup, porMes] of Object.entries(ex.arrec || {})) for (const [ym, total] of Object.entries(porMes)) {
+        if (!total) continue;
+        const dias = ORC.filter((o) => o.sup === sup && o.rf === ex.rf && o.ym === ym);
+        const soma = dias.reduce((s, o) => s + o.v, 0);
+        if (dias.length && soma) { for (const o of dias) o.v = o.v * total / soma; }
+        else {
+          for (let i = ORC.length - 1; i >= 0; i--) if (ORC[i].sup === sup && ORC[i].rf === ex.rf && ORC[i].ym === ym) ORC.splice(i, 1);
+          const porDu = {}; // primeiro dia de cada dia útil do mês
+          for (const d of Object.keys(CAL).sort()) if (d.startsWith(ym) && CAL[d] > 0 && !porDu[CAL[d]]) porDu[CAL[d]] = d;
+          const uteis = Object.values(porDu);
+          if (!uteis.length) continue;
+          for (const d of uteis) ORC.push({ sup, data: d, ym, rf: ex.rf, v: total / uteis.length });
+        }
+        rfFonte[`${ex.rf}|${sup}|${ym}`] = ex.arquivo;
+      }
+    }
     const nomes = Object.assign({}, base.VENC.nomes, base.CLUSTER.nomes, base.NOTA.nomes, base.ARREC.nomes);
 
     const passa = (r, f) => r.sup === f.sup && (f.car === TODOS || r.car === f.car) && (f.cur === TODOS || r.cur === f.cur);
@@ -290,6 +310,7 @@
       },
       meses, corte, frescor, diasUteis, diario, mensal, comparavel, acumuladoAno, projecao, semanas,
       orcamentoDisponivel, rfsDoAno, rfPadrao, orcamentoDiario, orcamentoMes,
+      fonteOrcamento: (rf, sup, ym) => rfFonte[`${rf}|${sup}|${ym}`] || null,
       meta: base.meta,
     };
   }

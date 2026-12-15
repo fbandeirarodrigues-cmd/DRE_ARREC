@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.19.1";
+  const VERSAO_PAINEL = "3.19.2";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -105,7 +105,7 @@
   const ehPlanilhaRF = (a) => /\.xlsx$/i.test(a.nome) && !!window.DRE.nomeRF(a.arquivo) && !/arrecada/i.test(a.arquivo.normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
   async function lerPlanilhaRF(a) {
     const f = await arquivoDe(a);
-    const chave = `dre_arrec::rf::${a.arquivo}|${f.size}|${f.lastModified}`;
+    const chave = `dre_arrec::rf::v2|${a.arquivo}|${f.size}|${f.lastModified}`; // v2: inclui a arrecadação do RF
     try { const c = localStorage.getItem(chave); if (c) return JSON.parse(c); } catch (_) {}
     avisar(`Lendo o orçamento ${window.DRE.nomeRF(a.arquivo)} em "${a.arquivo}"…`);
     const ex = await window.DRE.extrairRF(f, a.arquivo);
@@ -141,7 +141,7 @@
       try { extras.push(await lerPlanilhaRF(a)); }
       catch (e) { console.error(e); avisar(`Não foi possível ler o orçamento em "${a.arquivo}": ${e.message || e}`, true); }
     }
-    if (!fontes) { dreFontes = { fontes: null, nomes: null, extras }; avisar("Orçamento lido. Falta abrir os CSVs da DRE (DRE_LESTE e DRE_INTERIOR)."); return true; }
+    if (!fontes) { dreFontes = { fontes: null, nomes: null, extras }; recriarModelo(); avisar("Orçamento lido. Falta abrir os CSVs da DRE (DRE_LESTE e DRE_INTERIOR)."); return true; }
     usarDRE({ fontes, nomes, extras });
     return true;
   }
@@ -149,6 +149,7 @@
     try {
       dre = window.DRE.criar(pacote.fontes, { nomes: pacote.nomes }, pacote.extras || []);
       dreFontes = pacote;
+      recriarModelo(true);
       mostrarPainel();
       render();
     } catch (e) { console.error(e); avisar("Não foi possível ler a DRE: " + (e.message || e), true); }
@@ -219,11 +220,21 @@
     $("#vazio").hidden = true; $("#painel").hidden = false; $("#btnImprimir").hidden = false;
     $("#btnBaixar").hidden = !!window.__BASE_EMBUTIDA || typeof CompressionStream === "undefined";
   }
+  // Modelo da arrecadação; o orçamento de arrecadação vem da planilha do RF quando ela estiver carregada.
+  function criarModelo() {
+    const E = window.__BASE_EMBUTIDA;
+    modelo = window.Modelo.criar(baseAtual, { hoje: E && E.hoje ? E.hoje : isoLocal(new Date()),
+      rfMensal: (dreFontes && dreFontes.extras || []).filter((e) => e.arrec) });
+  }
+  function recriarModelo(semRender) {
+    if (!baseAtual) return;
+    criarModelo();
+    if (!semRender) render();
+  }
   function mostrarBase(base, manterSelecao) {
     baseAtual = base;
     // mês corrente travado em hoje (no HTML independente, o "hoje" de quando foi gerado)
-    const E = window.__BASE_EMBUTIDA;
-    modelo = window.Modelo.criar(base, { hoje: E && E.hoje ? E.hoje : isoLocal(new Date()) });
+    criarModelo();
     window.__baseNova = !manterSelecao;
     mostrarPainel();
     prepararFiltros();

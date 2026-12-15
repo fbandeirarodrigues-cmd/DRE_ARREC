@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.19.2 — 15/12/2026
+- Orçamento de arrecadação: quando a planilha do RF (aba CONSOLIDAÇÃO_DRE, moeda Nominal, Original + Calibração) estiver na pasta DRE - BI, o total de cada mês vem dela, distribuído nos dias no mesmo formato da aba ARQUIVO. Vale para Arrecadação, Caixa, One Page e Fechamento.
+- Corrige meses em que a aba ARQUIVO trazia um orçamento diferente do RF oficial.
+
 ## 3.19.1 — 15/12/2026
 - Fechamento de Arrecadação: textos que não cabem na caixa (ex.: "Leitura do gráfico") reduzem a fonte automaticamente até caber, inclusive depois de editados.
 

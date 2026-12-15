@@ -113,7 +113,7 @@
     const aba = [...abas.keys()].find((n) => semAcento(n).replace(/\s/g, "").startsWith("CONSOLIDACAO_DRE"));
     if (!aba) throw new Error(`A planilha "${arquivo}" não tem a aba CONSOLIDAÇÃO_DRE.`);
     const sst = await X.lerTextosCompartilhados(zip);
-    const dados = {}; let col = null, ymMin = "9", ymMax = "0";
+    const dados = {}, arrec = {}; let col = null, ymMin = "9", ymMax = "0";
     await X.lerAba(zip, aba, sst, (c, n) => {
       if (n === 1) {
         const h = c.map((x) => semAcento(String(x || "")));
@@ -126,10 +126,15 @@
       let sup = semAcento(String(c[col.sup] || ""));
       if (sup === "LAGOS") sup = "INTERIOR";
       if (sup !== "LESTE" && sup !== "INTERIOR") return;
-      const ind = MAPA_RF[semAcento(String(c[col.desc] || ""))];
-      if (!ind) return;
+      const desc = semAcento(String(c[col.desc] || ""));
+      const ind = MAPA_RF[desc];
+      if (!ind && desc !== "ARRECADACAO") return;
       const d = X.serialParaData(c[col.ref]);
       if (!d) return;
+      if (desc === "ARRECADACAO") { // orçamento de arrecadação do mês (usado no lugar da aba ARQUIVO)
+        const s = (arrec[sup] = arrec[sup] || {}); s[d.slice(0, 7)] = (s[d.slice(0, 7)] || 0) + (Number(c[col.val]) || 0);
+        return;
+      }
       const ym = d.slice(0, 7), v = Number(c[col.val]) || 0;
       if (ym < ymMin) ymMin = ym; if (ym > ymMax) ymMax = ym;
       const m = ((dados[sup] = dados[sup] || {})[ym] = dados[sup][ym] || {});
@@ -143,7 +148,7 @@
       m["FATURAMENTO BRUTO"] = m["FATURAMENTO DIRETO"] + m["FATURAMENTO INDIRETO"];
       m["FATURAMENTO LIQUIDO"] = m["FATURAMENTO BRUTO"] + g("CANCELAMENTOS");
     }
-    return { rf, arquivo, dados, de: ymMin, ate: ymMax };
+    return { rf, arquivo, dados, arrec, de: ymMin, ate: ymMax };
   }
 
   // fontes: { LESTE: textoCsv, INTERIOR: textoCsv }; extras: [{ rf, dados: {SUP: {ym: {IND: v}}} }] (orçamentos em planilha)
