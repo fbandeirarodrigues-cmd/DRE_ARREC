@@ -901,10 +901,11 @@
     if (!fechados.length) { $("#abaFech").innerHTML = `<p class="dica">Nenhum mês fechado na base para ${esc(F.sup)}.</p>`; return; }
     const ym = fechados.includes(F.fechYm) ? F.fechYm : fechados[0];
     window.Fechamento.render($("#abaFech"), {
-      modelo, f, ym, sups: modelo.diretorias(), meses: fechados,
+      modelo, f, ym, sups: modelo.diretorias(), meses: fechados, rfMaster: F.fechRf,
       aoMudar: (k, v) => {
         if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; }
         else if (k === "ym") F.fechYm = v;
+        else if (k === "rf") F.fechRf = v;
         else if (k === "reaj") F.reaj = v;
         mudou();
       },

@@ -45,15 +45,24 @@
     for (const rf of rfsAno) orc[rf] = meses.map((m) => M.orcamentoMes(f, rf, m));
     const rfs = rfsAno.filter((rf) => orc[rf].some((v) => v != null)).slice(-4);
     const rfsMes = rfs.filter((rf) => orc[rf][n - 1] != null);
-    const rfAnual = M.rfPadrao(f.sup, ano);
+    // RF master: o escolhido na tela; padrão = o mais recente com orçamento no mês (senão o anual)
+    const rfsSel = rfsAno.slice(-4); // todos os RFs do ano podem ser o master (ex.: RF3T26 num fechamento de setembro)
+    const rfAnual = rfsSel.includes(ctx.rfMaster) ? ctx.rfMaster : rfsMes.length ? rfsMes[rfsMes.length - 1] : M.rfPadrao(f.sup, ano);
     const m12 = Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, "0")}`);
-    const orcAnual = rfAnual ? m12.map((m) => M.orcamentoMes(f, rfAnual, m) || 0) : m12.map(() => 0);
+    const ult3 = serie.slice(Math.max(0, n - 3));
+    const ritmo = ult3.length ? ult3.reduce((a, x) => a + x.arr, 0) / ult3.length : 0;
+    // sem orçado no RF master, o realizado vale como meta (marcado com *); nos meses futuros, a projeção
+    const estrela = [];
+    const orcAnual = m12.map((m, i) => {
+      const v = rfAnual ? M.orcamentoMes(f, rfAnual, m) : null;
+      if (v != null) return v;
+      if (i < n) { estrela.push(i); return serie[i].arr; }
+      return ritmo;
+    });
     // acumulado e projeção (incremento mensal = média dos últimos 3 meses fechados)
     const acumReal = [], acumOrc = [];
     serie.reduce((a, x, i) => (acumReal[i] = a + x.arr), 0);
     orcAnual.reduce((a, v, i) => (acumOrc[i] = a + v), 0);
-    const ult3 = serie.slice(Math.max(0, n - 3));
-    const ritmo = ult3.length ? ult3.reduce((a, x) => a + x.arr, 0) / ult3.length : 0;
     const proj = m12.map((_, i) => (i < n - 1 ? null : acumReal[n - 1] + ritmo * (i - (n - 1))));
     const realAc = acumReal[n - 1], orcAc = acumOrc[n - 1], orcAno = acumOrc[11], projAno = proj[11];
     // reajuste tarifário usado para equalizar o mesmo mês do ano anterior
@@ -65,12 +74,16 @@
     const min = (k) => Math.min(...hist.map((x) => (typeof k === "function" ? k(x) : x[k])));
     const rank = 1 + serie.filter((x) => x.arr > cur.arr).length;
     const D = {
-      ctx, ym, ano, n, meses, ymAnt, ymAA, serie, cur, ant, aa, rfs, rfsMes, orc, rfAnual, orcAnual, acumReal, acumOrc, proj,
+      ctx, ym, ano, n, meses, ymAnt, ymAA, serie, cur, ant, aa, rfs, rfsSel, rfsMes, orc, rfAnual, orcAnual, acumReal, acumOrc, proj, estrela,
       realAc, orcAc, orcAno, projAno, ritmo, reajuste, reaj: !!f.reaj, sup: f.sup, rank,
       Mes: cap(nomeMes(ym)), mes: nomeMes(ym), mesAnt: nomeMes(ymAnt), cAnt: MESES_C[mesN(ymAnt) - 1], cAA: curto(ymAA), cMes: curto(ym),
       supNome: f.sup === "LESTE" ? "Leste" : f.sup === "INTERIOR" ? "Interior" : cap(f.sup.toLowerCase()),
       vAnt: vr(cur.arr, ant.arr), vAA: vr(cur.arr, aa.arr),
-      vsRF: rfsMes.map((rf) => ({ rf, orc: orc[rf][n - 1], v: vr(cur.arr, orc[rf][n - 1]) })),
+      // master primeiro; os demais RFs do mês entram como citação
+      vsRF: (rfAnual ? [rfAnual] : []).concat(rfsMes.filter((r) => r !== rfAnual)).map((rf) => {
+        const o = rf === rfAnual ? orcAnual[n - 1] : orc[rf][n - 1];
+        return { rf, orc: o, v: vr(cur.arr, o), master: rf === rfAnual, est: rf === rfAnual && estrela.includes(n - 1), nome: rf + (rf === rfAnual && estrela.includes(n - 1) ? "*" : "") };
+      }),
       cobertura: cur.venc ? cur.arr / cur.venc : null,
       cobMax: cur.venc ? cur.arr / cur.venc >= max((x) => (x.venc ? x.arr / x.venc : 0)) - 1e-9 : false,
       recRecorde: cur.recup >= max("recup") - 0.5, descRecorde: -cur.desc >= max((x) => -x.desc) - 0.5 && cur.desc < 0,
@@ -84,13 +97,15 @@
     D.gapAc = realAc - orcAc; D.gapAcPct = vr(realAc, orcAc);
     D.superavit = projAno - orcAno; D.superavitPct = vr(projAno, orcAno);
     D.acimaRF = D.vsRF.filter((x) => x.v >= 0).length;
+    D.mst = D.vsRF.find((x) => x.master) || null; D.citas = D.vsRF.filter((x) => !x.master);
+    D.notaEst = estrela.length ? `* ${rfAnual} sem orçamento em ${estrela.length === 1 ? MESES_C[estrela[0]] : MESES_C[estrela[0]] + "–" + MESES_C[estrela[estrela.length - 1]]}/${ano.slice(2)}: orçado = realizado.` : "";
     // meses do ano acima do RF anual (para a leitura do gráfico)
     const folgas = serie.map((x, i) => (rfAnual && orc[rfAnual] && orc[rfAnual][i] != null ? x.arr - orc[rfAnual][i] : null));
     D.mesesComRF = folgas.filter((v) => v != null).length;
     D.mesesAcima = folgas.filter((v) => v != null && v >= 0).length;
     let iMax = -1; folgas.forEach((v, i) => { if (v != null && (iMax < 0 || v > folgas[iMax])) iMax = i; });
     D.mesMaiorFolga = iMax >= 0 ? MESES_L[iMax] : null;
-    D.gapRF = rfAnual && orc[rfAnual] && orc[rfAnual][n - 1] != null ? { v: cur.arr - orc[rfAnual][n - 1], p: vr(cur.arr, orc[rfAnual][n - 1]) } : null;
+    D.gapRF = rfAnual ? { v: cur.arr - orcAnual[n - 1], p: vr(cur.arr, orcAnual[n - 1]), est: estrela.includes(n - 1) } : null;
     D.arrDU = cur.du ? cur.arr / cur.du : 0; D.ecoDU = cur.du ? cur.eco / cur.du : 0;
     D.vArrDU = vr(D.arrDU, aa.du ? aa.arr / aa.du : 0); D.vEcoDU = vr(D.ecoDU, aa.du ? aa.eco / aa.du : 0);
     D.positivos = pontosPositivos(D); D.atencao = pontosAtencao(D);
@@ -105,7 +120,7 @@
     if (D.cobertura != null && D.cobertura >= 1) out.push(`Arrecadação cobre ${pctS(D.cobertura)} dos vencimentos`);
     if (D.recRecorde) out.push(`Recuperação de débitos recorde: ${mi(c.recup)}`);
     else if (vRecAnt != null && vRecAnt > 0.05) out.push(`Recuperação de débitos ${sinal(vRecAnt)} ante ${D.mesAnt}: ${mi(c.recup)}`);
-    if (D.vsRF.length && D.acimaRF === D.vsRF.length) out.push(`Realizado acima ${D.vsRF.length === 1 ? "do orçamento" : `d${NUM_EXT[D.vsRF.length]} orçamentos`} do mês`);
+    if (D.mst && !D.mst.est && D.mst.v >= 0) out.push(`Realizado ${sinal(D.mst.v)} acima do ${D.mst.rf} (RF master)`);
     if (D.vAnt != null && D.vAnt > 0) out.push(`Arrecadação ${sinal(D.vAnt)} ante ${D.mesAnt}`);
     if (vEcoAA != null && vEcoAA > 0) out.push(`${int(c.eco)} economias pagantes, ${sinal(vEcoAA)} sobre ${D.cAA}`);
     if (D.rank <= 2 && D.n > 2) out.push(`${D.rank === 1 ? "Maior" : "2ª maior"} arrecadação do ano`);
@@ -123,7 +138,7 @@
       if (!D.reaj && D.reajuste > 0.0005 && D.vAA < D.reajuste) out.push(`Arrecadação ${sinal(D.vAA)} vs ${D.cAA}, abaixo do reajuste (${pctS(D.reajuste, 3)})`);
       else if (D.reaj && D.vAA < 0) out.push(`Arrecadação ${sinal(D.vAA)} vs ${D.cAA}, já descontado o reajuste`);
     }
-    for (const x of D.vsRF) if (x.v < 0) out.push(`Realizado ${sinal(x.v)} abaixo do ${x.rf}`);
+    for (const x of D.vsRF) if (x.v < 0) out.push(`Realizado ${sinal(x.v)} abaixo do ${x.rf}${x.master ? " (RF master)" : ""}`);
     if (D.vAnt != null && D.vAnt < 0) out.push(`Arrecadação ${sinal(D.vAnt)} ante ${D.mesAnt}`);
     if (D.cobertura != null && D.cobertura < 1) out.push(`Arrecadação cobre ${pctS(D.cobertura)} dos vencimentos`);
     if (vAntecip != null && vAntecip < 0) out.push(`Antecipação recua ${sinal(vAntecip)} ante ${D.mesAnt}`);
@@ -153,7 +168,7 @@
   // ---------- slides ----------
   function slide1(D) {
     const c = D.cur, a = D.aa;
-    const sub = D.rfsMes.length ? `Realizado comparado ao mês anterior e ${D.rfsMes.length === 1 ? "ao orçamento" : "aos orçamentos"} ${lista(D.rfsMes)}` : `Realizado comparado ao mês anterior e a ${D.cAA}`;
+    const sub = D.mst ? `Realizado comparado ao mês anterior e ao RF master ${D.mst.nome}${D.citas.length ? `, com citação de ${lista(D.citas.map((x) => x.rf))}` : ""}` : `Realizado comparado ao mês anterior e a ${D.cAA}`;
     let h = box(0, 0, W, 187, "fc-navy") + box(0, 187, W, 6, "fc-tealbg") +
       txt(58, 38, 1056, 31, "fc-kick", "<p>RELATÓRIO DE ARRECADAÇÃO</p>") +
       txt(58, 69, 1152, 58, "fc-h1", `<p>${D.Mes} / ${D.ano} — Panorama Geral</p>`, "s1tit") +
@@ -167,7 +182,7 @@
       return k;
     };
     h += kpi(58, "ARRECADAÇÃO", `R$ ${nf(c.arr / 1e6, 2)} mi`, `R$ ${int(c.arr)} — superintendência ${D.supNome}`,
-      [[D.vAnt, `vs ${D.cAnt}`]].concat(D.vsRF.map((x) => [x.v, x.rf])));
+      [[D.vAnt, `vs ${D.cAnt}`]].concat(D.vsRF.map((x) => [x.v, x.nome])));
     h += kpi(464, "ECONOMIAS PAGANTES", int(c.eco), "pagantes no mês", [[vr(c.eco, D.ant.eco), `vs ${D.cAnt}`], [vr(c.eco, a.eco), `vs ${D.cAA}`]]);
     h += kpi(870, "FATURAS PAGAS", int(c.fat), "faturas pagas no mês", [[vr(c.fat, D.ant.fat), `vs ${D.cAnt}`], [vr(c.fat, a.fat), `vs ${D.cAA}`]]);
     if (D.reajuste > 0.0005) {
@@ -187,20 +202,24 @@
   }
 
   function slide2(D) {
-    const k = D.acimaRF, N = D.vsRF.length;
+    const N = D.vsRF.length, m = D.mst;
     let tit;
-    if (!N) tit = `Realizado de ${D.mes} sem orçamento de referência`;
-    else if (k === N) tit = `Realizado supera ${N === 1 ? "o orçamento" : `${NUM_EXT[N]} orçamentos`} em ${D.mes}`;
-    else if (k === 0) tit = `Realizado fica abaixo ${N === 1 ? "do orçamento" : `d${NUM_EXT[N]} orçamentos`} em ${D.mes}`;
-    else tit = `Realizado supera ${k} de ${N} orçamentos em ${D.mes}`;
+    if (!m) tit = `Realizado de ${D.mes} sem orçamento de referência`;
+    else if (m.est) tit = `${m.rf} sem orçamento em ${D.mes}: orçado = realizado*`;
+    else if (m.v >= 0) tit = `Realizado supera o ${m.rf}${D.citas.length && D.citas.every((x) => x.v >= 0) ? " e os demais orçamentos" : ""} em ${D.mes}`;
+    else tit = `Realizado fica abaixo do ${m.rf} em ${D.mes}`;
     const ps = [];
-    if (D.rfAnual && D.mesesComRF) {
-      ps.push(D.mesesAcima === D.mesesComRF
+    if (D.rfAnual && D.mesesComRF > 1) {
+      ps.push(D.mesesComRF < D.n ? `Nos ${D.mesesComRF} meses com orçamento do ${D.rfAnual}, o realizado supera em ${D.mesesAcima}${D.mesesAcima && D.mesMaiorFolga ? `; maior folga em ${D.mesMaiorFolga}` : ""}.`
+        : D.mesesAcima === D.mesesComRF
         ? `O realizado supera o ${D.rfAnual} em todos os meses do ano${D.mesMaiorFolga ? `, com a maior folga registrada em ${D.mesMaiorFolga}` : ""}.`
         : `O realizado supera o ${D.rfAnual} em ${D.mesesAcima} dos ${D.mesesComRF} meses do ano${D.mesesAcima && D.mesMaiorFolga ? `; maior folga em ${D.mesMaiorFolga}` : ""}.`);
     }
-    if (N) ps.push(`${D.Mes} fica ${lista(D.vsRF.map((x) => `${nf(Math.abs(x.v * 100), 1)}% ${x.v >= 0 ? "acima" : "abaixo"} do ${x.rf}`))}${N > 1 ? `, o mais recente${D.vsRF[N - 1].v >= D.vsRF[0].v ? "" : " e mais ambicioso"}` : ""}.`);
-    const gap = D.gapRF ? `<p class="fc-gap" style="color:${D.gapRF.v >= 0 ? "#12AEC4" : "#F08A7E"}">Gap ${MESES_C[D.n - 1]} vs ${D.rfAnual}: ${D.gapRF.v >= 0 ? "+" : "-"}R$ ${nf(Math.abs(D.gapRF.v) / 1e6, 2)} mi (${sinal(D.gapRF.p)})</p>` : "";
+    const ab = (x) => `${nf(Math.abs(x.v * 100), 1)}% ${x.v >= 0 ? "acima" : "abaixo"} do ${x.nome}`;
+    if (m && !m.est) ps.push(`${D.Mes} fica ${ab(m)} (RF master)${D.citas.length ? `; citação: ${lista(D.citas.map(ab))}` : ""}.`);
+    else if (m && D.citas.length) ps.push(`Citação: ${D.Mes} fica ${lista(D.citas.map(ab))}.`);
+    if (D.notaEst) ps.push(`<i>${D.notaEst}</i>`);
+    const gap = D.gapRF ? `<p class="fc-gap" style="color:${D.gapRF.v >= 0 ? "#12AEC4" : "#F08A7E"}">Gap ${MESES_C[D.n - 1]} vs ${D.rfAnual}${D.gapRF.est ? "*" : ""}: ${D.gapRF.v >= 0 ? "+" : "-"}R$ ${nf(Math.abs(D.gapRF.v) / 1e6, 2)} mi (${sinal(D.gapRF.p)})</p>` : "";
     const vd = (v) => `<span style="color:${v == null ? "#C7D9E7" : v >= 0 ? "#4FD08F" : "#F08A7E"}">(${sinal(v)} vs ${D.cAA})</span>`;
     let h = cab("REALIZADO VS. ORÇAMENTOS", tit, "s2tit");
     h += `<div class="fc-a fc-hl" id="fcHl" data-pp="box" style="${st(754, 150, 106, 480)}"></div>`;
@@ -233,7 +252,7 @@
       `${s >= 0 ? "Superávit" : "Déficit"} ${fim ? "" : "projetado "}vs ${D.rfAnual} · ${sinal(D.superavitPct)}`, "", "s3sup");
     const base = D.serie.slice(Math.max(0, D.n - 3)).map((_, i, a) => MESES_C[D.n - a.length + i]);
     h += txt(950, 578, 273, 40, "fc-foot",
-      `<p>${fim ? "Ano fechado: acumulado realizado de janeiro a dezembro." : `Projeção após ${D.cMes}: incremento mensal igual à média realizada dos últimos ${base.length} meses (${base[0]}–${D.cMes}).`}</p>`, "s3nota");
+      `<p>${fim ? "Ano fechado: acumulado realizado de janeiro a dezembro." : `Projeção após ${D.cMes}: incremento mensal igual à média realizada dos últimos ${base.length} meses (${base[0]}–${D.cMes}).`}${D.notaEst ? " " + D.notaEst : ""}</p>`, "s3nota");
     return h + rodape(D);
   }
 
@@ -332,18 +351,18 @@
   }
 
   function slide7(D) {
-    const N = D.vsRF.length, k = D.acimaRF;
+    const N = D.vsRF.length, m = D.mst;
     const ac = D.gapAc >= 0;
     let tit;
-    if (N && k === N) tit = `${D.Mes} supera ${N === 1 ? "o orçamento" : `${NUM_EXT[N]} orçamentos`} e ${ac ? "reforça o acumulado do ano" : "reduz a distância no acumulado do ano"}`;
-    else if (N && k === 0) tit = `${D.Mes} fica abaixo ${N === 1 ? "do orçamento" : `d${NUM_EXT[N]} orçamentos`}; acumulado ${ac ? "segue acima" : "abaixo"} do ${D.rfAnual}`;
-    else if (N) tit = `${D.Mes} supera ${k} de ${N} orçamentos; acumulado ${ac ? "segue acima" : "abaixo"} do ${D.rfAnual}`;
+    if (m && !m.est && m.v >= 0) tit = `${D.Mes} supera o ${m.rf} e ${ac ? "reforça o acumulado do ano" : "reduz a distância no acumulado do ano"}`;
+    else if (m && !m.est) tit = `${D.Mes} fica abaixo do ${m.rf}; acumulado ${ac ? "segue acima" : "abaixo"} do orçamento`;
+    else if (m) tit = `${D.Mes}: arrecadação de ${mi(D.cur.arr)}; acumulado ${ac ? "acima" : "abaixo"} do ${m.rf}`;
     else tit = `${D.Mes}: arrecadação de ${mi(D.cur.arr)}`;
     const c = D.cur, a = D.ant;
     const vFat = vr(c.fat, a.fat), vEco = vr(c.eco, a.eco), vRec = vr(c.recup, a.recup);
     const cards = [
       ["01", "Desempenho vs orçamentos", [
-        `${mi(c.arr)}${N ? ": " + D.vsRF.map((x) => `${sinal(x.v)} ${x.rf}`).join(", ") : ""}`,
+        `${mi(c.arr)}${m ? `: ${sinal(m.v)} ${m.nome} (master)` : ""}${D.citas.length ? `; citação: ${D.citas.map((x) => `${sinal(x.v)} ${x.rf}`).join(", ")}` : ""}`,
         `${sinal(D.vAnt)} ante ${D.mesAnt}, com acumulado ${acimaAbaixo(D.gapAcPct)} do ${D.rfAnual}`]],
       ["02", "Qualidade da arrecadação", [
         `${pctS(D.share[0])} pago no vencimento — ${mi(c.dentro)}`,
@@ -404,12 +423,12 @@
     return {
       orc: {
         tipo: "orc", labels: lab, minY,
-        barras: D.rfs.map((rf, i) => ({ nome: `Orçamento ${rf}`, cor: COR_RF[i], vals: D.orc[rf] })),
+        barras: D.rfs.map((rf, i) => ({ nome: `Orçamento ${rf}${rf === D.rfAnual ? " (master)" : ""}`, cor: COR_RF[i], vals: D.orc[rf] })),
         linhas: [{ nome: "Realizado", cor: C.azul, vals: real }],
       },
       acum: {
         tipo: "acum", labels: m12,
-        barras: [{ nome: `Orçamento ${D.rfAnual} acumulado`, cor: "#C5D3E0", vals: D.acumOrc }],
+        barras: [{ nome: `Orçamento ${D.rfAnual} acumulado${D.estrela.length ? "*" : ""}`, cor: "#C5D3E0", vals: D.acumOrc }],
         linhas: [{ nome: "Realizado acumulado", cor: C.azul, vals: m12.map((_, i) => (i < D.n ? D.acumReal[i] : null)) }]
           .concat(D.n < 12 ? [{ nome: "Projeção realizado", cor: "#6FA8DC", tracejado: true, vals: D.proj.map((v, i) => (i >= D.n - 1 ? v : null)) }] : []),
       },
@@ -458,7 +477,7 @@
   let ULTIMO = null;
   function render(alvo, ctx) {
     const D = calcular(ctx);
-    CHAVE = `${ctx.f.sup}|${ctx.ym}|${ctx.f.reaj ? 1 : 0}|`;
+    CHAVE = `${ctx.f.sup}|${ctx.ym}|${ctx.f.reaj ? 1 : 0}|${D.rfAnual}|`;
     const S = specs(D);
     const slides = [slide1(D), slide2(D), slide3(D), slide4(D), slide5(D), slide6(D), slide7(D)];
     const pil = (lista, atual, k) => lista.map((v) => `<button data-k="${k}" data-v="${esc(v)}" class="${v === atual ? "ativo" : ""}">${esc(v)}</button>`).join("");
@@ -466,6 +485,7 @@
       <div class="fc-barra no-print">
         <div class="fc-grp"><span>Diretoria</span><div class="fc-pil">${pil(ctx.sups, ctx.f.sup, "sup")}</div></div>
         <label class="fc-grp"><span>Mês de fechamento</span><select id="fcMes">${ctx.meses.map((m) => `<option value="${m}"${m === ctx.ym ? " selected" : ""}>${cap(nomeMes(m))}/${m.slice(0, 4)}</option>`).join("")}</select></label>
+        <div class="fc-grp"><span>RF master</span><div class="fc-pil">${pil(D.rfsSel, D.rfAnual, "rf")}</div></div>
         <div class="fc-grp destaque"><span>Eq.: Reajustes</span><div class="fc-pil">${pil(["SIM", "NÃO"], ctx.f.reaj ? "SIM" : "NÃO", "reaj")}</div></div>
         <span class="fc-dica">✎ Clique num texto para ajustar antes de gerar (o ajuste não fica salvo).</span>
         <span class="fc-acoes"><button class="btn-op op-btn-sec" id="fcRest">↺ Textos originais</button>
