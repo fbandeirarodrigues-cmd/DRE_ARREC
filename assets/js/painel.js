@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.19.2";
+  const VERSAO_PAINEL = "3.19.3";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -1042,5 +1042,6 @@
     void f;
   }
 
-  window.addEventListener("beforeprint", () => { Object.values(Chart.instances || {}).forEach((ch) => ch.resize()); });
+  // Os gráficos do Fechamento têm tamanho fixo (slide 1280×720): não redimensionar, senão crescem e invadem a caixa ao lado.
+  window.addEventListener("beforeprint", () => { Object.values(Chart.instances || {}).forEach((ch) => { if (!ch.canvas.closest("#abaFech")) ch.resize(); }); });
 })();
