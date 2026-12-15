@@ -475,6 +475,18 @@
 
   // ---------- render ----------
   let ULTIMO = null;
+  // Reduz a fonte de uma caixa de texto até o conteúdo caber na altura dela (até 70% do tamanho original).
+  function caber(el) {
+    const todos = [el, ...el.querySelectorAll("*")];
+    todos.forEach((x) => { x.style.fontSize = ""; });
+    if (!el.clientHeight || el.scrollHeight <= el.clientHeight + 1) return;
+    const base = todos.map((x) => parseFloat(getComputedStyle(x).fontSize));
+    for (let f = 0.95; f >= 0.7; f -= 0.05) {
+      todos.forEach((x, i) => { x.style.fontSize = (base[i] * f).toFixed(2) + "px"; });
+      if (el.scrollHeight <= el.clientHeight + 1) break;
+    }
+  }
+
   function render(alvo, ctx) {
     const D = calcular(ctx);
     CHAVE = `${ctx.f.sup}|${ctx.ym}|${ctx.f.reaj ? 1 : 0}|${D.rfAnual}|`;
@@ -502,6 +514,8 @@
     alvo.querySelectorAll("[data-ed]").forEach((el) => {
       el.contentEditable = "true"; el.spellcheck = false;
       el.addEventListener("input", () => { EDS[CHAVE + el.dataset.ed] = el.innerHTML; });
+      el.addEventListener("blur", () => { caber(el); EDS[CHAVE + el.dataset.ed] = el.innerHTML; });
+      caber(el);
     });
     alvo.querySelector(".fc-barra").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-k]");

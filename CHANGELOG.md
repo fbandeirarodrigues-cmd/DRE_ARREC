@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.19.1 — 15/12/2026
+- Fechamento de Arrecadação: textos que não cabem na caixa (ex.: "Leitura do gráfico") reduzem a fonte automaticamente até caber, inclusive depois de editados.
+
 ## 3.19.0 — 15/12/2026
 - Nova aba **Fechamento de Arrecadação**: os 7 slides do fechamento mensal (Panorama, Realizado vs orçamentos, Acumulado no ano, Volume operacional, Composição, Tabela mensal e Conclusão), montados a partir da aba "Analise - Diarizado" da planilha de arrecadação.
 - Escolha de diretoria (Leste/Interior), mês de fechamento (só meses fechados), Eq.: Reajustes SIM/NÃO e **RF master** (RF3T25, RF1T26, RF2T26, RF3T26); os demais RFs aparecem como citação.
