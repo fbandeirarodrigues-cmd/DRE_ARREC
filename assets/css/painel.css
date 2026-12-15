@@ -588,3 +588,129 @@ body.op-medindo .op-top li { padding:2px 0; }
 .op-rec-v { color:#14804A; }
 .op-rad-u { display:block; max-width:300px; font-size:11px; color:var(--cinza-4); white-space:normal; }
 .op-rad-u b { color:var(--cinza-3); margin-right:4px; }
+
+/* ---------- Fechamento de Arrecadação (slides 16:9) ---------- */
+#abaFech { display:block; padding:16px 24px 40px; }
+#abaFech[hidden] { display:none; }
+.fc-barra { display:flex; flex-wrap:wrap; align-items:flex-end; gap:14px 18px; margin:0 auto 16px; max-width:1500px; }
+.fc-grp { display:flex; flex-direction:column; gap:4px; font-size:11px; font-weight:700; color:var(--cinza-3, #64748B); text-transform:uppercase; letter-spacing:.04em; }
+.fc-grp select { font:600 14px Arial, sans-serif; padding:6px 10px; border:1px solid #C9D6E2; border-radius:8px; background:#fff; color:#17324A; text-transform:none; }
+.fc-grp.destaque > span { color:#E0A64B; }
+.fc-pil { display:flex; border:1px solid #C9D6E2; border-radius:8px; overflow:hidden; }
+.fc-pil button { font:700 13px Arial, sans-serif; padding:7px 14px; border:0; background:#fff; color:#17324A; cursor:pointer; }
+.fc-pil button + button { border-left:1px solid #C9D6E2; }
+.fc-pil button.ativo { background:#0E3A5C; color:#fff; }
+.fc-dica { font-size:12px; color:#64748B; align-self:center; }
+.fc-acoes { margin-left:auto; display:flex; gap:8px; }
+.fc-msg { width:100%; text-align:right; font-size:12px; color:#C0392B; min-height:0; }
+.fc-msg:empty { display:none; }
+.fc-slides { display:flex; flex-direction:column; gap:22px; width:100%; max-width:1500px; margin:0 auto; }
+.fc-slot { width:100%; position:relative; overflow:hidden; box-shadow:0 2px 14px rgba(14,58,92,.16); border-radius:4px; }
+.fc-slide { position:absolute; left:0; top:0; width:1280px; height:720px; transform-origin:0 0; background:#fff; overflow:hidden;
+  font-family:Calibri, "Segoe UI", Arial, sans-serif; color:#17324A; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.fc-slide.fc-escuro { background:#0E3A5C; }
+.fc-a { position:absolute; box-sizing:border-box; margin:0; }
+.fc-t p, .fc-t ul { margin:0; padding:0; }
+.fc-t ul { list-style:none; }
+.fc-t li { position:relative; padding-left:19px; }
+.fc-t li::before { content:"•"; position:absolute; left:4px; top:0; color:inherit; }
+.fc-t[contenteditable="true"] { outline:none; cursor:text; }
+.fc-t[contenteditable="true"]:hover { box-shadow:0 0 0 1px rgba(18,174,196,.55); }
+.fc-t[contenteditable="true"]:focus { box-shadow:0 0 0 2px #12AEC4; background:rgba(18,174,196,.06); }
+.fc-t.vm { display:flex; flex-direction:column; justify-content:center; }
+.fc-t.hc { text-align:center; }
+.fc-t.dir { text-align:right; }
+.fc-navy { background:#0E3A5C; }
+.fc-tealbg { background:#12AEC4; }
+.fc-azulbg { background:#1C6EA4; }
+.fc-card { background:#EEF4F8; border:1px solid #D6E4EE; }
+.fc-painel { background:#16456A; }
+.fc-sombra { box-shadow:3px 3px 8px rgba(0,0,0,.25); }
+.fc-kick { font:700 12pt "Trebuchet MS", Arial, sans-serif; color:#12AEC4; letter-spacing:2.6px; }
+.fc-tit { font:700 27pt "Trebuchet MS", Arial, sans-serif; color:#17324A; line-height:1.15; }
+.fc-h1 { font:700 30pt "Trebuchet MS", Arial, sans-serif; color:#fff; line-height:1.15; }
+.fc-sub { font-size:14pt; color:#CFE2F0; }
+.fc-kpil { font:700 12pt "Trebuchet MS", Arial, sans-serif; color:#1C6EA4; letter-spacing:1.4px; }
+.fc-kpiv { font:700 40pt "Trebuchet MS", Arial, sans-serif; color:#17324A; line-height:1.2; }
+.fc-kpis { font-size:11.5pt; color:#64748B; }
+.fc-tagbg { border-radius:5px; }
+.fc-tagbg.fc-ok { background:rgba(31,157,107,.16); }
+.fc-tagbg.fc-ruim { background:rgba(192,57,43,.13); }
+.fc-tag { font-size:11pt; font-weight:700; }
+.fc-tag.fc-peq { font-size:9pt; }
+.fc-tag.fc-mini { font-size:7.5pt; }
+.fc-reaj { font-size:10.5pt; color:#64748B; }
+.fc-reaj .lar { color:#E0A64B; }
+.fc-pospn { background:#fff; border:1.6px solid #1F9D6B; }
+.fc-atpn { background:#fff; border:1.6px solid #D2604F; }
+.fc-pnt { font:700 13pt "Trebuchet MS", Arial, sans-serif; letter-spacing:1.6px; }
+.fc-pnt.fc-ok { color:#1F9D6B; } .fc-pnt.fc-ruim { color:#D2604F; }
+.fc-lst { font-size:12pt; color:#17324A; line-height:1.3; }
+.fc-lst li { margin-bottom:4px; }
+.fc-rod { font-size:9pt; color:#64748B; }
+.fc-rod.esc { color:#5E7A93; }
+.fc-hl { background:#ECEFF2; border-radius:16px; }
+.fc-pkick { font:700 12pt "Trebuchet MS", Arial, sans-serif; color:#12AEC4; letter-spacing:1.8px; line-height:1.25; }
+.fc-leit { font-size:12.5pt; color:#D9E6F1; line-height:1.3; }
+.fc-leit p { margin-bottom:12px; }
+.fc-leit .fc-lh { font-size:15pt; font-weight:700; color:#fff; margin-bottom:14px; }
+.fc-leit .fc-gap { font-weight:700; }
+.fc-leit .fc-prod { font:700 10pt "Trebuchet MS", Arial, sans-serif; color:#12AEC4; letter-spacing:1px; margin:18px 0 6px; }
+.fc-leit .fc-pb { font-size:11pt; color:#fff; margin-bottom:8px; }
+.fc-hero { background:#E6E9EC; border-radius:6px; }
+.fc-herot { color:#0E3A5C; }
+.fc-herot .v { font-size:20pt; font-weight:700; margin-bottom:4px; }
+.fc-herot .l { font-size:10pt; font-weight:700; }
+.fc-herot .n { font-size:9pt; font-style:italic; }
+.fc-blk { background:#16466B; border-radius:4px; }
+.fc-blkt { line-height:1.12; }
+.fc-blkt .v { font-size:19pt; font-weight:700; margin-bottom:1px; }
+.fc-blkt .l, .fc-blkt .m { font-size:10pt; color:#CFE0EE; }
+.fc-foot { font-size:9pt; font-style:italic; color:#9DB4C7; line-height:1.3; }
+.fc-volt { font:700 16pt "Trebuchet MS", Arial, sans-serif; color:#17324A; }
+.fc-volv { font:700 38pt "Trebuchet MS", Arial, sans-serif; line-height:1.2; }
+.fc-var .v { font-size:15pt; font-weight:700; text-align:left; padding-left:2px; }
+.fc-var .l { font-size:10pt; color:#64748B; text-align:center; }
+.fc-com { font-size:10.5pt; font-style:italic; color:#64748B; }
+.fc-rosca .v { font:700 20pt "Trebuchet MS", Arial, sans-serif; color:#17324A; }
+.fc-rosca .l { font-size:11pt; color:#64748B; }
+.fc-pct { font:700 30pt "Trebuchet MS", Arial, sans-serif; }
+.fc-ct { font:700 14.5pt "Trebuchet MS", Arial, sans-serif; color:#17324A; }
+.fc-cv { font-size:12pt; color:#64748B; }
+.fc-cb { font-size:13pt; font-weight:700; }
+.fc-cb2 { font-size:11pt; font-weight:700; }
+.fc-tab { border-collapse:collapse; table-layout:fixed; width:963px; font-size:9pt; color:#17324A; }
+.fc-tab.fc-peq { font-size:8pt; } .fc-tab.fc-mini { font-size:7pt; }
+.fc-tab th, .fc-tab td { height:25px; padding:0 4px; border:1px solid #fff; white-space:nowrap; overflow:hidden; text-align:right; box-sizing:border-box; }
+.fc-tab th { background:#0E3A5C; color:#fff; font-weight:700; text-align:center; font-size:10pt; }
+.fc-tab.fc-peq th, .fc-tab.fc-mini th { font-size:8.5pt; }
+.fc-tab th.aa { background:#12AEC4; }
+.fc-tab tr:nth-child(even) td { background:#F4F7FA; }
+.fc-tab tr:nth-child(odd) td { background:#FFFFFF; }
+.fc-tab td.rot { background:#E8EEF4 !important; font-weight:700; text-align:left; font-size:8.5pt; }
+.fc-tab.fc-mini td.rot { font-size:7.5pt; }
+.fc-tab td.un { text-align:center; color:#64748B; }
+.fc-tab td.aa { background:#DCE7F0 !important; }
+.fc-tab td.cur { font-weight:700; background:#E3EEF6 !important; }
+.fc-tab td.vneg { color:#C0392B; }
+.fc-tab td.yoy { text-align:left; font-weight:700; }
+.fc-cons { font-size:10.5pt; color:#E4EDF4; line-height:1.3; }
+.fc-cons li { margin-bottom:10px; }
+.fc-h1.c { font-size:30pt; }
+.fc-num { font:700 34pt "Trebuchet MS", Arial, sans-serif; color:#12AEC4; }
+.fc-cct { font:700 15.5pt "Trebuchet MS", Arial, sans-serif; color:#fff; }
+.fc-ccl { font-size:11pt; color:#C7D9E7; line-height:1.3; }
+.fc-ccl li { margin-bottom:6px; }
+.fc-ccl li::before, .fc-cons li::before { color:#12AEC4; }
+@page fech { size:13.333in 7.5in; margin:0; }
+@media print {
+  body.modo-fech .topo, body.modo-fech #abas, body.modo-fech .filtros, body.modo-fech .rodape, body.modo-fech .no-print,
+  body.modo-fech #frescor, body.modo-fech .aviso { display:none !important; }
+  body.modo-fech #abaFech { padding:0; }
+  body.modo-fech .fc-slides { display:block; max-width:none; gap:0; }
+  body.modo-fech .fc-slot { page:fech; width:1280px !important; height:720px !important; box-shadow:none; border-radius:0; break-after:page; break-inside:avoid; margin:0; }
+  body.modo-fech .fc-slot:last-child { break-after:auto; }
+  body.modo-fech .fc-slide { transform:none !important; }
+  body.modo-fech .fc-t[contenteditable="true"] { box-shadow:none !important; background:none !important; }
+}
+.fc-leit .vneg, .fc-ccl .vneg, .fc-cons .vneg, .fc-blkt .vneg, .fc-foot .vneg, .fc-h1 .vneg, .fc-sub .vneg { color:#F08A7E; }

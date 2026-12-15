@@ -496,16 +496,18 @@
     $("#abaArrec").hidden = aba !== "arrecadacao";
     $("#abaCaixa").hidden = aba !== "caixa";
     $("#abaOne").hidden = aba !== "onepage";
+    $("#abaFech").hidden = aba !== "fechamento";
     const ehDre = ABAS_DRE.includes(aba);
     $("#abaDre").hidden = !ehDre;
     // abas de arrecadação sem a planilha carregada (ex.: só a DRE foi lida)
-    const semArrec = !modelo && (aba === "arrecadacao" || aba === "caixa" || aba === "onepage");
+    const semArrec = !modelo && (aba === "arrecadacao" || aba === "caixa" || aba === "onepage" || aba === "fechamento");
     const semDre = !dre && ehDre;
-    if (semArrec || semDre) { $("#abaArrec").hidden = $("#abaCaixa").hidden = $("#abaDre").hidden = $("#abaOne").hidden = true; }
+    if (semArrec || semDre) { $("#abaArrec").hidden = $("#abaCaixa").hidden = $("#abaDre").hidden = $("#abaOne").hidden = $("#abaFech").hidden = true; }
     $("#abaPendente").hidden = !(pend || semArrec || semDre);
     document.body.classList.toggle("modo-caixa", aba === "caixa");
-    document.body.classList.toggle("modo-pendente", !!pend || ehDre || semArrec || aba === "onepage");
+    document.body.classList.toggle("modo-pendente", !!pend || ehDre || semArrec || aba === "onepage" || aba === "fechamento");
     document.body.classList.toggle("modo-onepage", aba === "onepage" && !semArrec);
+    document.body.classList.toggle("modo-fech", aba === "fechamento" && !semArrec);
     if (semArrec) $("#pendenteMsg").innerHTML = `<h2>Planilha de arrecadação não carregada</h2><p>Conecte a pasta com a planilha <b>Arrecadação Diária</b> (fora de "Fechamentos") ou use <b>📄 Abrir arquivo</b>.</p>`;
     else if (semDre) $("#pendenteMsg").innerHTML = `<h2>DRE não carregada</h2><p>Não encontrei os arquivos <b>DRE_LESTE_MM.AA.csv</b> e <b>DRE_INTERIOR_MM.AA.csv</b>. Eles ficam na pasta <b>HOST_BASES › DRE_ARREC › DRE - BI</b>. Conecte a pasta HOST_BASES ou DRE_ARREC, ou abra os CSVs em <b>📄 Abrir arquivo</b>.</p>`;
     else if (pend) $("#pendenteMsg").innerHTML = `<h2>${pend[0]}</h2><p>Esta aba depende do <b>${pend[1]}</b>, que vamos conectar na próxima etapa.
@@ -540,6 +542,7 @@
     if (!modelo || !F.ym) { renderFrescor(); return; }
     if (aba === "caixa") { renderFrescor(); renderCaixa(); return; }
     if (aba === "onepage") { renderFrescor(); renderOnePage(); return; }
+    if (aba === "fechamento") { renderFrescor(); renderFechamento(); return; }
     if (aba !== "arrecadacao") { renderFrescor(); return; }
     const f = filtro(), ym = F.ym, rf = F.rf, c = modelo.corte(F.sup);
     const m = modelo.mensal(f, ym), orc = orcRef(f, rf, ym), temOrc = modelo.orcamentoDisponivel(f) && orc.total != null;
@@ -885,6 +888,24 @@
         if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; }
         else if (k === "rf") F.opRf = v;
         else if (k === "ym") { F.ym = v; F.ano = v.slice(0, 4); }
+        mudou();
+      },
+    });
+  }
+
+  // Fechamento de Arrecadação: só meses fechados; mês próprio (F.fechYm), diretoria e reajuste compartilhados
+  function renderFechamento() {
+    const f = { sup: F.sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null };
+    const fechados = modelo.meses(F.sup).filter((m) => !modelo.mensal(f, m).parcial).slice(-24).reverse();
+    $("#titulo").textContent = `${F.sup} · Fechamento de Arrecadação`;
+    if (!fechados.length) { $("#abaFech").innerHTML = `<p class="dica">Nenhum mês fechado na base para ${esc(F.sup)}.</p>`; return; }
+    const ym = fechados.includes(F.fechYm) ? F.fechYm : fechados[0];
+    window.Fechamento.render($("#abaFech"), {
+      modelo, f, ym, sups: modelo.diretorias(), meses: fechados,
+      aoMudar: (k, v) => {
+        if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; }
+        else if (k === "ym") F.fechYm = v;
+        else if (k === "reaj") F.reaj = v;
         mudou();
       },
     });
