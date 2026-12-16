@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.19.3";
+  const VERSAO_PAINEL = "3.20.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -343,9 +343,11 @@
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
     return btoa(bin);
   }
-  async function baixarIndependente() {
+  // soOnePage: arquivo só com a aba One Page Arrecadação (botão "HTML" da aba), com as bases que ela usa
+  async function baixarIndependente(opcoes = {}) {
     if (!baseAtual && !dreFontes) return;
-    const btn = $("#btnBaixar"), rot = btn.textContent;
+    const soOne = !!opcoes.soOnePage;
+    const btn = opcoes.botao || $("#btnBaixar"), rot = btn.textContent;
     btn.disabled = true; btn.textContent = "Gerando…";
     try {
       const texto = async (u) => { const r = await fetch(u, { cache: "no-cache" }); if (!r.ok) throw new Error("não consegui ler " + u); return r.text(); };
@@ -358,16 +360,18 @@
       }
       // tratativas: cópia de leitura (lida da pasta na hora), para quem abrir o arquivo ver o status e o histórico
       const trat = window.OnePage && window.OnePage.lerTratativas ? await window.OnePage.lerTratativas() : null;
-      const gz = new Uint8Array(await new Response(new Blob([JSON.stringify({ arrec: baseAtual, dre: dreFontes, cli: cli.res, trat })]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+      // One Page: da DRE só vai o orçamento de arrecadação das planilhas do RF (o resto não é usado e deixaria o arquivo maior)
+      const dreEmb = soOne ? (dreFontes ? { fontes: null, nomes: null, extras: (dreFontes.extras || []).filter((e) => e.arrec).map((e) => ({ rf: e.rf, arquivo: e.arquivo, arrec: e.arrec, de: e.de, ate: e.ate })) } : null) : dreFontes;
+      const gz = new Uint8Array(await new Response(new Blob([JSON.stringify({ arrec: baseAtual, dre: dreEmb, cli: cli.res, trat })]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
       const agora = new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
       const dados = doc.createElement("script");
       // leva junto a seleção atual (diretoria, mês, RF, reajuste, visão…): o arquivo abre exatamente como está na tela
-      dados.textContent = `window.__BASE_EMBUTIDA=${JSON.stringify({ geradoEm: agora, hoje: isoLocal(new Date()), versao: VERSAO_PAINEL, filtros: Object.assign({}, F), gz: await paraBase64(gz) })};`;
+      dados.textContent = `window.__BASE_EMBUTIDA=${JSON.stringify({ geradoEm: agora, hoje: isoLocal(new Date()), versao: VERSAO_PAINEL, filtros: Object.assign({}, F, soOne ? { aba: "onepage" } : {}), soAba: soOne ? "onepage" : null, gz: await paraBase64(gz) })};`;
       const primeiro = doc.querySelector("script");
       primeiro.parentNode.insertBefore(dados, primeiro);
       const html = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
       const dataRef = modelo ? modelo.corte(F.sup).data : new Date().toISOString().slice(0, 10);
-      const nome = `Painel_Arrecadacao_${(dataRef || "").replaceAll("-", "")}.html`;
+      const nome = soOne ? `OnePage_Arrecadacao_${F.sup}_${(dataRef || "").replaceAll("-", "")}.html` : `Painel_Arrecadacao_${(dataRef || "").replaceAll("-", "")}.html`;
       // histórico diário: com a pasta conectada, guarda uma cópia em "Historico_painel", ao lado da planilha
       let salvoNaPasta = "";
       if (candidatos.length && pasta.gravarArquivo) {
@@ -391,11 +395,12 @@
     const dados = JSON.parse(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
     for (const id of ["#btnPasta", "#btnArquivo", "#btnBaixar"]) $(id).hidden = true;
     if (E.filtros) Object.assign(F, E.filtros);
+    if (E.soAba) { F.aba = E.soAba; document.body.classList.add("so-aba"); } // arquivo de uma aba só: sem o menu de abas
     // formato novo: {arrec, dre}; arquivos antigos traziam só a base de arrecadação
     const pacote = dados && ("arrec" in dados || "dre" in dados) ? dados : { arrec: dados, dre: null };
     if (pacote.cli) { cli.res = pacote.cli; cli.estado = "ok"; }
     if (pacote.trat && window.OnePage && window.OnePage.usarTratativas) window.OnePage.usarTratativas(pacote.trat);
-    if (pacote.dre) usarDRE(pacote.dre);
+    if (pacote.dre) { if (pacote.dre.fontes) usarDRE(pacote.dre); else dreFontes = pacote.dre; } // One Page: só o orçamento do RF
     if (pacote.arrec) mostrarBase(pacote.arrec, !!E.filtros);
   }
 
@@ -895,6 +900,7 @@
       modelo, f, ym: F.ym, rf: rfOp, orcRef, clientes: cli,
       hoje: E && E.hoje ? E.hoje : isoLocal(new Date()),
       sups: modelo.diretorias(), meses: modelo.meses(F.sup).slice(-12).reverse(),
+      baixarHtml: E ? null : (botao) => baixarIndependente({ soOnePage: true, botao }),
       aoMudar: (k, v) => {
         if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; }
         else if (k === "rf") F.opRf = v;

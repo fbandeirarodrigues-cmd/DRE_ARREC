@@ -11,6 +11,11 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.20.0 — 16/12/2026
+- One Page Arrecadação: novo botão **⬇ HTML**, que baixa um HTML independente só desta aba (sem o menu das outras abas). Funciona sem conectar a pasta: troca de diretoria, RF e mês, semanas em sanfona, Top 30 com Excel, radar e popup das tratativas com o histórico (somente leitura).
+- Da DRE, esse arquivo leva só o orçamento de arrecadação das planilhas do RF, para ficar menor.
+- Botão de impressão da One Page encurtado para "🖨 PDF".
+
 ## 3.19.3 — 15/12/2026
 - Versão congelada em `versoes/v3.19-fechamento/`.
 - Fechamento de Arrecadação: os gráficos não crescem mais ao imprimir/gerar PDF (antes invadiam a caixa "Leitura do gráfico" e ficavam assim mesmo depois de cancelar a impressão).

@@ -714,3 +714,8 @@ body.op-medindo .op-top li { padding:2px 0; }
   body.modo-fech .fc-t[contenteditable="true"] { box-shadow:none !important; background:none !important; }
 }
 .fc-leit .vneg, .fc-ccl .vneg, .fc-cons .vneg, .fc-blkt .vneg, .fc-foot .vneg, .fc-h1 .vneg, .fc-sub .vneg { color:#F08A7E; }
+
+/* HTML independente de uma aba só (botão "HTML" da One Page): sem o menu de abas */
+body.so-aba #abas { display:none; }
+.btn-op.btn-op-html { margin-left:6px; background:#fff; color:var(--azul-mar); box-shadow:inset 0 0 0 1.5px var(--azul-mar); }
+.btn-op.btn-op-html:hover { background:#EEF2FF; }

@@ -108,7 +108,8 @@
         <div class="pilulas claro" role="group" aria-label="Diretoria">${ctx.sups.map((s) => `<button type="button" data-sup="${s}" class="${s === sup ? "ativo" : ""}">${s}</button>`).join("")}</div>
         <div class="pilulas claro" role="group" aria-label="Referência">${M.rfsDoAno(sup, ym.slice(0, 4)).reverse().map((x) => `<button type="button" data-rf="${x.rf}" class="${x.rf === rf ? "ativo" : ""}">${x.rf}</button>`).join("")}</div>
         <label class="op-mes">Mês <select id="opMes">${ctx.meses.map((x) => `<option value="${x}" ${x === ym ? "selected" : ""}>${MESES_L[+x.slice(5, 7) - 1]}/${x.slice(0, 4)}</option>`).join("")}</select></label>
-        <button type="button" class="btn-op" id="opImprimir">🖨 Imprimir / salvar PDF</button>
+        <button type="button" class="btn-op" id="opImprimir" title="Imprimir / salvar PDF">🖨 PDF</button>
+        ${ctx.baixarHtml ? `<button type="button" class="btn-op btn-op-html" id="opHtml" title="Baixar um HTML independente só desta página (abre sem conectar a pasta; tratativas em modo leitura)">⬇ HTML</button>` : ""}
       </div>
       <article class="op-pagina" data-ultima="${naUltima ? 1 : 0}">
         <header class="op-tit"><h1>${titulo}</h1></header>
@@ -144,6 +145,7 @@
       if (b.dataset.sup) ctx.aoMudar("sup", b.dataset.sup);
       else if (b.dataset.rf) ctx.aoMudar("rf", b.dataset.rf);
       else if (b.id === "opImprimir") perguntarImpressao(el.querySelector("#opImp"), ctx);
+      else if (b.id === "opHtml" && ctx.baixarHtml) ctx.baixarHtml(b);
     };
     el.querySelector(".op-tab").onclick = (e) => {
       const tr = e.target.closest(".op-sem"); if (!tr) return;
