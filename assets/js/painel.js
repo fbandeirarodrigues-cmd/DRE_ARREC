@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.20.0";
+  const VERSAO_PAINEL = "3.20.1";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -371,7 +371,7 @@
       primeiro.parentNode.insertBefore(dados, primeiro);
       const html = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
       const dataRef = modelo ? modelo.corte(F.sup).data : new Date().toISOString().slice(0, 10);
-      const nome = soOne ? `OnePage_Arrecadacao_${F.sup}_${(dataRef || "").replaceAll("-", "")}.html` : `Painel_Arrecadacao_${(dataRef || "").replaceAll("-", "")}.html`;
+      const nome = soOne ? `${(dataRef || "").replaceAll("-", ".")}_OnePage_Arrecadação.html` : `Painel_Arrecadacao_${(dataRef || "").replaceAll("-", "")}.html`;
       // histórico diário: com a pasta conectada, guarda uma cópia em "Historico_painel", ao lado da planilha
       let salvoNaPasta = "";
       if (candidatos.length && pasta.gravarArquivo) {
