@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.20.3 — 16/12/2026
+- HTML independente da One Page: sem a faixa de bases, sem os botões Conectar pasta, Abrir arquivo, Baixar HTML e "⬇ HTML", e sem o "Imprimir / PDF" do topo; fica só o botão "🖨 PDF" da própria aba. O painel principal não muda.
+
 ## 3.20.2 — 16/12/2026
 - One Page no celular (e telas estreitas): a página mantém o mesmo formato do PC e é reduzida inteira para caber na largura da tela; para ler detalhes, basta dar zoom. Vale também para o HTML independente.
 
