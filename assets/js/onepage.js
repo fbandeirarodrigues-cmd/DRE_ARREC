@@ -29,6 +29,7 @@
 
   // ctx: { modelo, f, ym, rf, orcRef(f, rf, ym), clientes: { res, estado, msg, frac }, sups, meses, aoMudar(k, v), hoje }
   function render(el, ctx) {
+    zoomTela();
     const { modelo: M, f, ym, rf } = ctx, sup = f.sup, c = M.corte(sup);
     mesTrat = ym; // status da tratativa: só conta o que foi registrado no mês em análise
     const m = M.mensal(f, ym), parcial = m.parcial && ym === c.ym;
@@ -195,9 +196,18 @@
     const q = ch.canvas.parentElement, w = q.clientWidth, h = q.clientHeight;
     if (w > 0 && h > 0 && (Math.round(ch.width) !== w || Math.round(ch.height) !== h)) ch.resize(w, h);
   }
+  // Celular/tela estreita: a página mantém o molde do PC (794 px) e é reduzida inteira para caber na largura (a pessoa dá zoom se precisar).
+  const LARG_PAGINA = 794;
+  function zoomTela() {
+    if (typeof document === "undefined") return;
+    const larg = document.documentElement.clientWidth || window.innerWidth || 0;
+    const z = larg && larg < LARG_PAGINA + 60 ? Math.max(0.3, Math.floor(((larg - 16) / LARG_PAGINA) * 1000) / 1000) : 1;
+    document.documentElement.style.setProperty("--op-zoom-cel", String(z));
+  }
   if (typeof window !== "undefined" && window.addEventListener) {
     let pendente = 0;
-    const agenda = () => { cancelAnimationFrame(pendente); pendente = requestAnimationFrame(ajustarGrafico); };
+    zoomTela();
+    const agenda = () => { cancelAnimationFrame(pendente); pendente = requestAnimationFrame(() => { zoomTela(); ajustarGrafico(); }); };
     window.addEventListener("resize", agenda);
     document.addEventListener("visibilitychange", agenda);
     if (window.matchMedia) { const mq = window.matchMedia("print"); (mq.addEventListener ? mq.addEventListener("change", ajustarGrafico) : mq.addListener(ajustarGrafico)); }

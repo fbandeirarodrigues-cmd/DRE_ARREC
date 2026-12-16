@@ -512,6 +512,11 @@ body.modo-pendente .filtros { display:none; }
 }
 /* medição para caber em 1 página A4 (largura útil 198 mm = 748 px) */
 /* tela do PC: página do One Page maior (só na tela; papel e medição em tamanho real) */
+/* celular/tela estreita: mesmo molde do PC, reduzido para caber na largura (zoom calculado em onepage.js) */
+@media screen and (max-width:853px) {
+  .op-pagina { width:794px; max-width:none; zoom:var(--op-zoom-cel, 1); }
+  #abaOne { padding-left:8px; padding-right:8px; overflow-x:hidden; }
+}
 @media screen and (min-width:1300px) { .op-pagina { zoom:1.2; } }
 @media screen and (min-width:1600px) { .op-pagina { zoom:1.4; } }
 body.op-medindo .op-pagina { width:748px !important; padding:0 !important; box-shadow:none !important; zoom:1 !important; }
