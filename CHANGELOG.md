@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.21.0 — 21/12/2026
+- Menu lateral no lugar das abas de cima (no PC): fixo à esquerda, em Azul Mar – Sombra, com ícones, grupos "Resultado · DRE" e "Arrecadação" e a aba ativa em pílula Azul Mar com filete turquesa.
+- No celular, o menu continua como barra no topo, agora com os ícones. Não aparece na impressão nem no HTML independente da One Page.
+
 ## 3.20.3 — 16/12/2026
 - HTML independente da One Page: sem a faixa de bases, sem os botões Conectar pasta, Abrir arquivo, Baixar HTML e "⬇ HTML", e sem o "Imprimir / PDF" do topo; fica só o botão "🖨 PDF" da própria aba. O painel principal não muda.
 
