@@ -11,6 +11,12 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.22.0 — 21/12/2026
+- Maiores inadimplentes: nova coluna "Méd. dias PG", a média de dias entre o vencimento da fatura (Fatura de ciclo) e o primeiro crédito daquela referência (Acomp. de Arrecadação), nos últimos 6 ciclos disponíveis. Positivo = pagou com atraso, em vermelho; zero ou negativo (pagou em dia ou antes) fica na cor normal. O tooltip mostra o detalhe de cada ciclo.
+- O painel passa a ler até 6 Faturas de ciclo e 7 meses de Acomp. de Arrecadação (a primeira leitura demora mais; depois fica guardada no navegador).
+- Localidade abreviada nas listas (SG, ITA, MAR, TAN, SAQ…), com o nome completo no tooltip e no Excel.
+- Excel dos inadimplentes com as colunas "Méd. dias PG (+ = atraso)" e "Ciclos na média".
+
 ## 3.21.3 — 21/12/2026
 - Tratativas do One Page gravadas em `HOST_BASES\Registros JSON\tratativas_clientes.json` (a pasta é criada se não existir). É o mesmo arquivo usado pelo painel de condomínios.
 - O arquivo antigo, solto na raiz da HOST_BASES, continua sendo lido e é juntado ao novo, sem repetir registros, na próxima tratativa salva.
