@@ -47,9 +47,9 @@
           if (!d || !pt) return;
           ctx.save();
           ctx.font = opts.fonte || ((d.forte ? "700 11px" : "700 10px") + " Arial");
-          ctx.fillStyle = d.positivo ? COR.pos : COR.neg;
+          ctx.fillStyle = d.neutro ? COR.texto : d.positivo ? COR.pos : COR.neg;
           ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-          ctx.fillText((d.positivo ? "▲" : "▼") + d.texto, pt.x, y - (opts.alternar && i % 2 ? opts.alternar : 0));
+          ctx.fillText((d.neutro ? "" : d.positivo ? "▲" : "▼") + d.texto, pt.x, y - (opts.alternar && i % 2 ? opts.alternar : 0));
           ctx.restore();
         });
       },
@@ -70,9 +70,11 @@
           const t = fn(i, v);
           if (!t) return;
           ctx.save();
-          ctx.font = fonte; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-          ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.strokeText(t, pt.x, pt.y - 7);
-          ctx.fillStyle = v < 0 ? COR.neg : cor; ctx.fillText(t, pt.x, pt.y - 7);
+          // valor negativo: rótulo abaixo da ponta da barra
+          const yT = v < 0 ? pt.y + 7 : pt.y - 7;
+          ctx.font = fonte; ctx.textAlign = "center"; ctx.textBaseline = v < 0 ? "top" : "bottom";
+          ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.strokeText(t, pt.x, yT);
+          ctx.fillStyle = v < 0 ? COR.neg : cor; ctx.fillText(t, pt.x, yT);
           ctx.restore();
         });
       },

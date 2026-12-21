@@ -544,7 +544,12 @@
         // realizado e projeção nunca caem no mesmo mês: empilhados na mesma posição, ao lado do orçado
         scales: { y: { stacked: true, beginAtZero: true, grace: "8%", ticks: { callback: (v) => N0.format(v) + " Mi" }, grid: { color: G.COR.grade }, border: { display: false } }, x: { stacked: true, grid: { display: false } } },
       },
-      plugins: [G.pluginDeltas((i) => { if (i >= nReal) return null; const v = vs[i], p = relativo(v.r, v.o); return !ok(p) || v.semOrc ? null : { texto: N1.format(Math.abs(p) * 100) + "%", positivo: p >= 0 }; }, { dataset: 1 })],
+      plugins: [
+        // mês sem orçamento no RF: orçado = realizado, desvio 0,0% marcado com *
+        G.pluginDeltas((i) => { if (i >= nReal) return null; const v = vs[i], p = relativo(v.r, v.o); if (!ok(p)) return null;
+          return v.semOrc ? { texto: "0,0%*", neutro: true } : { texto: N1.format(Math.abs(p) * 100) + "%", positivo: p >= 0 }; }, { dataset: 1 }),
+        G.pluginRotulos(1, (i, v) => N1.format(v)),
+        G.pluginRotulos(2, (i, v) => N1.format(v), COR_PROJ_TXT)],
     });
   }
 

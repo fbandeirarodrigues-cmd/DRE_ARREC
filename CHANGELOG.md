@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.21.1 — 21/12/2026
+- Receita (visão mensal): valor de cada coluna do realizado e da projeção; desvio % em todos os meses realizados. Mês sem orçamento no RF mostra "0,0%*" (orçado = realizado).
+- Gráficos: rótulo de valor negativo fica abaixo da ponta da barra.
+
 ## 3.21.0 — 21/12/2026
 - Menu lateral no lugar das abas de cima (no PC): fixo à esquerda, em Azul Mar – Sombra, com ícones, grupos "Resultado · DRE" e "Arrecadação" e a aba ativa em pílula Azul Mar com filete turquesa.
 - No celular, o menu continua como barra no topo, agora com os ícones. Não aparece na impressão nem no HTML independente da One Page.
