@@ -472,8 +472,11 @@
       const desc = { rec: `Clientes com tratativa em ${mes} que saíram da lista de inadimplentes (sem débito vencido nas referências ${o.refsNp || ""}).`,
         and: `Clientes com tratativa em ${mes} que ainda têm débito vencido. "Posição" é o lugar no ranking de inadimplentes.`,
         pend: `Clientes do Top 30 inadimplentes sem nenhuma tratativa registrada em ${mes}.` }[a];
+      // resumo da aba: quantidade de clientes e soma do valor (recuperados: débito na tratativa; demais: débito vencido)
+      const somaV = L.reduce((s, x) => s + (a === "rec" ? debTrat(x.l) || 0 : x.v || 0), 0);
+      const resumo = `<div class="op-rad-res ${a}"><span><b>${N0.format(L.length)}</b> cliente${L.length === 1 ? "" : "s"}</span><span><b title="${esc("R$ " + N2.format(somaV))}">${esc(somaV ? ab(somaV) : "R$ 0")}</b><small>${a === "rec" ? "débito na tratativa" : "débito vencido"}</small></span></div>`;
       dlg.innerHTML = `<div class="op-dlg-c">
-        <div class="op-dlg-t"><div><h2>Radar das tratativas – ${esc(mes)} · ${esc(o.sup.charAt(0) + o.sup.slice(1).toLowerCase())}</h2><p>${esc(desc)}</p></div>
+        <div class="op-dlg-t"><div><h2>Radar das tratativas – ${esc(mes)} · ${esc(o.sup.charAt(0) + o.sup.slice(1).toLowerCase())}</h2><p>${esc(desc)}</p></div>${resumo}
           <div class="op-dlg-b"><button type="button" class="btn-op" data-acao="xlsx">⬇ Baixar radar (Excel)</button><button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
         <div class="op-rad-abas">${ABAS.map(([k, n, X]) => `<button type="button" class="op-rad-aba ${k} ${k === a ? "sel" : ""}" data-aba="${k}">${n} <span>${X.length}</span></button>`).join("")}</div>
         <div class="op-dlg-s">${L.length ? `<table class="op-lista"><thead>${cab}</thead><tbody>${linhas}</tbody></table>` : `<p class="op-vazio">Nenhum cliente ${nome.toLowerCase()} em ${esc(mes)}.</p>`}</div>

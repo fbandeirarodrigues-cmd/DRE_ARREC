@@ -449,6 +449,13 @@ body.modo-pendente .filtros { display:none; }
 .op-lista td small { display:block; font-size:10.5px; color:var(--cinza-3); margin-top:2px; }
 .op-i { color:var(--cinza-3); width:28px; }
 .op-loc { white-space:nowrap; }
+.op-rad-res { display:flex; align-items:center; gap:18px; margin:0 auto; padding:6px 16px; border-radius:10px; border:1px solid #E3E6EE; background:#F7F8FB; white-space:nowrap; }
+.op-rad-res span { display:flex; flex-direction:column; line-height:1.15; font-size:12px; color:#4A4F5C; }
+.op-rad-res span b { font-size:18px; color:#191B23; }
+.op-rad-res span small { font-size:11px; }
+.op-rad-res span + span { border-left:1px solid #D5D9E3; padding-left:18px; }
+.op-rad-res.rec { background:#EAF7EF; border-color:#BFE6CD; } .op-rad-res.rec span b { color:#14804A; }
+.op-rad-res.and { background:#FFF4E5; border-color:#FFD9A8; } .op-rad-res.and span b { color:#B45F06; }
 .op-lista td.op-dpg { white-space:nowrap; font-weight:600; }
 .op-lista td.op-dpg small { display:block; font-weight:400; }
 .op-lista td.op-dpg.atraso { color:#D93A3F; }
