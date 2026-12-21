@@ -233,6 +233,25 @@
   // valores abreviados na lista: R$ 116,9 mil · R$ 1,23 Mi
   const ab = (v) => !ok(v) ? "—" : Math.abs(v) >= 1e6 ? `R$ ${N2.format(v / 1e6)} Mi` : Math.abs(v) >= 1e3 ? `R$ ${N1.format(v / 1e3)} mil` : `R$ ${N0.format(v)}`;
   const eco = (e) => (e == null ? "—" : N0.format(e));
+  // localidade abreviada (nome completo no tooltip e no Excel)
+  const SIGLAS = { "SAO GONCALO": "SG", "ITABORAI": "ITA", "MARICA": "MAR", "TANGUA": "TAN", "SAQUAREMA": "SAQ", "RIO DE JANEIRO": "RJ", "NITEROI": "NIT" };
+  const sigla = (z) => {
+    const t = String(z || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+    if (!t) return "";
+    if (SIGLAS[t]) return SIGLAS[t];
+    const p = t.split(/\s+/).filter((w) => !/^(DE|DA|DO|DAS|DOS|E)$/.test(w));
+    return p.length > 1 ? p.map((w) => w[0]).join("").slice(0, 4) : t.slice(0, 3);
+  };
+  const loc = (z) => (z ? `<td class="op-loc" title="${esc(z)}">${esc(sigla(z))}</td>` : `<td class="op-loc">—</td>`);
+  // média de dias entre o vencimento e o pagamento (positivo = atraso), com o detalhe de cada ciclo no tooltip
+  const fmtDias = (v) => (v > 0 ? "+" + v : v < 0 ? "−" + -v : "0");
+  const diasPg = (dp) => {
+    if (!dp) return `<td class="n op-dpg" title="Sem ciclo com fatura e pagamento nas bases lidas">—</td>`;
+    const [m, det] = dp;
+    const dica = `Média de ${det.length} ciclo${det.length === 1 ? "" : "s"} (vencimento → 1º pagamento):\n` +
+      det.map(([r, v, p, d]) => `Ref. ${r.slice(5)}/${r.slice(2, 4)}: venceu ${dm(v)}, pagou ${dm(p)} (${fmtDias(d)} dia${Math.abs(d) === 1 ? "" : "s"})`).join("\n");
+    return `<td class="n op-dpg${m > 0 ? " atraso" : ""}" title="${esc(dica)}">${fmtDias(m)}<small>${det.length} ciclo${det.length === 1 ? "" : "s"}</small></td>`;
+  };
   const ST = { vencida: "vencida", avencer: "a vencer", paga: "paga", sem: "sem fatura" };
 
   function dadosLista(tipo, o, n = 30) {
@@ -259,12 +278,12 @@
       : `<span class="op-f-v op-sdc" title="${esc(`Saldo vencido: R$ ${N2.format(s[0])}\nMulta: R$ ${N2.format(s[2])} · Juros: R$ ${N2.format(s[3])}`)}">${esc(ab(s[0]))}</span><small>${N0.format(s[1])} conta${s[1] === 1 ? "" : "s"}</small>`;
     const lig = (l) => `<button type="button" class="op-lig" data-lig="${l}" title="Clique para copiar o número da ligação">${l}</button>`;
     const cab = np
-      ? `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th>${d.refs.map((r) => `<th class="n">Fatura ${r.slice(5)}/${r.slice(2, 4)}</th>`).join("")}<th class="n">Débito vencido</th>${d.sdc ? `<th class="n" title="${esc(d.sdc.nome)}">Saldo vencido${d.sdc.data ? `<small>em ${esc(d.sdc.data)}</small>` : ""}</th>` : ""}<th>Tratativa</th></tr>`
+      ? `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th><th class="n" title="Média de dias entre o vencimento da fatura e o pagamento, nos últimos 6 ciclos disponíveis (positivo = pagou com atraso)">Méd. dias PG</th>${d.refs.map((r) => `<th class="n">Fatura ${r.slice(5)}/${r.slice(2, 4)}</th>`).join("")}<th class="n">Débito vencido</th>${d.sdc ? `<th class="n" title="${esc(d.sdc.nome)}">Saldo vencido${d.sdc.data ? `<small>em ${esc(d.sdc.data)}</small>` : ""}</th>` : ""}<th>Tratativa</th></tr>`
       : `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th class="n">Pagamentos</th><th class="n">Arrecadado no mês</th></tr>`;
     const linhas = d.lista.map((x, i) => `<tr><td class="op-i">${i + 1}</td>
         <td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c !== "-" ? x.c : "sem carteira", x.u].filter(Boolean).join(" · "))}</small></td>
-        <td class="n">${eco(x.e)}</td><td>${lig(x.l)}</td><td class="op-loc">${esc(x.z || "—")}</td>
-        ${np ? `<td class="op-chips">${d.meses.map((m) => chip(m, x)).join("")}</td>${x.det.map((f) => `<td class="n">${fat(f)}</td>`).join("")}<td class="n"><b class="op-deb" title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>${d.sdc ? `<td class="n">${saldo(x.sd)}</td>` : ""}<td><button type="button" class="op-trat-b" data-trat="${x.l}" title="Ver ou registrar a tratativa">${chipTrat(x.l)}</button></td>`
+        <td class="n">${eco(x.e)}</td><td>${lig(x.l)}</td>${loc(x.z)}
+        ${np ? `<td class="op-chips">${d.meses.map((m) => chip(m, x)).join("")}</td>${diasPg(x.dp)}${x.det.map((f) => `<td class="n">${fat(f)}</td>`).join("")}<td class="n"><b class="op-deb" title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>${d.sdc ? `<td class="n">${saldo(x.sd)}</td>` : ""}<td><button type="button" class="op-trat-b" data-trat="${x.l}" title="Ver ou registrar a tratativa">${chipTrat(x.l)}</button></td>`
           : `<td class="n">${N0.format(x.q || 0)}</td><td class="n"><b title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>`}</tr>`).join("");
     dlg.innerHTML = `<div class="op-dlg-c">
         <div class="op-dlg-t"><div><h2>${esc(titulo)} · ${esc(o.sup.charAt(0) + o.sup.slice(1).toLowerCase())}</h2><p>${esc(sub)}</p></div>
@@ -447,7 +466,7 @@
       const [, nome, L] = ABAS.find((x) => x[0] === a);
       const cab = `<tr><th>#</th><th>Cliente</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th><th>Faturas ${esc(o.refsNp || "")}</th>${a === "rec" ? `<th class="n">Débito na tratativa</th>` : `<th class="n">Débito vencido</th>${a === "and" ? `<th class="n">Posição</th>` : ""}`}${a === "pend" ? "" : `<th>Última tratativa</th>`}<th>Tratativa</th></tr>`;
       const linhas = L.map((x, i) => `<tr><td class="op-i">${i + 1}</td><td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c && x.c !== "-" ? x.c : "", x.u].filter(Boolean).join(" · "))}</small></td>
-        <td>${lig(x.l)}</td><td class="op-loc">${esc(x.z || "—")}</td><td class="op-chips">${meses.map((m) => chip(m, x)).join("")}</td><td class="op-rad-f">${fats(x)}</td>
+        <td>${lig(x.l)}</td>${loc(x.z)}<td class="op-chips">${meses.map((m) => chip(m, x)).join("")}</td><td class="op-rad-f">${fats(x)}</td>
         ${a === "rec" ? `<td class="n">${debTrat(x.l) != null ? `<b class="op-rec-v">${esc(ab(debTrat(x.l)))}</b>` : "—"}</td>` : `<td class="n"><b class="op-deb">${esc(ab(x.v))}</b></td>${a === "and" ? `<td class="n">${r.pos.get(x.l) + 1}º</td>` : ""}`}
         ${a === "pend" ? "" : `<td>${ultima(x.l)}</td>`}<td><button type="button" class="op-trat-b" data-trat="${x.l}" title="Ver ou registrar a tratativa">${a === "rec" ? `<span class="op-trat rec">Recuperado</span>` : chipTrat(x.l)}</button></td></tr>`).join("");
       const desc = { rec: `Clientes com tratativa em ${mes} que saíram da lista de inadimplentes (sem débito vencido nas referências ${o.refsNp || ""}).`,
@@ -506,6 +525,7 @@
     let colunas, linhas;
     if (np) {
       colunas = base.concat(d.meses.map((m) => ({ t: `Pagou em ${MES(m)}`, w: 11 })),
+        [{ t: "Méd. dias PG (+ = atraso)", w: 13, tipo: "inteiro" }, { t: "Ciclos na média", w: 10, tipo: "inteiro" }],
         ...d.refs.map((r) => [{ t: `Fatura ${MES(r)}`, w: 14, tipo: "moeda" }, { t: `Vencimento ${MES(r)}`, w: 13 }, { t: `Situação ${MES(r)}`, w: 12 }]),
         [{ t: "Débito vencido", w: 16, tipo: "moeda" }],
         d.sdc ? [{ t: `Saldo vencido${d.sdc.data ? " em " + d.sdc.data : ""}`, w: 18, tipo: "moeda" }, { t: "Contas vencidas", w: 10, tipo: "inteiro" },
@@ -514,6 +534,7 @@
       await lerTratativas(); // pega o que estiver gravado na pasta agora
       linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.e, x.c, x.k, x.u, x.z,
         ...d.meses.map((m) => (!d.lidos.includes(m) ? "sem arquivo" : x.pagou(m) ? "sim" : "não")),
+        x.dp ? x.dp[0] : null, x.dp ? x.dp[1].length : null,
         ...x.det.flatMap((f) => (f.st === "sem" ? [null, "", "sem fatura"] : [f.v, dmA(f.venc), ST[f.st]])), x.v,
         ...(d.sdc ? (x.sd ? [x.sd[0], x.sd[1], x.sd[2], x.sd[3]] : [null, null, null, null]) : []),
         ...celulasTrat(x.l)]);

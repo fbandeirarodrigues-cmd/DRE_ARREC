@@ -20,9 +20,10 @@
 (function (raiz) {
   "use strict";
 
-  const VERSAO = 7; // 7: guarda os 50 maiores pagantes (Excel Top 50). 6: 6: economias (Eco_total da Base_Mat). 5: 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
+  const VERSAO = 8; // 8: data do 1º crédito de cada referência paga (média de dias de pagamento); até 6 ciclos de fatura e 7 meses de arrecadação. 7: 7: guarda os 50 maiores pagantes (Excel Top 50). 6: 6: economias (Eco_total da Base_Mat). 5: 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
   const VALIDO = new Set(["quitada", "quitada a maior", "quitada a menor"]);
   const CARTEIRAS_NP = /^\s*[1357]\s*\./; // 1. Empresarial, 3. Público, 5. MCMV, 7. Privado
+  const REFS_DIAS = 6; // ciclos usados na média de dias de pagamento
   const TOP_GUARDA = 50; // maiores pagantes guardados por diretoria e mês (popup Top 30 e Excel Top 50)
   const p2 = (n) => String(n).padStart(2, "0");
   const norm = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -152,13 +153,13 @@
     }
     const maisRecente = (L, k) => { const m = new Map(); L.forEach((x) => { const o = m.get(k(x)); if (!o || (x.it.modificado || 0) > (o.it.modificado || 0)) m.set(k(x), x); }); return [...m.values()]; };
     // arrecadação: um mês pode vir em vários arquivos (ex.: "26.12 - Acomp. de Arrecadação R1" e "… R4"), que são somados;
-    // o mesmo nome em duas pastas conta uma vez. Ficam os 3 meses mais recentes.
+    // o mesmo nome em duas pastas conta uma vez. Ficam os 7 meses mais recentes (média de dias de pagamento dos 6 últimos ciclos).
     const arrTodos = maisRecente(arr, (x) => x.mes + "|" + nomeArq(x.it.nome).toLowerCase());
-    const mesesA = [...new Set(arrTodos.map((x) => x.mes))].sort().slice(-3);
+    const mesesA = [...new Set(arrTodos.map((x) => x.mes))].sort().slice(-(REFS_DIAS + 1));
     const arrs = arrTodos.filter((x) => mesesA.includes(x.mes)).sort((a, b) => a.mes.localeCompare(b.mes));
     // fatura: um ciclo pode ter vários arquivos (somados); o mesmo nome em duas pastas conta uma vez
     const fats = maisRecente(fat, (x) => x.ref + "|" + nomeArq(x.it.nome).toLowerCase());
-    const refs = [...new Set(fats.map((x) => x.ref))].sort().slice(-3);
+    const refs = [...new Set(fats.map((x) => x.ref))].sort().slice(-REFS_DIAS);
     return {
       mat: mat.sort((a, b) => (b.it.modificado || 0) - (a.it.modificado || 0))[0] || null,
       sdc: sdc.sort((a, b) => (b.it.modificado || 0) - (a.it.modificado || 0) || nomeArq(b.it.nome).localeCompare(nomeArq(a.it.nome)))[0] || null,
@@ -257,6 +258,8 @@
     if (!col) throw new Error("sem as colunas NUM_LIGACAO e Saldo_total");
     return out;
   }
+  // dias corridos entre duas datas "aaaa-mm-dd" (b - a)
+  const dias = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
   // "Saldo de contas - Vencido 10.12.xlsx" -> "10/12"
   const dataSaldo = (nome) => { const m = /(\d{1,2})[.\-/](\d{1,2})(?:[.\-/](\d{2,4}))?\s*\.xlsx$/i.exec(nomeArq(nome)); return m ? `${p2(m[1])}/${p2(m[2])}` : ""; };
 
@@ -266,7 +269,7 @@
     const iL = ix("nligacao"), iMes = ix("mes"), iAno = ix("ano"), iDc = ix("datacredito"), iVa = ix("valautenticado"), iCli = ix("cliente"), iS = ix("situacaopagto"),
       iZ = ix("zonalocalidade"), iU = ix("utilizacaosubcateg");
     if ([iL, iMes, iAno, iDc, iVa, iS].some((i) => i < 0)) throw new Error("o Acompanhamento de Arrecadação não tem as colunas esperadas");
-    const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {}, extra = new Map();
+    const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {}, extra = new Map(), dc = {};
     await lerCsv(blob, h, (f) => {
       const va = num(f[iVa]);
       if (!(va > 0) || !VALIDO.has(String(f[iS]).trim().toLowerCase())) return;
@@ -280,8 +283,10 @@
       if (CARTEIRAS_NP.test(x.c)) {
         const ref = `${String(f[iAno]).trim()}-${p2(String(f[iMes]).trim())}`;
         // referência paga e mês do crédito: "2026-11@2026-12" = ref. 11 paga com crédito em dezembro
-        const mc = data(f[iDc]).slice(0, 7), L = pg[l] || (pg[l] = []), k = `${ref}@${mc}`;
+        const d = data(f[iDc]), mc = d.slice(0, 7), L = pg[l] || (pg[l] = []), k = `${ref}@${mc}`;
         if (!L.includes(k)) L.push(k);
+        // data do primeiro crédito de cada referência (média de dias de pagamento)
+        if (d) { const D = dc[l] || (dc[l] = {}); if (!D[ref] || d < D[ref]) D[ref] = d; }
       }
     }, aoBytes);
     const top = { LESTE: [], INTERIOR: [] };
@@ -289,7 +294,7 @@
     for (const s of Object.keys(top)) {
       top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = busca(o.l); const e = extra.get(o.l) || ["", ""]; return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, e: x.e, z: e[0], u: e[1], v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
     }
-    return { mes, top, pg };
+    return { mes, top, pg, dc };
   }
 
   // ---------------- Fatura de ciclo (uma referência, um arquivo) ----------------
@@ -339,7 +344,7 @@
     feito += id.mat.it.tamanho || 1;
     const busca = consulta(mat);
 
-    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, avisos = [], falhou = new Set(), mesesArr = [];
+    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, dc = {}, avisos = [], falhou = new Set(), mesesArr = [];
     let saldo = null;
     if (id.sdc) {
       const k = `sdc|${assinatura(id.sdc.it)}|${kMat}`;
@@ -363,6 +368,7 @@
       // vários arquivos do mesmo mês: junta os maiores pagantes de cada um (somando a mesma ligação)
       for (const s of Object.keys(top)) top[s][r.mes] = juntarTop(top[s][r.mes], r.top[s]);
       for (const [l, refs] of Object.entries(r.pg)) { const L = pg[l] || (pg[l] = []); refs.forEach((x) => { if (!L.includes(x)) L.push(x); }); }
+      for (const [l, D] of Object.entries(r.dc || {})) { const A = dc[l] || (dc[l] = {}); for (const [ref, d] of Object.entries(D)) if (!A[ref] || d < A[ref]) A[ref] = d; }
       if (!mesesArr.includes(r.mes)) mesesArr.push(r.mes);
     }
     const ft = {}; // ref -> lig -> [valor, venc, nome]
@@ -385,6 +391,13 @@
       const c = cand[l] || (cand[l] = { n: o[2], c: x.c, k: x.k, e: x.e, s: x.s, z: o[3] || "", u: o[4] || "", pg: pg[l] || [], ft: {} });
       c.ft[ref] = [Math.round(o[0] * 100) / 100, o[1]];
       if (!c.n) c.n = o[2];
+    }
+    // média de dias de pagamento: para cada ciclo com fatura e pagamento, dias entre o vencimento da fatura e o
+    // primeiro crédito daquela referência (positivo = pagou com atraso); média dos últimos 6 ciclos disponíveis
+    for (const [l, c] of Object.entries(cand)) {
+      const D = dc[l]; if (!D) continue;
+      const det = Object.keys(c.ft).sort().filter((r) => c.ft[r][1] && D[r]).slice(-REFS_DIAS).map((r) => [r, c.ft[r][1], D[r], dias(c.ft[r][1], D[r])]);
+      if (det.length) c.dp = [Math.round(det.reduce((a, x) => a + x[3], 0) / det.length), det];
     }
     if (saldo) for (const [l, s, q, mu, ju] of saldo) { const c = cand[l]; if (c) c.sd = [s, q, mu, ju]; }
     limparExceto(manter);
@@ -424,7 +437,7 @@
     });
     const pagouEm = (m) => c.pg.some((k) => k.endsWith("@" + m));
     return { l: +l, n: c.n, c: c.c, k: c.k, e: c.e, s: c.s, z: c.z || "", u: c.u || "", v: venc.reduce((a, r) => a + c.ft[r][0], 0),
-      f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])), det, pagou: pagouEm, sd: c.sd || null };
+      f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])), det, pagou: pagouEm, sd: c.sd || null, dp: c.dp || null };
   }
   function naoPagantes(res, sup, mes, hoje, n) {
     if (!res) return null;
