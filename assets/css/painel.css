@@ -724,3 +724,27 @@ body.op-medindo .op-top li { padding:2px 0; }
 body.so-aba #abas, body.so-aba #btnImprimir { display:none; } /* fica só o botão "🖨 PDF" da própria aba */
 .btn-op.btn-op-html { margin-left:6px; background:#fff; color:var(--azul-mar); box-shadow:inset 0 0 0 1.5px var(--azul-mar); }
 .btn-op.btn-op-html:hover { background:#EEF2FF; }
+
+/* ---------- menu lateral (abas) ---------- */
+/* PC: menu fixo à esquerda (Azul Mar – Sombra), item ativo em pílula Azul Mar; celular/tela estreita: barra no topo */
+.abas svg { width:18px; height:18px; flex:0 0 18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.abas-marca, .abas-grupo, .abas-rodape { display:none; }
+.abas button { display:inline-flex; align-items:center; gap:8px; }
+@media screen and (min-width:900px) {
+  body:has(#painel:not([hidden])):not(.so-aba) { padding-left:236px; }
+  .abas { position:fixed; left:0; top:0; bottom:0; width:236px; z-index:40; flex-direction:column; gap:2px; padding:18px 12px 14px;
+    background:var(--azul-mar-sombra); border:0; overflow-y:auto; overflow-x:hidden; box-shadow:2px 0 14px rgba(17,23,153,.18); }
+  .abas-marca { display:block; padding:6px 10px 16px; margin-bottom:8px; border-bottom:1px solid rgba(255,255,255,.14); color:#fff; }
+  .abas-marca b { display:block; font:700 21px/1.1 Arial, Helvetica, sans-serif; letter-spacing:.2px; }
+  .abas-marca small { display:block; margin-top:4px; font:700 10.5px Arial, sans-serif; letter-spacing:1.6px; text-transform:uppercase; color:var(--turquesa); }
+  .abas-grupo { display:block; padding:14px 10px 6px; font:700 10px Arial, sans-serif; letter-spacing:1.6px; text-transform:uppercase; color:var(--turquesa-sombra); }
+  .abas button { width:100%; padding:10px 12px; border:0; border-radius:10px; color:#fff; font:700 13px Arial, Helvetica, sans-serif; text-align:left; white-space:normal; opacity:.86; }
+  .abas button:hover { background:rgba(255,255,255,.08); color:#fff; opacity:1; }
+  .abas button.ativo { background:var(--azul-mar); color:#fff; opacity:1; box-shadow:0 4px 12px rgba(0,0,0,.25), inset 3px 0 0 var(--turquesa); border-bottom-color:transparent; }
+  .abas button.pendente { color:#fff; opacity:.55; }
+  .abas-rodape { display:block; margin-top:auto; padding:14px 10px 2px; border-top:1px solid rgba(255,255,255,.14); color:#fff; }
+  .abas-rodape b { display:block; font:700 11px Arial, sans-serif; letter-spacing:1px; text-transform:uppercase; }
+  .abas-rodape small { display:block; margin-top:3px; font-size:11.5px; color:var(--turquesa-sombra); }
+  .filtros { top:0; }
+}
+@media print { body:has(#painel:not([hidden])) { padding-left:0 !important; } }
