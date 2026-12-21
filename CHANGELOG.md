@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.21.3 — 21/12/2026
+- Tratativas do One Page gravadas em `HOST_BASES\Registros JSON\tratativas_clientes.json` (a pasta é criada se não existir). É o mesmo arquivo usado pelo painel de condomínios.
+- O arquivo antigo, solto na raiz da HOST_BASES, continua sendo lido e é juntado ao novo, sem repetir registros, na próxima tratativa salva.
+
 ## 3.21.2 — 21/12/2026
 - Mensagens de ajuda sem os nomes de pasta antigos: o painel procura as bases em qualquer subpasta da HOST_BASES, pelo nome do arquivo.
 - Base de matrículas também é reconhecida em qualquer pasta com "Matrículas" no nome (além do arquivo "Base_Mat…").

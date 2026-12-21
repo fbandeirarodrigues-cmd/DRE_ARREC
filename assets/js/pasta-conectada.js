@@ -269,15 +269,19 @@
     };
 
     // Fila por arquivo (nesta aba) + trava entre abas (Web Locks), lendo o JSON na hora.
+    // nome pode ter subpastas ("Registros JSON/arquivo.json"): elas são criadas se não existirem.
+    // A trava usa só o nome do arquivo, a mesma dos outros painéis que gravam o mesmo JSON.
     const filas = {};
     api.atualizarJson = function (nome, altera) {
       const tarefa = async () => {
-        const h = await pastaGravavel();
+        let h = await pastaGravavel();
         if (!h) return null;
+        const partes = nome.split("/").filter(Boolean), arq = partes.pop();
+        for (const p of partes) h = await h.getDirectoryHandle(p, { create: true });
         const executa = async () => {
           let dados = {};
           try {
-            const fh = await h.getFileHandle(nome);
+            const fh = await h.getFileHandle(arq);
             const txt = await (await fh.getFile()).text();
             if (txt.trim()) dados = JSON.parse(txt);
           } catch (e) {
@@ -291,13 +295,13 @@
           }
           const r = altera(dados);
           if (r !== undefined) dados = r;
-          const fh = await h.getFileHandle(nome, { create: true });
+          const fh = await h.getFileHandle(arq, { create: true });
           const w = await fh.createWritable();
           await w.write(JSON.stringify(dados, null, 2));
           await w.close();
           return dados;
         };
-        return navigator.locks ? navigator.locks.request(chave("json:" + nome), executa) : executa();
+        return navigator.locks ? navigator.locks.request(chave("json:" + arq), executa) : executa();
       };
       const anterior = filas[nome] || Promise.resolve();
       const atual = anterior.catch(() => {}).then(tarefa);
@@ -305,11 +309,14 @@
       return atual;
     };
 
-    // Lê um JSON de ajustes (ou {} se não existir).
+    // Lê um JSON da pasta (nome pode ter subpastas). null se o arquivo não existir; {} se não der para ler.
     api.lerJson = async function (nome) {
-      const h = api.pastaAtual;
+      let h = api.pastaAtual;
       if (!h) return {};
-      try { return JSON.parse((await (await (await h.getFileHandle(nome)).getFile()).text()) || "{}"); }
+      const partes = nome.split("/").filter(Boolean), arq = partes.pop();
+      try { for (const p of partes) h = await h.getDirectoryHandle(p); h = await h.getFileHandle(arq); }
+      catch (e) { return e && e.name === "NotFoundError" ? null : {}; }
+      try { return JSON.parse((await (await h.getFile()).text()) || "{}"); }
       catch (_) { return {}; }
     };
 

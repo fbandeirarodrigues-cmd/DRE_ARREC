@@ -290,13 +290,30 @@
     dlg.showModal();
   }
 
-  // ---------------- tratativas (gravadas em "tratativas_clientes.json" na pasta conectada) ----------------
-  const ARQ_TRAT = "tratativas_clientes.json";
-  let TRAT = {}, tratLido = false;
+  // ---------------- tratativas (gravadas em "Registros JSON/tratativas_clientes.json" na pasta conectada) ----------------
+  // O arquivo antigo, solto na raiz da pasta, ainda é lido e juntado (sem repetir registros) e vai para a pasta nova na próxima gravação.
+  const ARQ_TRAT = "Registros JSON/tratativas_clientes.json", ARQ_TRAT_ANTIGO = "tratativas_clientes.json";
+  let TRAT = {}, tratLido = false, TRAT_ANTIGO = null;
   const pastaTrat = () => (!raiz.__BASE_EMBUTIDA && raiz.PastaPainel && raiz.PastaPainel.pastaAtual ? raiz.PastaPainel : null);
+  // junta tratativas de "de" em "d", sem repetir o mesmo registro (pela data e hora)
+  function juntaTrat(d, de) {
+    for (const [l, o] of Object.entries(de || {})) {
+      if (!o || !Array.isArray(o.hist)) continue;
+      const alvo = d[l] || (d[l] = { nome: o.nome || "", diretoria: o.diretoria || "", hist: [] });
+      const tem = new Set((alvo.hist || (alvo.hist = [])).map((r) => r.em));
+      o.hist.forEach((r) => { if (!tem.has(r.em)) alvo.hist.push(r); });
+      alvo.hist.sort((a, b) => String(a.em).localeCompare(String(b.em)));
+    }
+    return d;
+  }
+  async function lerTratPasta(P) {
+    const novo = await P.lerJson(ARQ_TRAT), antigo = await P.lerJson(ARQ_TRAT_ANTIGO);
+    TRAT_ANTIGO = antigo && Object.keys(antigo).length ? antigo : null;
+    return juntaTrat(novo || {}, TRAT_ANTIGO);
+  }
   async function carregarTrat() {
     const P = pastaTrat(); if (!P || tratLido) return false;
-    try { TRAT = (await P.lerJson(ARQ_TRAT)) || {}; tratLido = true; return true; } catch (e) { return false; }
+    try { TRAT = await lerTratPasta(P); tratLido = true; return true; } catch (e) { return false; }
   }
   const histTrat = (l) => (TRAT[l] && TRAT[l].hist) || [];
   // mês em análise (filtro "Mês"): "Em andamento" só com tratativa registrada nesse mês; senão volta a "Pendente"
@@ -308,7 +325,7 @@
   // lê da pasta na hora (para levar a versão mais nova ao gerar o HTML independente)
   async function lerTratativas() {
     const P = pastaTrat(); if (!P) return tratLido ? TRAT : null;
-    try { TRAT = (await P.lerJson(ARQ_TRAT)) || {}; tratLido = true; } catch (e) { /* fica o que já estava */ }
+    try { TRAT = await lerTratPasta(P); tratLido = true; } catch (e) { /* fica o que já estava */ }
     return TRAT;
   }
   function usarTratativas(obj) { TRAT = obj || {}; tratLido = true; }
@@ -378,6 +395,7 @@
       b.disabled = true;
       try {
         const novo = await P.atualizarJson(ARQ_TRAT, (d) => {
+          if (TRAT_ANTIGO) juntaTrat(d, TRAT_ANTIGO);
           const k = String(x.l);
           d[k] = d[k] || { nome: x.n, diretoria: sup, hist: [] };
           d[k].hist.push({ em: new Date().toISOString(), plano, txt, deb: Math.round((x.v || 0) * 100) / 100 });
