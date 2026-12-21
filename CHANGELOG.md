@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.21.2 — 21/12/2026
+- Mensagens de ajuda sem os nomes de pasta antigos: o painel procura as bases em qualquer subpasta da HOST_BASES, pelo nome do arquivo.
+- Base de matrículas também é reconhecida em qualquer pasta com "Matrículas" no nome (além do arquivo "Base_Mat…").
+
 ## 3.21.1 — 21/12/2026
 - Receita (visão mensal): valor de cada coluna do realizado e da projeção; desvio % em todos os meses realizados. Mês sem orçamento no RF mostra "0,0%*" (orçado = realizado).
 - Gráficos: rótulo de valor negativo fica abaixo da ponta da barra.

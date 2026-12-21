@@ -81,9 +81,9 @@
     if (C.res) {
       const tp = CL.topPagantes(C.res, sup, ym, 5);
       topP = tp && tp.length ? tp.map((x, i) => `<li><span class="op-n">${i + 1}. ${esc(x.n)}<small>${esc(x.c !== "-" ? x.c : "sem carteira")}</small></span><b>${mil(x.v)}</b></li>`).join("")
-        : `<li class="op-vazio">Sem o "Acomp. de Arrecadação" de ${mesAbrev(ym)} na pasta HTML_ANL_PG.</li>`;
+        : `<li class="op-vazio">Sem o "Acomp. de Arrecadação" de ${mesAbrev(ym)} na pasta HOST_BASES.</li>`;
       const np = CL.naoPagantes(C.res, sup, ym, ctx.hoje, 5);
-      topN = np.faltam.length ? `<li class="op-vazio">Falta a Fatura de ciclo ${np.faltam.map((r) => r.slice(5) + "-" + r.slice(0, 4)).join(" e ")} na pasta HTML_ANL_PG › Faturamento.</li>` : "";
+      topN = np.faltam.length ? `<li class="op-vazio">Falta a Fatura de ciclo ${np.faltam.map((r) => r.slice(5) + "-" + r.slice(0, 4)).join(" e ")} na pasta HOST_BASES.</li>` : "";
       if (np.faltamArr.length) topN += `<li class="op-vazio op-aviso">⚠ Falta o Acomp. de Arrecadação de ${np.faltamArr.map(mesAbrev).join(" e ")}: sem ele não dá para saber quem pagou.</li>`;
       topN += np.lista.length ? np.lista.map((x, i) => `<li class="op-li-trat" data-l="${x.l}" title="Clique para ver ou registrar a tratativa"><span class="op-n">${i + 1}. ${esc(x.n)}<small>${esc(x.c)} · venc. ${Object.values(x.f).map((v) => dm(v[1])).join(" e ")}</small></span><span class="op-v-st"><b>${mil(x.v)}</b>${chipTrat(x.l)}</span></li>`).join("")
         : np.faltam.length === 2 ? "" : `<li class="op-vazio">Nenhum cliente das carteiras com fatura vencida e sem pagamento.</li>`;
@@ -93,7 +93,7 @@
     } else {
       const msg = C.estado === "lendo" ? `${esc(C.msg || "Lendo as bases por cliente...")} ${C.frac != null ? Math.round(C.frac * 100) + "%" : ""}`
         : C.estado === "erro" ? `Não foi possível ler as bases por cliente: ${esc(C.msg)}`
-        : "Conecte a pasta HOST_BASES (com HTML_ANL_PG) para ver os maiores pagantes e inadimplentes.";
+        : "Conecte a pasta HOST_BASES para ver os maiores pagantes e inadimplentes.";
       topP = topN = `<li class="op-vazio">${msg}</li>`;
     }
     const refsNp = `${mesAbrev(ymAnt).replace("./", "./")} e ${mesAbrev(ym)}`;

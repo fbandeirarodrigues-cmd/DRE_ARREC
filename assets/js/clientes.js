@@ -110,7 +110,7 @@
   // ---------------- identificar arquivos ----------------
   // itens: [{ nome (caminho relativo), modificado, tamanho?, abrir: () => Promise<Blob> }]
   const ehBaseMat = (caminho) => /\.xlsx$/i.test(caminho) && !nomeArq(caminho).startsWith("~$")
-    && (/^base[\s_.-]*mat/i.test(nomeArq(caminho)) || /(^|\/)bd[\s_-]*matriculas\//i.test(String(caminho).replace(/\\/g, "/")));
+    && (/^base[\s_.-]*mat/i.test(nomeArq(caminho)) || /(^|\/)[^/]*matr[ií]cula[^/]*\//i.test(String(caminho).replace(/\\/g, "/")));
   const ehSaldo = (caminho) => /\.xlsx$/i.test(caminho) && !nomeArq(caminho).startsWith("~$") && /saldo[\s_.-]*de[\s_.-]*contas/i.test(nomeArq(caminho));
   function juntarTop(a, b) {
     if (!a || !a.length) return b;
@@ -322,7 +322,7 @@
     const prog = aoProgresso || (() => {});
     prog("Procurando as bases por cliente...", 0);
     const id = await identificar(itens);
-    if (!id.mat) throw new Error("não encontrei a base de matrículas (BD_MATRICULAS\\Base_Mat...xlsx)");
+    if (!id.mat) throw new Error("não encontrei a base de matrículas (arquivo \"Base_Mat….xlsx\" ou Excel numa pasta com \"Matrículas\" no nome)");
     const tarefas = [id.mat, ...(id.sdc ? [id.sdc] : []), ...id.arr, ...id.fat];
     const total = tarefas.reduce((a, x) => a + (x.it.tamanho || 1), 0);
     let feito = 0;

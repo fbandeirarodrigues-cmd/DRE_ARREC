@@ -12,9 +12,12 @@ Painel HTML estático (GitHub Pages) de acompanhamento da arrecadação (SCAE) e
 - Não escrever o caminho completo do OneDrive (contém o nome de usuário); usar só `HOST_BASES\DRE_ARREC`.
 
 ## Bases
-- `HOST_BASES\DRE_ARREC`: planilha de arrecadação diária (a mais recente fora de `Fechamentos`).
-- `HOST_BASES\DRE_ARREC\DRE - BI`: `DRE_LESTE_MM.AA.csv`, `DRE_INTERIOR_MM.AA.csv` e a planilha do RF
-  (`i. RF3T26 AdR - RECEITA_*.xlsx`, aba CONSOLIDAÇÃO_DRE, moeda Nominal).
+- Conectar sempre a pasta `HOST_BASES`. O painel lê todas as subpastas (até 6 níveis) e reconhece cada base pelo nome do arquivo, não pela pasta:
+  planilha de arrecadação diária (Excel com "Arrecadação" no nome, a mais recente fora de pastas com "Fechamento" no nome),
+  `DRE_LESTE_MM.AA.csv` e `DRE_INTERIOR_MM.AA.csv`, planilha do RF (`i. RF3T26 AdR - RECEITA_*.xlsx`, aba CONSOLIDAÇÃO_DRE, moeda Nominal),
+  `Base_Mat*.xlsx` (ou Excel numa pasta com "Matrículas" no nome), `Saldo de contas*.xlsx`, `AA.MM - Acomp. de Arrecadação*.csv` e `Fatura de ciclo MM-AAAA*.csv`.
+- `tratativas_clientes.json` fica na raiz da pasta conectada (`HOST_BASES`).
+- Arquivos "Acomp. de Arrecadação" do mesmo mês e "Fatura de ciclo" da mesma referência são somados: cópias antigas na pasta duplicam valores.
 
 ## Regras de negócio
 - Sem orçado no RF, o realizado vale como meta (marcar com *).

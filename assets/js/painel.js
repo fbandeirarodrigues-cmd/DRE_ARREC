@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.21.1";
+  const VERSAO_PAINEL = "3.21.2";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -185,7 +185,7 @@
     carregarDRE(r.arquivos).catch((e) => avisar("Não foi possível ler os arquivos da DRE: " + (e.message || e), true));
     candidatos = window.Base.candidatos(r.arquivos.filter((a) => !/\.csv$/i.test(a.nome) && !ehPlanilhaRF(a)));
     if (!candidatos.length) {
-      avisar("Nenhuma planilha de Arrecadação Diária encontrada fora da pasta Fechamentos. Escolha a pasta HOST_BASES ou HOST_BASES › DRE_ARREC.", true);
+      avisar("Nenhuma planilha de Arrecadação Diária encontrada fora da pasta Fechamentos. Escolha a pasta HOST_BASES.", true);
       return;
     }
     abrirCandidato(candidatos[0]);
@@ -269,14 +269,14 @@
       itens.push({ nome: "Arrecadação", freq: "diária", estado, alerta, arq: [meta.arquivo || "nome do arquivo desconhecido"],
         texto: `dados até ${c.data.slice(8, 10)}/${c.data.slice(5, 7)} (${c.du}º DU) · ${salva}`,
         dica: `Atualização diária: a cada dia útil novo a planilha precisa ser salva de novo.\nTraz arrecadação diária, notas pagas, perfil de pagamento, vencimentos, descontos, orçamento RF da arrecadação e calendário de dias úteis.` });
-    } else itens.push({ nome: "Arrecadação", freq: "diária", estado: "falta", alerta: "não carregada", texto: "", arq: [], dica: "Esperado: a planilha Arrecadação Diária mais recente em HOST_BASES › DRE_ARREC, fora da pasta Fechamentos." });
+    } else itens.push({ nome: "Arrecadação", freq: "diária", estado: "falta", alerta: "não carregada", texto: "", arq: [], dica: "Esperado: a planilha Arrecadação Diária mais recente em qualquer subpasta da HOST_BASES (com \"Arrecadação\" no nome do arquivo), fora das pastas de Fechamento." });
 
     // 2) DRE do BI (mensal), um arquivo por superintendência
     const mesAtras = (n) => isoLocal(new Date(hoje.getFullYear(), hoje.getMonth() - n, 1)).slice(0, 7);
     const esperado = mesAtras(1);
     for (const sup of ["LESTE", "INTERIOR"]) {
       const nome = `DRE ${sup === "LESTE" ? "Leste" : "Interior"}`;
-      if (!dre || !dre.diretorias().includes(sup)) { itens.push({ nome, freq: "mensal", estado: "falta", alerta: "não carregada", texto: "", arq: [], dica: `Esperado: DRE_ARREC › DRE - BI › DRE_${sup}_MM.AA.csv` }); continue; }
+      if (!dre || !dre.diretorias().includes(sup)) { itens.push({ nome, freq: "mensal", estado: "falta", alerta: "não carregada", texto: "", arq: [], dica: `Esperado: "DRE_${sup}_MM.AA.csv" em qualquer subpasta da HOST_BASES` }); continue; }
       const ult = dre.ultimoMes(sup), falta = ult < esperado;
       itens.push({ nome, freq: "mensal", estado: !falta ? "ok" : ult >= mesAtras(2) ? "atencao" : "velha",
         alerta: falta ? `falta ${dre.rotuloMes(esperado).toLowerCase()}` : "",
@@ -287,9 +287,9 @@
     // 3) Bases por cliente do One Page (diárias): Acomp. de Arrecadação e Faturas de ciclo, na pasta HTML_ANL_PG
     const semAcento = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     const grupos = [
-      { nome: "Acomp. de Arrecadação", re: /arrecada/i, dica: "HTML_ANL_PG › \"AA.MM - Acomp. de Arrecadação.csv\"\nAtualização diária: alimenta o Top 5 pagantes e a baixa das faturas pagas." },
-      { nome: "Faturamento", re: /fatura|ciclo/i, dica: "HTML_ANL_PG › Faturamento › \"Fatura de ciclo MM-AAAA ….csv\"\nAtualização diária: alimenta o Top 5 inadimplentes." },
-      { nome: "Saldo de contas", re: /saldo[\s_.-]*de[\s_.-]*contas/i, dica: "HTML_ANL_PG › SDC - Att › \"Saldo de contas - Vencido DD.MM.xlsx\"\nAtualização diária: saldo vencido dos clientes na lista de inadimplentes." },
+      { nome: "Acomp. de Arrecadação", re: /arrecada/i, dica: "\"AA.MM - Acomp. de Arrecadação.csv\" (qualquer subpasta da HOST_BASES)\nAtualização diária: alimenta o Top 5 pagantes e a baixa das faturas pagas." },
+      { nome: "Faturamento", re: /fatura|ciclo/i, dica: "\"Fatura de ciclo MM-AAAA ….csv\" (qualquer subpasta da HOST_BASES)\nAtualização diária: alimenta o Top 5 inadimplentes." },
+      { nome: "Saldo de contas", re: /saldo[\s_.-]*de[\s_.-]*contas/i, dica: "\"Saldo de contas - Vencido DD.MM.xlsx\" (qualquer subpasta da HOST_BASES)\nAtualização diária: saldo vencido dos clientes na lista de inadimplentes." },
     ];
     for (const g of grupos) {
       const L = itensClientes.filter((a) => !window.Clientes.ehBaseMat(a.nome) && g.re.test(semAcento(a.nome)));
@@ -525,7 +525,7 @@
     document.body.classList.toggle("modo-onepage", aba === "onepage" && !semArrec);
     document.body.classList.toggle("modo-fech", aba === "fechamento" && !semArrec);
     if (semArrec) $("#pendenteMsg").innerHTML = `<h2>Planilha de arrecadação não carregada</h2><p>Conecte a pasta com a planilha <b>Arrecadação Diária</b> (fora de "Fechamentos") ou use <b>📄 Abrir arquivo</b>.</p>`;
-    else if (semDre) $("#pendenteMsg").innerHTML = `<h2>DRE não carregada</h2><p>Não encontrei os arquivos <b>DRE_LESTE_MM.AA.csv</b> e <b>DRE_INTERIOR_MM.AA.csv</b>. Eles ficam na pasta <b>HOST_BASES › DRE_ARREC › DRE - BI</b>. Conecte a pasta HOST_BASES ou DRE_ARREC, ou abra os CSVs em <b>📄 Abrir arquivo</b>.</p>`;
+    else if (semDre) $("#pendenteMsg").innerHTML = `<h2>DRE não carregada</h2><p>Não encontrei os arquivos <b>DRE_LESTE_MM.AA.csv</b> e <b>DRE_INTERIOR_MM.AA.csv</b>. Eles podem ficar em qualquer subpasta da <b>HOST_BASES</b> (fora das pastas de Fechamento). Conecte a pasta HOST_BASES ou abra os CSVs em <b>📄 Abrir arquivo</b>.</p>`;
     else if (pend) $("#pendenteMsg").innerHTML = `<h2>${pend[0]}</h2><p>Esta aba depende do <b>${pend[1]}</b>, que vamos conectar na próxima etapa.
       Por enquanto estão prontas as abas <b>DRE</b>, <b>DRE mês a mês</b>, <b>Caixa</b> e <b>Arrecadação</b>.</p>`;
     return aba;
