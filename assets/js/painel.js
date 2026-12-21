@@ -28,12 +28,13 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   // Todo número negativo exibido no relatório fica em vermelho (texto em .neg já é vermelho).
+  // Exceção: média de dias de pagamento (.op-dpg), onde negativo = pagou antes do vencimento; ali só o atraso é vermelho.
   const RE_NEG = /(?<![\w\d.,])(R\$\s?)?[-−]\s?\d[\d.,]*(\s?(Mi|mil|%|p\.p\.))?/g;
   function marcaNegativos(raiz) {
     const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => {
         const pai = n.parentElement;
-        if (!pai || pai.closest(".neg, .vneg, .cx-pill, script, style, select, option, canvas, input, textarea")) return NodeFilter.FILTER_REJECT;
+        if (!pai || pai.closest(".neg, .vneg, .cx-pill, .op-dpg, script, style, select, option, canvas, input, textarea")) return NodeFilter.FILTER_REJECT;
         RE_NEG.lastIndex = 0;
         return RE_NEG.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
       },
