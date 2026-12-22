@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.22.1 — 22/12/2026
+- Radar das tratativas: resumo no topo com a quantidade de clientes e a soma do valor da aba aberta (Recuperados: débito na tratativa; Em andamento e Pendentes: débito vencido), com o total exato no tooltip.
+
 ## 3.22.0 — 21/12/2026
 - Maiores inadimplentes: nova coluna "Méd. dias PG", a média de dias entre o vencimento da fatura (Fatura de ciclo) e o primeiro crédito daquela referência (Acomp. de Arrecadação), nos últimos 6 ciclos disponíveis. Positivo = pagou com atraso, em vermelho; zero ou negativo (pagou em dia ou antes) fica na cor normal. O tooltip mostra o detalhe de cada ciclo.
 - O painel passa a ler até 6 Faturas de ciclo e 7 meses de Acomp. de Arrecadação (a primeira leitura demora mais; depois fica guardada no navegador).
