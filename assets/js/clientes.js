@@ -436,8 +436,9 @@
       return { ref: r, v: x[0], venc: x[1], st: pago(r) ? "paga" : x[1] && x[1] < hoje ? "vencida" : "avencer" };
     });
     const pagouEm = (m) => c.pg.some((k) => k.endsWith("@" + m));
+    const pagouRefEm = (r, m) => c.pg.includes(r + "@" + m); // referência r paga com crédito no mês m
     return { l: +l, n: c.n, c: c.c, k: c.k, e: c.e, s: c.s, z: c.z || "", u: c.u || "", v: venc.reduce((a, r) => a + c.ft[r][0], 0),
-      f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])), det, pagou: pagouEm, sd: c.sd || null, dp: c.dp || null };
+      f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])), det, pagou: pagouEm, pagouRefEm, sd: c.sd || null, dp: c.dp || null };
   }
   function naoPagantes(res, sup, mes, hoje, n) {
     if (!res) return null;

@@ -433,6 +433,13 @@
   // com débito vencido (em qualquer posição); recuperados = com tratativa no mês e que saíram da lista (sem débito vencido).
   let radarCtx = null;
   const debTrat = (l) => { const h = histMes(l).find((r) => r.deb != null); return h ? h.deb : null; };
+  // recuperados: débito gravado na tratativa; nas tratativas antigas, sem o débito gravado, estima pelas faturas
+  // das referências analisadas pagas com crédito no mês em análise (marcado com *)
+  const debRec = (x, ym) => {
+    const d = debTrat(x.l); if (d != null) return { v: d, est: false };
+    const pg = (x.det || []).filter((f) => f.st === "paga" && x.pagouRefEm && x.pagouRefEm(f.ref, ym));
+    return pg.length ? { v: pg.reduce((s, f) => s + f.v, 0), est: true, refs: pg.map((f) => f.ref) } : { v: null, est: false };
+  };
   const ultTrat = (l) => { const h = histTrat(l); return h.length ? h[h.length - 1] : null; };
   function radar(o) {
     radarCtx = o;
@@ -445,7 +452,7 @@
       else rec.push(CL.cliente(C.res, l, ym, hoje) || { l: +l, n: TRAT[l].nome, c: "-", k: "-", z: "", u: "", det: [], pagou: () => false, v: 0, sd: null });
     }
     and.sort((a, b) => b.v - a.v);
-    rec.sort((a, b) => (debTrat(b.l) || 0) - (debTrat(a.l) || 0));
+    rec.sort((a, b) => (debRec(b, ym).v || 0) - (debRec(a, ym).v || 0));
     return { pend, and, rec, pos };
   }
   function barraRadar(r) {
@@ -462,18 +469,24 @@
     const chip = (m, x) => { const rot = MESES[+m.slice(5, 7) - 1]; return !lidos.includes(m) ? `<span class="op-mchip sem">${rot}</span>` : x.pagou(m) ? `<span class="op-mchip ok">${rot}</span>` : `<span class="op-mchip nao">${rot}</span>`; };
     const fats = (x) => (x.det || []).filter((f) => f.st !== "sem").map((f) => `<span class="op-rf-f op-st-${f.st}">${f.ref.slice(5)}/${f.ref.slice(2, 4)} ${esc(ab(f.v))} · ${ST[f.st]}</span>`).join("") || "—";
     const ultima = (l) => { const u = ultTrat(l); return u ? `<small class="op-rad-u"><b>${dataHora(u.em)}</b> ${esc(u.txt.length > 90 ? u.txt.slice(0, 90) + "…" : u.txt)}</small>` : "—"; };
+    const recCel = (x) => {
+      const d = debRec(x, o.ym); if (d.v == null) return "—";
+      if (!d.est) return `<b class="op-rec-v">${esc(ab(d.v))}</b>`;
+      const dica = `Estimado: a tratativa não tem o débito gravado.\nSoma das faturas ${d.refs.map((r) => r.slice(5) + "/" + r.slice(2, 4)).join(" e ")} pagas com crédito em ${mes}.`;
+      return `<b class="op-rec-v" title="${esc(dica)}">${esc(ab(d.v))}*</b>`;
+    };
     const desenha = (a) => {
       const [, nome, L] = ABAS.find((x) => x[0] === a);
       const cab = `<tr><th>#</th><th>Cliente</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th><th>Faturas ${esc(o.refsNp || "")}</th>${a === "rec" ? `<th class="n">Débito na tratativa</th>` : `<th class="n">Débito vencido</th>${a === "and" ? `<th class="n">Posição</th>` : ""}`}${a === "pend" ? "" : `<th>Última tratativa</th>`}<th>Tratativa</th></tr>`;
       const linhas = L.map((x, i) => `<tr><td class="op-i">${i + 1}</td><td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c && x.c !== "-" ? x.c : "", x.u].filter(Boolean).join(" · "))}</small></td>
         <td>${lig(x.l)}</td>${loc(x.z)}<td class="op-chips">${meses.map((m) => chip(m, x)).join("")}</td><td class="op-rad-f">${fats(x)}</td>
-        ${a === "rec" ? `<td class="n">${debTrat(x.l) != null ? `<b class="op-rec-v">${esc(ab(debTrat(x.l)))}</b>` : "—"}</td>` : `<td class="n"><b class="op-deb">${esc(ab(x.v))}</b></td>${a === "and" ? `<td class="n">${r.pos.get(x.l) + 1}º</td>` : ""}`}
+        ${a === "rec" ? `<td class="n">${recCel(x)}</td>` : `<td class="n"><b class="op-deb">${esc(ab(x.v))}</b></td>${a === "and" ? `<td class="n">${r.pos.get(x.l) + 1}º</td>` : ""}`}
         ${a === "pend" ? "" : `<td>${ultima(x.l)}</td>`}<td><button type="button" class="op-trat-b" data-trat="${x.l}" title="Ver ou registrar a tratativa">${a === "rec" ? `<span class="op-trat rec">Recuperado</span>` : chipTrat(x.l)}</button></td></tr>`).join("");
       const desc = { rec: `Clientes com tratativa em ${mes} que saíram da lista de inadimplentes (sem débito vencido nas referências ${o.refsNp || ""}).`,
         and: `Clientes com tratativa em ${mes} que ainda têm débito vencido. "Posição" é o lugar no ranking de inadimplentes.`,
         pend: `Clientes do Top 30 inadimplentes sem nenhuma tratativa registrada em ${mes}.` }[a];
       // resumo da aba: quantidade de clientes e soma do valor (recuperados: débito na tratativa; demais: débito vencido)
-      const somaV = L.reduce((s, x) => s + (a === "rec" ? debTrat(x.l) || 0 : x.v || 0), 0);
+      const somaV = L.reduce((s, x) => s + (a === "rec" ? debRec(x, o.ym).v || 0 : x.v || 0), 0);
       const resumo = `<div class="op-rad-res ${a}"><span><b>${N0.format(L.length)}</b> cliente${L.length === 1 ? "" : "s"}</span><span><b title="${esc("R$ " + N2.format(somaV))}">${esc(somaV ? ab(somaV) : "R$ 0")}</b><small>${a === "rec" ? "débito na tratativa" : "débito vencido"}</small></span></div>`;
       dlg.innerHTML = `<div class="op-dlg-c">
         <div class="op-dlg-t"><div><h2>Radar das tratativas – ${esc(mes)} · ${esc(o.sup.charAt(0) + o.sup.slice(1).toLowerCase())}</h2><p>${esc(desc)}</p></div>${resumo}
@@ -505,10 +518,11 @@
     const X = raiz.XlsxGravar; if (!X) return;
     await lerTratativas();
     const colunas = [{ t: "Status", w: 14 }, { t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente", w: 44 }, { t: "Carteira", w: 15 }, { t: "Curva", w: 13 },
-      { t: "Localidade", w: 20 }, { t: "Débito na tratativa", w: 16, tipo: "moeda" }, { t: "Débito vencido hoje", w: 16, tipo: "moeda" }, { t: "Posição no ranking", w: 10, tipo: "inteiro" },
+      { t: "Localidade", w: 20 }, { t: "Débito na tratativa", w: 16, tipo: "moeda" }, { t: "Origem do débito", w: 24 }, { t: "Débito vencido hoje", w: 16, tipo: "moeda" }, { t: "Posição no ranking", w: 10, tipo: "inteiro" },
       { t: "Plano de ação", w: 13 }, { t: "Data da última tratativa", w: 17 }, { t: "Tratativas (mais nova primeiro)", w: 70, tipo: "quebra" }];
     const linha = (st) => (x) => { const h = histTrat(x.l).slice().reverse();
-      return [st, x.l, x.n, x.c, x.k, x.z, debTrat(x.l), x.v || 0, r.pos.has(x.l) ? r.pos.get(x.l) + 1 : null, st === "Pendente" ? "" : planoMes(x.l), h.length ? dataHora(h[0].em) : "", h.map(txtTrat).join("\n")]; };
+      const dr = st === "Recuperado" ? debRec(x, o.ym) : { v: debTrat(x.l), est: false };
+      return [st, x.l, x.n, x.c, x.k, x.z, dr.v, dr.est ? "estimado (faturas pagas no mês)" : dr.v != null ? "gravado na tratativa" : "", x.v || 0, r.pos.has(x.l) ? r.pos.get(x.l) + 1 : null, st === "Pendente" ? "" : planoMes(x.l), h.length ? dataHora(h[0].em) : "", h.map(txtTrat).join("\n")]; };
     const linhas = [...r.rec.map(linha("Recuperado")), ...r.and.map(linha("Em andamento")), ...r.pend.map(linha("Pendente"))];
     X.baixar(`Radar_Tratativas_${o.sup}_${o.ym}.xlsx`, [{ nome: "Radar", colunas, linhas }]);
   }

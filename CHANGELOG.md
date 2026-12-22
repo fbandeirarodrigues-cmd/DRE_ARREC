@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.22.2 — 22/12/2026
+- Radar das tratativas, Recuperados: tratativa antiga sem o débito gravado passa a mostrar um valor estimado, marcado com *. É a soma das faturas das referências analisadas pagas com crédito no mês em análise (o do filtro "Mês"). Entra na soma do resumo e no Excel, que ganhou a coluna "Origem do débito".
+
 ## 3.22.1 — 22/12/2026
 - Radar das tratativas: resumo no topo com a quantidade de clientes e a soma do valor da aba aberta (Recuperados: débito na tratativa; Em andamento e Pendentes: débito vencido), com o total exato no tooltip.
 
