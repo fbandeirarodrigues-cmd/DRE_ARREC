@@ -11,6 +11,11 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.24.0 — 23/12/2026
+- Nova base "Carteira Executiva" (pasta `HOST_BASES\Carteira Executiva`): Judicial (matrícula e analista), GC Privado (matrícula e executivo) e Pública (ligação e faturão). O painel usa o arquivo mais recente de cada tipo e cruza pela matrícula.
+- One Page: o responsável aparece na linha de baixo do nome do cliente (👤) nas listas de inadimplentes, pagantes e no Radar; sem executivo ou faturão, fica em branco. No Excel entram as colunas "Executivo de contas (GC Privado)", "Analista judicial" e "Faturão (Pública)" (no Radar, "Executivo de contas").
+- Barra de pesquisa nas listas de clientes: busca por nº da ligação, nome ou executivo em todos os inadimplentes (não só no Top 30), mantendo a posição de cada cliente no ranking.
+
 ## 3.23.1 — 23/12/2026
 - Menu lateral mais fino (188 px em vez de 236 px), com os nomes das abas quebrando em duas linhas: sobra mais espaço para o painel.
 - Trimestres: tudo alinhado à esquerda, com o rótulo pequeno em cima e o valor embaixo; nenhum valor parte no meio nem passa da borda do card.
