@@ -11,6 +11,11 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.23.0 — 23/12/2026
+- Padrão do Guia de Marca Aegea: logo Águas do Rio em vetor no topo do menu lateral (Turquesa Rio sobre o Azul Mar Sombra).
+- Cabeçalho com a textura "Lençóis" do guia (embutida no CSS, vale também no HTML independente) e botões com fundo azul translúcido para manter a leitura.
+- Nova skill `marca-aegea` com as regras do guia e o passo a passo para os outros painéis.
+
 ## 3.22.2 — 22/12/2026
 - Radar das tratativas, Recuperados: tratativa antiga sem o débito gravado passa a mostrar um valor estimado, marcado com *. É a soma das faturas das referências analisadas pagas com crédito no mês em análise (o do filtro "Mês"). Entra na soma do resumo e no Excel, que ganhou a coluna "Origem do débito".
 
