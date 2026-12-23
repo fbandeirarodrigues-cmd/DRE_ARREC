@@ -11,6 +11,11 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.23.1 — 23/12/2026
+- Menu lateral mais fino (188 px em vez de 236 px), com os nomes das abas quebrando em duas linhas: sobra mais espaço para o painel.
+- Trimestres: tudo alinhado à esquerda, com o rótulo pequeno em cima e o valor embaixo; nenhum valor parte no meio nem passa da borda do card.
+- Cards do topo: o valor principal se ajusta à largura do card (ex.: o repasse não vaza mais).
+
 ## 3.23.0 — 23/12/2026
 - Padrão do Guia de Marca Aegea: logo Águas do Rio em vetor no topo do menu lateral (Turquesa Rio sobre o Azul Mar Sombra).
 - Cabeçalho com a textura "Lençóis" do guia (embutida no CSS, vale também no HTML independente) e botões com fundo azul translúcido para manter a leitura.
