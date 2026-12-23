@@ -63,8 +63,8 @@ com os dados carregados (se não houver, use só `body`).
 .abas-marca, .abas-grupo, .abas-rodape { display:none; }
 .abas button { display:inline-flex; align-items:center; gap:8px; }
 @media screen and (min-width:900px) {
-  body:has(#painel:not([hidden])) { padding-left:236px; }
-  .abas { position:fixed; left:0; top:0; bottom:0; width:236px; z-index:40; display:flex; flex-direction:column; gap:2px; padding:18px 12px 14px;
+  body:has(#painel:not([hidden])) { padding-left:188px; }
+  .abas { position:fixed; left:0; top:0; bottom:0; width:188px; z-index:40; display:flex; flex-direction:column; gap:2px; padding:18px 12px 14px;
     background:var(--azul-mar-sombra); border:0; overflow-y:auto; overflow-x:hidden; box-shadow:2px 0 14px rgba(17,23,153,.18); }
   .abas-marca { display:block; padding:6px 10px 16px; margin-bottom:8px; border-bottom:1px solid rgba(255,255,255,.14); color:#fff; }
   .abas-marca b { display:block; font:700 21px/1.1 Arial, Helvetica, sans-serif; }
@@ -83,7 +83,7 @@ com os dados carregados (se não houver, use só `body`).
 
 - Celular (< 900 px): continua a barra horizontal que o painel já tinha, agora com os ícones ao lado do texto.
 - Se o painel tiver um modo de arquivo de uma aba só (HTML independente), esconda o menu nele e tire o `padding-left`.
-- Se algum conteúdo calcula a largura pela janela (zoom, gráficos, slides), confira se ainda cabe com 236 px a menos.
+- Se algum conteúdo calcula a largura pela janela (zoom, gráficos, slides), confira se ainda cabe com 188 px a menos.
 
 ## Testar antes de publicar
 
