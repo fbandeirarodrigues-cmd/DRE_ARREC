@@ -96,8 +96,11 @@ main { padding:18px 28px 32px; max-width:1680px; margin:0 auto; display:flex; fl
 .tri.atual { border-left-color:var(--azul-mar); background:#F3F6FF; }
 .tri.ytd { border-left-color:var(--turquesa); background:#EFFCFA; }
 .tri b { display:block; color:var(--azul-mar-sombra); font-size:13px; margin-bottom:4px; }
-.tri .l { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 6px; }
-.tri .l span:last-child { white-space:nowrap; margin-left:auto; }
+/* trimestres: tudo alinhado à esquerda, rótulo pequeno em cima e valor embaixo */
+.tri .l { display:flex; flex-direction:column; align-items:flex-start; gap:0; margin-top:5px; }
+.tri .l > span:first-child { font-size:10.5px; color:var(--cinza-3, #6B7080); text-transform:uppercase; letter-spacing:.6px; font-weight:700; }
+.tri .l > span:last-child { white-space:nowrap; font-size:13px; }
+.tri .l > span:last-child .pos, .tri .l > span:last-child .neg { white-space:normal; font-size:11.5px; }
 .tri .l span:last-child { font-weight:700; color:var(--cinza-4); font-variant-numeric:tabular-nums; }
 
 /* ---------- semanas ---------- */
