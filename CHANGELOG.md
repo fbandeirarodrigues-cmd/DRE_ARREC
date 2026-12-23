@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.24.1 — 23/12/2026
+- Faturão da Pública abreviado na linha do cliente para caber numa linha: "99 - SECRETARIA DE EDUCAÇÃO SÃO GONÇALO" vira "Faturão 99 · Sec. Educação SG" (cidades com as siglas da Localidade: SG, ITA, MAR, TAN, SAQ, RJ). O nome completo continua na dica ao passar o mouse, na busca e no Excel.
+
 ## 3.24.0 — 23/12/2026
 - Nova base "Carteira Executiva" (pasta `HOST_BASES\Carteira Executiva`): Judicial (matrícula e analista), GC Privado (matrícula e executivo) e Pública (ligação e faturão). O painel usa o arquivo mais recente de cada tipo e cruza pela matrícula.
 - One Page: o responsável aparece na linha de baixo do nome do cliente (👤) nas listas de inadimplentes, pagantes e no Radar; sem executivo ou faturão, fica em branco. No Excel entram as colunas "Executivo de contas (GC Privado)", "Analista judicial" e "Faturão (Pública)" (no Radar, "Executivo de contas").

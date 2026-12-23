@@ -303,12 +303,42 @@
     if (!col) throw new Error("não encontrei a coluna da matrícula");
     return out;
   }
+  // faturão da Pública abreviado para a tela: "99 - SECRETARIA DE EDUCAÇÃO SÃO GONÇALO" -> "99 · Sec. Educação SG" (cidades com as siglas da Localidade)
+  /* mesma função em carteira.js dos painéis Anl_Pagantes e Anl_Condominos */
+  function abrevFaturao(s) {
+    s = String(s || "").replace(/\s+/g, " ").trim(); if (!s) return "";
+    const m = /^(\d+)\s*-\s*(.*)$/.exec(s), cod = m ? m[1] : "", r0 = m ? m[2] : s;
+    const sa = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+    let r = " " + sa(r0).replace(/[.\-–]/g, " ").replace(/\s+/g, " ") + " ";
+    const T = [
+      [/ (DO )?(MUNICIPIO|CIDADE) (DE |DO )?RIO DE JANEIRO | RIO DE JANEIRO | (DO )?RJ /g, " RJ "], [/ (DE |DA )?SAO GONCALO | (DE )?SG /g, " SG "], [/ (DE )?MARICA /g, " MAR "], [/ (DE )?ITABORAI /g, " ITA "],
+      [/ (DE )?TANGUA /g, " TAN "], [/ (DE )?SAQUAREMA /g, " SAQ "], [/ (DE )?NITEROI /g, " NIT "],
+      [/ SECRETARIAS /g, " SECRETARIAS# "], [/ (SECRETARIA|SEC) (MUNICIPAL |MUN )?(DE |DA |DO |DOS |DAS )?/g, " SEC# "],
+      [/ PREFEITURA (MUNICIPAL )?(DE )?| PREF (MUNICIPAL )?(DE )?/g, " PREF# "], [/ FUNDO MUNICIPAL (DE )?/g, " FUNDO# MUN# "],
+      [/ MUNICIPIO (DE )?/g, " MUN# "], [/ AGRUPAMENTO /g, " AGRUP# "], [/ ASSI(STENCIA)? SOCIAL /g, " ASSIST# SOCIAL "],
+      [/ DESENVOLVIMENTO /g, " DESENV# "], [/ ADMINISTRACAO /g, " ADM# "], [/ INSTITUTO /g, " INST# "], [/ COMPANHIA /g, " CIA# "],
+      [/ CENTRO DE REFER(ENCIA)? /g, " CENTRO REF# "], [/ (DE|DA|DO|DOS|DAS|E) /g, " "],
+    ];
+    let a; do { a = r; T.forEach(([re, b]) => { r = r.replace(re, b); }); } while (a !== r);
+    const SIG = new Set(["SG", "MAR", "ITA", "TAN", "SAQ", "RJ", "NIT", "CRE", "SEOP", "CODEMAR", "SEGOVI", "ACOSAL", "CEOM", "SA", "I", "II", "III", "IV"]);
+    const AC = { SAUDE: "Saúde", EDUCACAO: "Educação", PUBLICA: "Pública", ESPORTE: "Esporte", SEGURANCA: "Segurança", CONSERVACAO: "Conservação", PROTECAO: "Proteção",
+      BASICA: "Básica", COMUNICACAO: "Comunicação", HABITACAO: "Habitação", LICITACAO: "Licitação", ECONOMIA: "Economia", SOLIDARIA: "Solidária", PREVIDENCIA: "Previdência",
+      SUSTENTAVEL: "Sustentável", CAMARA: "Câmara", SERVICOS: "Serviços", SERV: "Serv.", ESPEC: "Esp.", SOC: "Soc.", INTEGRIDADE: "Integridade", CEMITERIO: "Cemitério", FAMILIA: "Família", PROGR: "Progr.", SERVICO: "Serviço", ASSISTENCIA: "Assistência", ASSOCIACAO: "Assoc.", COMUNITARIA: "Comunitária", MUNICIPAL: "Mun." };
+    const out = r.trim().split(" ").filter(Boolean).map((w) => {
+      if (w.endsWith("#")) { const b = w.slice(0, -1); return b.charAt(0) + b.slice(1).toLowerCase() + (["SECRETARIAS", "FUNDO", "CENTRO"].includes(b) ? "" : "."); }
+      if (SIG.has(w) || /\d/.test(w)) return w;
+      if (AC[w]) return AC[w];
+      return w.charAt(0) + w.slice(1).toLowerCase();
+    }).join(" ");
+    return (cod ? cod + " · " : "") + out;
+  }
   // texto do responsável: "Isabella Celio" (GC Privado) · "Jurídico: Rebeca Caroline" · "Faturão 99 - SECRETARIA…" (Pública)
   function executivo(res, l) {
     const x = res && res.ex && res.ex[l];
     if (!x) return null;
     return { g: x[0] || "", j: x[1] || "", p: x[2] || "",
-      txt: [x[0], x[1] && "Jurídico: " + x[1], x[2] && "Faturão " + x[2]].filter(Boolean).join(" · ") };
+      txt: [x[0], x[1] && "Jurídico: " + x[1], x[2] && "Faturão " + abrevFaturao(x[2])].filter(Boolean).join(" · "),
+      longo: [x[0], x[1] && "Jurídico: " + x[1], x[2] && "Faturão " + x[2]].filter(Boolean).join(" · ") };
   }
   // dias corridos entre duas datas "aaaa-mm-dd" (b - a)
   const dias = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
@@ -530,6 +560,6 @@
     return { lista: out.slice(0, n || 5), total: out.length, refs, faltam, faltamArr };
   }
 
-  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, cliente, executivo, ehBaseMat, ehSaldo, ehCarteira, mesAnt, _interno: { lerCarteira, tipoCarteira, lerSaldo, dataSaldo, consertaNome, refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
+  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, cliente, executivo, abrevFaturao, ehBaseMat, ehSaldo, ehCarteira, mesAnt, _interno: { lerCarteira, tipoCarteira, lerSaldo, dataSaldo, consertaNome, refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
   if (typeof module !== "undefined" && module.exports) module.exports = raiz.Clientes;
 })(typeof window !== "undefined" ? window : globalThis);

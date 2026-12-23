@@ -254,7 +254,7 @@
   };
   const ST = { vencida: "vencida", avencer: "a vencer", paga: "paga", sem: "sem fatura" };
   // responsável da Carteira Executiva, na linha de baixo do nome do cliente
-  const exe = (e) => (e && e.txt ? ` · <span class="op-exe" title="Responsável na Carteira Executiva">👤 ${esc(e.txt)}</span>` : "");
+  const exe = (e) => (e && e.txt ? ` · <span class="op-exe" title="${esc("Responsável na Carteira Executiva: " + (e.longo || e.txt))}">👤 ${esc(e.txt)}</span>` : "");
 
   function dadosLista(tipo, o, n = 30) {
     const { C, CL, sup, ym, hoje } = o;
@@ -302,7 +302,7 @@
       const dig = q.replace(/\D/g, ""), soNum = /^[\d\s.\-]+$/.test(q);
       const achou = [];
       todos.forEach((x, i) => {
-        const ok = soNum ? dig && String(x.l).includes(dig) : [x.n, x.ex && x.ex.txt, x.l].some((v) => semAc(v).includes(q));
+        const ok = soNum ? dig && String(x.l).includes(dig) : [x.n, x.ex && x.ex.txt, x.ex && x.ex.longo, x.l].some((v) => semAc(v).includes(q));
         if (ok) achou.push([x, i]);
       });
       vis = achou.slice(0, 50).map((a) => a[0]);
@@ -551,7 +551,7 @@
       { t: "Plano de ação", w: 13 }, { t: "Data da última tratativa", w: 17 }, { t: "Tratativas (mais nova primeiro)", w: 70, tipo: "quebra" }];
     const linha = (st) => (x) => { const h = histTrat(x.l).slice().reverse();
       const dr = st === "Recuperado" ? debRec(x, o.ym) : { v: debTrat(x.l), est: false };
-      return [st, x.l, x.n, x.c, x.k, x.z, x.ex ? x.ex.txt : "", dr.v, dr.est ? "estimado (faturas pagas no mês)" : dr.v != null ? "gravado na tratativa" : "", x.v || 0, r.pos.has(x.l) ? r.pos.get(x.l) + 1 : null, st === "Pendente" ? "" : planoMes(x.l), h.length ? dataHora(h[0].em) : "", h.map(txtTrat).join("\n")]; };
+      return [st, x.l, x.n, x.c, x.k, x.z, x.ex ? x.ex.longo || x.ex.txt : "", dr.v, dr.est ? "estimado (faturas pagas no mês)" : dr.v != null ? "gravado na tratativa" : "", x.v || 0, r.pos.has(x.l) ? r.pos.get(x.l) + 1 : null, st === "Pendente" ? "" : planoMes(x.l), h.length ? dataHora(h[0].em) : "", h.map(txtTrat).join("\n")]; };
     const linhas = [...r.rec.map(linha("Recuperado")), ...r.and.map(linha("Em andamento")), ...r.pend.map(linha("Pendente"))];
     X.baixar(`Radar_Tratativas_${o.sup}_${o.ym}.xlsx`, [{ nome: "Radar", colunas, linhas }]);
   }
