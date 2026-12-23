@@ -15,12 +15,14 @@
  *     mês lido; ordem pela soma das faturas vencidas.
  *   - Saldo de contas vencido (SDC - Att\"Saldo de contas - Vencido DD.MM.xlsx"): NUM_LIGACAO, Contas_por_cliente,
  *     SumVALOR_MULTA, SumVALOR_JUROS, Saldo_total. Só informa o saldo vencido de cada cliente na lista de inadimplentes.
+ *   - Carteira Executiva (pasta "Carteira Executiva"): Judicial (MATRICULA_INDIVIDUAL, ANALISTAS), GC Privado (aba Carteira:
+ *     Matrícula, Executivo) e Pública (NUM_LIGACAO, FATURAO). Só informa o responsável de cada cliente nas listas.
  * A leitura é por partes e guardada no navegador (IndexedDB) por arquivo: no dia a dia só o CSV do mês corrente é relido.
  */
 (function (raiz) {
   "use strict";
 
-  const VERSAO = 8; // 8: data do 1º crédito de cada referência paga (média de dias de pagamento); até 6 ciclos de fatura e 7 meses de arrecadação. 7: 7: guarda os 50 maiores pagantes (Excel Top 50). 6: 6: economias (Eco_total da Base_Mat). 5: 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
+  const VERSAO = 9; // 9: executivo de contas (pasta Carteira Executiva). 8: 8: data do 1º crédito de cada referência paga (média de dias de pagamento); até 6 ciclos de fatura e 7 meses de arrecadação. 7: 7: guarda os 50 maiores pagantes (Excel Top 50). 6: 6: economias (Eco_total da Base_Mat). 5: 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
   const VALIDO = new Set(["quitada", "quitada a maior", "quitada a menor"]);
   const CARTEIRAS_NP = /^\s*[1357]\s*\./; // 1. Empresarial, 3. Público, 5. MCMV, 7. Privado
   const REFS_DIAS = 6; // ciclos usados na média de dias de pagamento
@@ -113,6 +115,18 @@
   const ehBaseMat = (caminho) => /\.xlsx$/i.test(caminho) && !nomeArq(caminho).startsWith("~$")
     && (/^base[\s_.-]*mat/i.test(nomeArq(caminho)) || /(^|\/)[^/]*matr[ií]cula[^/]*\//i.test(String(caminho).replace(/\\/g, "/")));
   const ehSaldo = (caminho) => /\.xlsx$/i.test(caminho) && !nomeArq(caminho).startsWith("~$") && /saldo[\s_.-]*de[\s_.-]*contas/i.test(nomeArq(caminho));
+  // Carteira Executiva (pasta "Carteira Executiva" ou arquivos "Judicial…", "GC Privado…", "Pública…"): responsável por matrícula
+  //   g = GC Privado (Matrícula · Executivo, colunas A e D), j = Judicial (MATRICULA_INDIVIDUAL · ANALISTAS, B e C),
+  //   p = Pública (NUM_LIGACAO · FATURAO, A e C)
+  const tipoCarteira = (caminho) => {
+    if (!/\.xlsx$/i.test(caminho) || nomeArq(caminho).startsWith("~$")) return null;
+    const n = norm(nomeArq(caminho)), naPasta = /carteiraexecutiva/.test(norm(String(caminho).replace(/\\/g, "/").split("/").slice(0, -1).join("/")));
+    if (/^judicial/.test(n)) return "j";
+    if (/^gcprivado/.test(n) || (naPasta && /privado/.test(n))) return "g";
+    if (/^publica/.test(n) || (naPasta && /publica/.test(n))) return "p";
+    return null;
+  };
+  const ehCarteira = (caminho) => !!tipoCarteira(caminho);
   function juntarTop(a, b) {
     if (!a || !a.length) return b;
     if (!b || !b.length) return a;
@@ -125,12 +139,14 @@
     return [...m.values()].sort((p, q) => q.v - p.v).slice(0, TOP_GUARDA);
   }
   async function identificar(itens) {
-    const mat = [], arr = [], fat = [], sdc = [];
+    const mat = [], arr = [], fat = [], sdc = [], car = [];
     for (const it of itens) {
       const nome = nomeArq(it.nome);
       if (nome.startsWith("~$")) continue;
       if (ehBaseMat(it.nome)) { mat.push({ it }); continue; }
       if (ehSaldo(it.nome)) { sdc.push({ it }); continue; }
+      const tc = tipoCarteira(it.nome);
+      if (tc) { car.push({ it, tipo: tc }); continue; }
       if (!/\.(csv|txt)$/i.test(nome) || /^DRE_/i.test(nome)) continue;
       // reconhece pelo nome antes de abrir (evita ler cabeçalho de todo CSV da pasta)
       if (!/arrecada|fatura|ciclo/i.test(norm(nome))) continue;
@@ -164,6 +180,8 @@
       mat: mat.sort((a, b) => (b.it.modificado || 0) - (a.it.modificado || 0))[0] || null,
       sdc: sdc.sort((a, b) => (b.it.modificado || 0) - (a.it.modificado || 0) || nomeArq(b.it.nome).localeCompare(nomeArq(a.it.nome)))[0] || null,
       arr: arrs, fat: fats.filter((x) => refs.includes(x.ref)).sort((a, b) => a.ref.localeCompare(b.ref)),
+      // carteira executiva: o arquivo mais recente de cada tipo
+      car: maisRecente(car, (x) => x.tipo),
     };
   }
 
@@ -258,6 +276,40 @@
     if (!col) throw new Error("sem as colunas NUM_LIGACAO e Saldo_total");
     return out;
   }
+  // ---------------- Carteira Executiva ----------------
+  // nomes em MAIÚSCULAS viram "Nome Sobrenome"; guarda [ligação, responsável] só das ligações da Base_Mat
+  const nomeProprio = (s) => (/[a-zà-ú]/.test(s) ? s : s.toLowerCase().replace(/(^|[\s(.\-])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()));
+  async function lerCarteira(blob, tipo, busca, aoProg) {
+    const X = raiz.XlsxStream;
+    if (!X) throw new Error("leitor de .xlsx não carregado");
+    const zip = await X.abrir(blob), sst = await X.lerTextosCompartilhados(zip), abas = await X.mapaAbas(zip);
+    const nomes = [...abas.keys()], aba = nomes.find((n) => norm(n) === "carteira") || nomes[0];
+    // cabeçalho esperado; se o nome mudar, vale a coluna combinada (A/D, B/C, A/C)
+    const ESP = { g: [["matricula"], ["executivo"], 0, 3], j: [["matriculaindividual", "matricula"], ["analistas", "analista"], 1, 2], p: [["numligacao", "matricula"], ["faturao"], 0, 2] }[tipo];
+    const out = [];
+    let col = null;
+    await X.lerAba(zip, aba, sst, (c) => {
+      if (!col) {
+        const m = {}; c.forEach((v, i) => { if (v != null) m[norm(v)] = i; });
+        const a = ESP[0].map((k) => m[k]).find((i) => i != null), b = ESP[1].map((k) => m[k]).find((i) => i != null);
+        if (a == null && b == null && !c.some((v) => v != null && /matr|liga|faturao|executivo|analista/i.test(norm(v)))) return;
+        col = { l: a != null ? a : ESP[2], r: b != null ? b : ESP[3] };
+        return;
+      }
+      const l = Math.round(num(c[col.l])), r = String(c[col.r] == null ? "" : c[col.r]).replace(/\s+/g, " ").trim();
+      if (!l || !r || /^(sem agrupamento|erro\b)/i.test(r) || !busca(l)) return;
+      out.push([l, tipo === "p" ? r : nomeProprio(r)]);
+    }, aoProg, 8);
+    if (!col) throw new Error("não encontrei a coluna da matrícula");
+    return out;
+  }
+  // texto do responsável: "Isabella Celio" (GC Privado) · "Jurídico: Rebeca Caroline" · "Faturão 99 - SECRETARIA…" (Pública)
+  function executivo(res, l) {
+    const x = res && res.ex && res.ex[l];
+    if (!x) return null;
+    return { g: x[0] || "", j: x[1] || "", p: x[2] || "",
+      txt: [x[0], x[1] && "Jurídico: " + x[1], x[2] && "Faturão " + x[2]].filter(Boolean).join(" · ") };
+  }
   // dias corridos entre duas datas "aaaa-mm-dd" (b - a)
   const dias = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
   // "Saldo de contas - Vencido 10.12.xlsx" -> "10/12"
@@ -328,7 +380,7 @@
     prog("Procurando as bases por cliente...", 0);
     const id = await identificar(itens);
     if (!id.mat) throw new Error("não encontrei a base de matrículas (arquivo \"Base_Mat….xlsx\" ou Excel numa pasta com \"Matrículas\" no nome)");
-    const tarefas = [id.mat, ...(id.sdc ? [id.sdc] : []), ...id.arr, ...id.fat];
+    const tarefas = [id.mat, ...(id.sdc ? [id.sdc] : []), ...id.car, ...id.arr, ...id.fat];
     const total = tarefas.reduce((a, x) => a + (x.it.tamanho || 1), 0);
     let feito = 0;
     const avanca = (rot, tam) => (lidos, t) => prog(rot, Math.min(0.99, (feito + (tam || 1) * (lidos / (t || 1))) / total));
@@ -355,6 +407,21 @@
         catch (e) { avisos.push(`${nomeArq(id.sdc.it.nome)}: ${e.message || e}`); saldo = null; }
       }
       feito += id.sdc.it.tamanho || 1;
+    }
+    const carteira = {}; // ligação -> [GC Privado, Judicial, Pública]
+    const carLidos = [];
+    for (const x of id.car) {
+      const k = `car|${assinatura(x.it)}|${kMat}`;
+      manter.add(k);
+      let r = await ler(k);
+      if (!r) {
+        try { r = await lerCarteira(await x.it.abrir(), x.tipo, busca, avanca("Lendo a carteira executiva...", x.it.tamanho)); await gravar(k, r); }
+        catch (e) { avisos.push(`${nomeArq(x.it.nome)}: ${e.message || e}`); feito += x.it.tamanho || 1; continue; }
+      }
+      feito += x.it.tamanho || 1;
+      const pos = { g: 0, j: 1, p: 2 }[x.tipo];
+      for (const [l, nome] of r) { const c = carteira[l] || (carteira[l] = ["", "", ""]); if (!c[pos]) c[pos] = nome; }
+      carLidos.push({ tipo: x.tipo, nome: x.it.nome, modificado: x.it.modificado });
     }
     for (const a of id.arr) {
       const k = `arr|${assinatura(a.it)}|${kMat}`;
@@ -400,6 +467,11 @@
       if (det.length) c.dp = [Math.round(det.reduce((a, x) => a + x[3], 0) / det.length), det];
     }
     if (saldo) for (const [l, s, q, mu, ju] of saldo) { const c = cand[l]; if (c) c.sd = [s, q, mu, ju]; }
+    // responsável só das ligações que podem aparecer nas listas (candidatos e maiores pagantes): mantém o resultado leve
+    const ex = {};
+    const poe = (l) => { if (carteira[l] && !ex[l]) ex[l] = carteira[l]; };
+    Object.keys(cand).forEach(poe);
+    for (const s of Object.keys(top)) for (const L of Object.values(top[s])) (L || []).forEach((x) => poe(x.l));
     limparExceto(manter);
     prog("Pronto", 1);
     return {
@@ -409,8 +481,9 @@
         arr: id.arr.map((a) => ({ mes: a.mes, nome: a.it.nome, modificado: a.it.modificado })),
         sdc: id.sdc && saldo ? { nome: id.sdc.it.nome, modificado: id.sdc.it.modificado, data: dataSaldo(id.sdc.it.nome) } : null,
         fat: id.fat.filter((f) => !falhou.has(f)).map((f) => ({ ref: f.ref, nome: f.it.nome, modificado: f.it.modificado })),
+        car: carLidos,
       },
-      top, cand, avisos, mesesArr,
+      top, cand, avisos, mesesArr, ex,
     };
   }
 
@@ -438,7 +511,7 @@
     const pagouEm = (m) => c.pg.some((k) => k.endsWith("@" + m));
     const pagouRefEm = (r, m) => c.pg.includes(r + "@" + m); // referência r paga com crédito no mês m
     return { l: +l, n: c.n, c: c.c, k: c.k, e: c.e, s: c.s, z: c.z || "", u: c.u || "", v: venc.reduce((a, r) => a + c.ft[r][0], 0),
-      f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])), det, pagou: pagouEm, pagouRefEm, sd: c.sd || null, dp: c.dp || null };
+      f: Object.fromEntries(venc.map((r) => [r, c.ft[r]])), det, pagou: pagouEm, pagouRefEm, sd: c.sd || null, dp: c.dp || null, ex: executivo(res, l) };
   }
   function naoPagantes(res, sup, mes, hoje, n) {
     if (!res) return null;
@@ -457,6 +530,6 @@
     return { lista: out.slice(0, n || 5), total: out.length, refs, faltam, faltamArr };
   }
 
-  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, cliente, ehBaseMat, ehSaldo, mesAnt, _interno: { lerSaldo, dataSaldo, consertaNome, refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
+  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, cliente, executivo, ehBaseMat, ehSaldo, ehCarteira, mesAnt, _interno: { lerCarteira, tipoCarteira, lerSaldo, dataSaldo, consertaNome, refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
   if (typeof module !== "undefined" && module.exports) module.exports = raiz.Clientes;
 })(typeof window !== "undefined" ? window : globalThis);

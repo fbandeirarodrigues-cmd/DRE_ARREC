@@ -457,6 +457,14 @@ body.modo-pendente .filtros { display:none; }
 .op-lista thead th small { display:block; font-size:9.5px; font-weight:normal; opacity:.85; margin-top:1px; }
 .op-lista .op-sdc { color:var(--pitanga-texto); font-weight:bold; }
 .op-lista td small { display:block; font-size:10.5px; color:var(--cinza-3); margin-top:2px; }
+.op-lista td small .op-exe { color:var(--azul-mar); font-weight:700; }
+.op-busca { position:relative; display:flex; align-items:center; gap:6px; width:340px; max-width:38vw; margin-right:6px; padding:0 10px; height:36px;
+  border:1px solid var(--cinza-1, #E2E5F0); border-radius:999px; background:#fff; }
+.op-busca:focus-within { border-color:var(--azul-mar); box-shadow:0 0 0 3px rgba(0,39,189,.12); }
+.op-busca span { font-size:13px; opacity:.7; }
+.op-busca input { flex:1; min-width:0; border:0; outline:0; font:13px Arial, sans-serif; background:transparent; color:var(--cinza-4, #191B23); }
+.op-busca .op-busca-info { position:absolute; left:14px; top:100%; margin-top:3px; font-size:10.5px; color:var(--cinza-3); white-space:nowrap; }
+@media print { .op-busca { display:none; } }
 .op-i { color:var(--cinza-3); width:28px; }
 .op-loc { white-space:nowrap; }
 .op-rad-res { display:flex; align-items:center; gap:18px; margin:0 auto; padding:6px 16px; border-radius:10px; border:1px solid #E3E6EE; background:#F7F8FB; white-space:nowrap; }

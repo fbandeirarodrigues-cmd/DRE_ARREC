@@ -16,6 +16,7 @@ Painel HTML estático (GitHub Pages) de acompanhamento da arrecadação (SCAE) e
   planilha de arrecadação diária (Excel com "Arrecadação" no nome, a mais recente fora de pastas com "Fechamento" no nome),
   `DRE_LESTE_MM.AA.csv` e `DRE_INTERIOR_MM.AA.csv`, planilha do RF (`i. RF3T26 AdR - RECEITA_*.xlsx`, aba CONSOLIDAÇÃO_DRE, moeda Nominal),
   `Base_Mat*.xlsx` (ou Excel numa pasta com "Matrículas" no nome), `Saldo de contas*.xlsx`, `AA.MM - Acomp. de Arrecadação*.csv` e `Fatura de ciclo MM-AAAA*.csv`.
+- Carteira Executiva (pasta `HOST_BASES\Carteira Executiva`): `Judicial*.xlsx` (colunas B matrícula e C analista), `GC Privado*.xlsx` (aba Carteira, A matrícula e D executivo) e `Pública*.xlsx` (A ligação e C faturão). Vale o mais recente de cada tipo; mostra o responsável na linha do cliente das listas do One Page e no Excel.
 - `tratativas_clientes.json` fica em `HOST_BASES\Registros JSON` (o antigo, solto na raiz, ainda é lido e juntado).
 - Arquivos "Acomp. de Arrecadação" do mesmo mês e "Fatura de ciclo" da mesma referência são somados: cópias antigas na pasta duplicam valores.
 

@@ -159,7 +159,7 @@
   // ---------------- bases por cliente (OnePage) ----------------
   let itensClientes = [];
   const cli = { res: null, estado: null, msg: "", frac: null, assinatura: "" };
-  const ehBaseCliente = (a) => window.Clientes.ehBaseMat(a.nome) || window.Clientes.ehSaldo(a.nome) || (/\.(csv|txt)$/i.test(a.nome) && !RE_DRE.test(a.nome) && /arrecada|fatura|ciclo/i.test(a.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
+  const ehBaseCliente = (a) => window.Clientes.ehBaseMat(a.nome) || window.Clientes.ehSaldo(a.nome) || window.Clientes.ehCarteira(a.nome) || (/\.(csv|txt)$/i.test(a.nome) && !RE_DRE.test(a.nome) && /arrecada|fatura|ciclo/i.test(a.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
   let tempoCli = 0;
   async function carregarClientes() {
     if (!itensClientes.length || cli.estado === "lendo") return;

@@ -253,13 +253,18 @@
     return `<td class="n op-dpg${m > 0 ? " atraso" : ""}" title="${esc(dica)}">${fmtDias(m)}<small>${det.length} ciclo${det.length === 1 ? "" : "s"}</small></td>`;
   };
   const ST = { vencida: "vencida", avencer: "a vencer", paga: "paga", sem: "sem fatura" };
+  // responsável da Carteira Executiva, na linha de baixo do nome do cliente
+  const exe = (e) => (e && e.txt ? ` · <span class="op-exe" title="Responsável na Carteira Executiva">👤 ${esc(e.txt)}</span>` : "");
 
   function dadosLista(tipo, o, n = 30) {
     const { C, CL, sup, ym, hoje } = o;
-    if (tipo === "pag") return { lista: CL.topPagantes(C.res, sup, ym, n) || [] };
+    const car = (C.res.arquivos && C.res.arquivos.car) || [];
+    // responsável da Carteira Executiva (pagantes não passam por CL.cliente)
+    const comEx = (L) => (CL.executivo ? L.map((x) => (x.ex !== undefined ? x : Object.assign({}, x, { ex: CL.executivo(C.res, x.l) }))) : L);
+    if (tipo === "pag") return { lista: comEx(CL.topPagantes(C.res, sup, ym, n) || []), car };
     const np = CL.naoPagantes(C.res, sup, ym, hoje, n);
     const m0 = CL.mesAnt(CL.mesAnt(ym)), meses = [m0, CL.mesAnt(ym), ym];
-    return { lista: np.lista, refs: np.refs, meses, lidos: C.res.mesesArr || [], total: np.total, sdc: C.res.arquivos.sdc || null };
+    return { lista: comEx(np.lista), refs: np.refs, meses, lidos: C.res.mesesArr || [], total: np.total, sdc: C.res.arquivos.sdc || null, car };
   }
 
   function abrirLista(dlg, tipo, o) {
@@ -280,14 +285,34 @@
     const cab = np
       ? `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th><th class="n" title="Média de dias entre o vencimento da fatura e o pagamento, nos últimos 6 ciclos disponíveis (positivo = pagou com atraso)">Méd. dias PG</th>${d.refs.map((r) => `<th class="n">Fatura ${r.slice(5)}/${r.slice(2, 4)}</th>`).join("")}<th class="n">Débito vencido</th>${d.sdc ? `<th class="n" title="${esc(d.sdc.nome)}">Saldo vencido${d.sdc.data ? `<small>em ${esc(d.sdc.data)}</small>` : ""}</th>` : ""}<th>Tratativa</th></tr>`
       : `<tr><th>#</th><th>Cliente</th><th class="n">Economias</th><th>Nº ligação</th><th>Localidade</th><th class="n">Pagamentos</th><th class="n">Arrecadado no mês</th></tr>`;
-    const linhas = d.lista.map((x, i) => `<tr><td class="op-i">${i + 1}</td>
-        <td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c !== "-" ? x.c : "sem carteira", x.u].filter(Boolean).join(" · "))}</small></td>
+    const linha = (x, i) => `<tr><td class="op-i">${i + 1}</td>
+        <td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c !== "-" ? x.c : "sem carteira", x.u].filter(Boolean).join(" · "))}${exe(x.ex)}</small></td>
         <td class="n">${eco(x.e)}</td><td>${lig(x.l)}</td>${loc(x.z)}
         ${np ? `<td class="op-chips">${d.meses.map((m) => chip(m, x)).join("")}</td>${diasPg(x.dp)}${x.det.map((f) => `<td class="n">${fat(f)}</td>`).join("")}<td class="n"><b class="op-deb" title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>${d.sdc ? `<td class="n">${saldo(x.sd)}</td>` : ""}<td><button type="button" class="op-trat-b" data-trat="${x.l}" title="Ver ou registrar a tratativa">${chipTrat(x.l)}</button></td>`
-          : `<td class="n">${N0.format(x.q || 0)}</td><td class="n"><b title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>`}</tr>`).join("");
+          : `<td class="n">${N0.format(x.q || 0)}</td><td class="n"><b title="${esc("R$ " + N2.format(x.v))}">${esc(ab(x.v))}</b></td>`}</tr>`;
+    const linhas = d.lista.map(linha).join("");
+    // busca: procura na lista inteira (todos os inadimplentes; nos pagantes, os maiores guardados) por ligação, nome ou executivo
+    let todos = null, vis = d.lista;
+    const semAc = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const buscar = (q) => {
+      const tb = dlg.querySelector(".op-lista tbody"), info = dlg.querySelector(".op-busca-info");
+      q = semAc(q).trim();
+      if (!q) { vis = d.lista; tb.innerHTML = linhas; info.textContent = ""; return; }
+      if (!todos) todos = dadosLista(tipo, o, 1e9).lista;
+      const dig = q.replace(/\D/g, ""), soNum = /^[\d\s.\-]+$/.test(q);
+      const achou = [];
+      todos.forEach((x, i) => {
+        const ok = soNum ? dig && String(x.l).includes(dig) : [x.n, x.ex && x.ex.txt, x.l].some((v) => semAc(v).includes(q));
+        if (ok) achou.push([x, i]);
+      });
+      vis = achou.slice(0, 50).map((a) => a[0]);
+      tb.innerHTML = achou.length ? achou.slice(0, 50).map(([x, i]) => linha(x, i)).join("")
+        : `<tr><td colspan="20" class="op-vazio">Nenhum cliente encontrado${np ? " entre os inadimplentes" : " entre os maiores pagantes"}.</td></tr>`;
+      info.textContent = achou.length > 50 ? `${N0.format(achou.length)} encontrados · mostrando os 50 primeiros` : `${N0.format(achou.length)} encontrado${achou.length === 1 ? "" : "s"}`;
+    };
     dlg.innerHTML = `<div class="op-dlg-c">
         <div class="op-dlg-t"><div><h2>${esc(titulo)} · ${esc(o.sup.charAt(0) + o.sup.slice(1).toLowerCase())}</h2><p>${esc(sub)}</p></div>
-          <div class="op-dlg-b"><button type="button" class="btn-op btn-op-50" data-acao="xlsx50" title="Baixar os 50 maiores em Excel">⬇ Baixar Excel (Top 50)</button><button type="button" class="btn-op" data-acao="xlsx">⬇ Baixar Excel (Top 30)</button><button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
+          <div class="op-dlg-b"><label class="op-busca"><span aria-hidden="true">🔍</span><input type="search" placeholder="Buscar por nº da ligação, nome ou executivo" aria-label="Buscar cliente por número da ligação, nome ou executivo"><small class="op-busca-info" aria-live="polite"></small></label><button type="button" class="btn-op btn-op-50" data-acao="xlsx50" title="Baixar os 50 maiores em Excel">⬇ Baixar Excel (Top 50)</button><button type="button" class="btn-op" data-acao="xlsx">⬇ Baixar Excel (Top 30)</button><button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
         <div class="op-dlg-s">${d.lista.length ? `<table class="op-lista"><thead>${cab}</thead><tbody>${linhas}</tbody></table>` : `<p class="op-vazio">Nenhum cliente na lista.</p>`}</div>
         <p class="op-dlg-r">Clique no número da ligação para copiar.</p></div>`;
     dlg.onclick = async (e) => {
@@ -297,7 +322,7 @@
       else if (b.dataset.acao === "xlsx") baixarLista(tipo, d, o, 30);
       else if (b.dataset.acao === "xlsx50") baixarLista(tipo, dadosLista(tipo, o, 50), o, 50);
       else if (b.dataset.trat) {
-        const it = d.lista.find((x) => String(x.l) === b.dataset.trat);
+        const it = vis.find((x) => String(x.l) === b.dataset.trat) || d.lista.find((x) => String(x.l) === b.dataset.trat);
         if (it) abrirTratativa(document.getElementById("opTrat"), it, o.sup, () => { b.innerHTML = chipTrat(it.l); pintarTrat(document.getElementById("abaOne")); });
       }
       else if (b.dataset.lig) {
@@ -306,6 +331,10 @@
         setTimeout(() => { b.textContent = t0; b.classList.remove("copiado", "erro"); }, 1200);
       }
     };
+    const inp = dlg.querySelector(".op-busca input");
+    let tBusca = 0;
+    if (inp && d.lista.length) inp.addEventListener("input", () => { clearTimeout(tBusca); tBusca = setTimeout(() => buscar(inp.value), 150); });
+    else if (inp) inp.closest(".op-busca").hidden = true;
     dlg.showModal();
   }
 
@@ -478,7 +507,7 @@
     const desenha = (a) => {
       const [, nome, L] = ABAS.find((x) => x[0] === a);
       const cab = `<tr><th>#</th><th>Cliente</th><th>Nº ligação</th><th>Localidade</th><th>Pagou</th><th>Faturas ${esc(o.refsNp || "")}</th>${a === "rec" ? `<th class="n">Débito na tratativa</th>` : `<th class="n">Débito vencido</th>${a === "and" ? `<th class="n">Posição</th>` : ""}`}${a === "pend" ? "" : `<th>Última tratativa</th>`}<th>Tratativa</th></tr>`;
-      const linhas = L.map((x, i) => `<tr><td class="op-i">${i + 1}</td><td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c && x.c !== "-" ? x.c : "", x.u].filter(Boolean).join(" · "))}</small></td>
+      const linhas = L.map((x, i) => `<tr><td class="op-i">${i + 1}</td><td><b>${esc(x.n || "—")}</b> ${tag(x.k, "curva")}<small>${esc([x.c && x.c !== "-" ? x.c : "", x.u].filter(Boolean).join(" · "))}${exe(x.ex)}</small></td>
         <td>${lig(x.l)}</td>${loc(x.z)}<td class="op-chips">${meses.map((m) => chip(m, x)).join("")}</td><td class="op-rad-f">${fats(x)}</td>
         ${a === "rec" ? `<td class="n">${recCel(x)}</td>` : `<td class="n"><b class="op-deb">${esc(ab(x.v))}</b></td>${a === "and" ? `<td class="n">${r.pos.get(x.l) + 1}º</td>` : ""}`}
         ${a === "pend" ? "" : `<td>${ultima(x.l)}</td>`}<td><button type="button" class="op-trat-b" data-trat="${x.l}" title="Ver ou registrar a tratativa">${a === "rec" ? `<span class="op-trat rec">Recuperado</span>` : chipTrat(x.l)}</button></td></tr>`).join("");
@@ -518,11 +547,11 @@
     const X = raiz.XlsxGravar; if (!X) return;
     await lerTratativas();
     const colunas = [{ t: "Status", w: 14 }, { t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente", w: 44 }, { t: "Carteira", w: 15 }, { t: "Curva", w: 13 },
-      { t: "Localidade", w: 20 }, { t: "Débito na tratativa", w: 16, tipo: "moeda" }, { t: "Origem do débito", w: 24 }, { t: "Débito vencido hoje", w: 16, tipo: "moeda" }, { t: "Posição no ranking", w: 10, tipo: "inteiro" },
+      { t: "Localidade", w: 20 }, { t: "Executivo de contas", w: 34 }, { t: "Débito na tratativa", w: 16, tipo: "moeda" }, { t: "Origem do débito", w: 24 }, { t: "Débito vencido hoje", w: 16, tipo: "moeda" }, { t: "Posição no ranking", w: 10, tipo: "inteiro" },
       { t: "Plano de ação", w: 13 }, { t: "Data da última tratativa", w: 17 }, { t: "Tratativas (mais nova primeiro)", w: 70, tipo: "quebra" }];
     const linha = (st) => (x) => { const h = histTrat(x.l).slice().reverse();
       const dr = st === "Recuperado" ? debRec(x, o.ym) : { v: debTrat(x.l), est: false };
-      return [st, x.l, x.n, x.c, x.k, x.z, dr.v, dr.est ? "estimado (faturas pagas no mês)" : dr.v != null ? "gravado na tratativa" : "", x.v || 0, r.pos.has(x.l) ? r.pos.get(x.l) + 1 : null, st === "Pendente" ? "" : planoMes(x.l), h.length ? dataHora(h[0].em) : "", h.map(txtTrat).join("\n")]; };
+      return [st, x.l, x.n, x.c, x.k, x.z, x.ex ? x.ex.txt : "", dr.v, dr.est ? "estimado (faturas pagas no mês)" : dr.v != null ? "gravado na tratativa" : "", x.v || 0, r.pos.has(x.l) ? r.pos.get(x.l) + 1 : null, st === "Pendente" ? "" : planoMes(x.l), h.length ? dataHora(h[0].em) : "", h.map(txtTrat).join("\n")]; };
     const linhas = [...r.rec.map(linha("Recuperado")), ...r.and.map(linha("Em andamento")), ...r.pend.map(linha("Pendente"))];
     X.baixar(`Radar_Tratativas_${o.sup}_${o.ym}.xlsx`, [{ nome: "Radar", colunas, linhas }]);
   }
@@ -537,7 +566,9 @@
   async function baixarLista(tipo, d, o, n = 30) {
     const X = raiz.XlsxGravar; if (!X) return;
     const np = tipo === "np", base = [{ t: "#", w: 5, tipo: "inteiro" }, { t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente", w: 44 }, { t: "Economias", w: 11, tipo: "inteiro" },
-      { t: "Carteira", w: 15 }, { t: "Curva", w: 13 }, { t: "Categoria", w: 22 }, { t: "Localidade", w: 20 }];
+      { t: "Carteira", w: 15 }, { t: "Curva", w: 13 }, { t: "Categoria", w: 22 }, { t: "Localidade", w: 20 }]
+      .concat((d.car || []).length ? [{ t: "Executivo de contas (GC Privado)", w: 24 }, { t: "Analista judicial", w: 22 }, { t: "Faturão (Pública)", w: 40 }] : []);
+    const exCel = (x) => ((d.car || []).length ? [x.ex ? x.ex.g : "", x.ex ? x.ex.j : "", x.ex ? x.ex.p : ""] : []);
     const MES = (m) => MESES[+m.slice(5, 7) - 1] + "/" + m.slice(2, 4);
     let colunas, linhas;
     if (np) {
@@ -549,7 +580,7 @@
           { t: "Multa", w: 13, tipo: "moeda" }, { t: "Juros", w: 13, tipo: "moeda" }] : [],
         [{ t: "Status da tratativa", w: 15 }, { t: "Plano de ação", w: 13 }, { t: "Data da última tratativa", w: 17 }, { t: "Tratativas (mais nova primeiro)", w: 70, tipo: "quebra" }]);
       await lerTratativas(); // pega o que estiver gravado na pasta agora
-      linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.e, x.c, x.k, x.u, x.z,
+      linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.e, x.c, x.k, x.u, x.z, ...exCel(x),
         ...d.meses.map((m) => (!d.lidos.includes(m) ? "sem arquivo" : x.pagou(m) ? "sim" : "não")),
         x.dp ? x.dp[0] : null, x.dp ? x.dp[1].length : null,
         ...x.det.flatMap((f) => (f.st === "sem" ? [null, "", "sem fatura"] : [f.v, dmA(f.venc), ST[f.st]])), x.v,
@@ -557,7 +588,7 @@
         ...celulasTrat(x.l)]);
     } else {
       colunas = base.concat([{ t: "Pagamentos", w: 12, tipo: "inteiro" }, { t: "Arrecadado no mês", w: 18, tipo: "moeda" }]);
-      linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.e, x.c, x.k, x.u, x.z, x.q || 0, x.v]);
+      linhas = d.lista.map((x, i) => [i + 1, x.l, x.n, x.e, x.c, x.k, x.u, x.z, ...exCel(x), x.q || 0, x.v]);
     }
     const nome = `Top${n}_${np ? "Inadimplentes" : "Pagantes"}_${o.sup}_${o.ym}.xlsx`;
     X.baixar(nome, [{ nome: np ? "Inadimplentes" : "Pagantes", colunas, linhas }]);
