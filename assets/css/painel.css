@@ -73,7 +73,8 @@ main { padding:18px 28px 32px; max-width:1680px; margin:0 auto; display:flex; fl
 .kpi.bom { border-left-color:var(--turquesa); }
 .kpi.ruim { border-left-color:var(--pitanga); }
 .kpi .rot { font-size:10.5px; font-weight:700; letter-spacing:.7px; text-transform:uppercase; color:var(--cinza-3); }
-.kpi .val { font-size:23px; font-weight:800; color:var(--azul-mar-sombra); margin:4px 0 2px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.kpi { container-type:inline-size; }
+.kpi .val { font-size:clamp(16px, 12cqi, 23px); font-weight:800; color:var(--azul-mar-sombra); margin:4px 0 2px; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .kpi .det { font-size:11.5px; color:var(--cinza-3); }
 .pos { color:var(--azul-mar); font-weight:700; }
 .neg { color:var(--pitanga-texto); font-weight:700; }
@@ -95,7 +96,8 @@ main { padding:18px 28px 32px; max-width:1680px; margin:0 auto; display:flex; fl
 .tri.atual { border-left-color:var(--azul-mar); background:#F3F6FF; }
 .tri.ytd { border-left-color:var(--turquesa); background:#EFFCFA; }
 .tri b { display:block; color:var(--azul-mar-sombra); font-size:13px; margin-bottom:4px; }
-.tri .l { display:flex; justify-content:space-between; gap:6px; }
+.tri .l { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 6px; }
+.tri .l span:last-child { white-space:nowrap; margin-left:auto; }
 .tri .l span:last-child { font-weight:700; color:var(--cinza-4); font-variant-numeric:tabular-nums; }
 
 /* ---------- semanas ---------- */
@@ -746,15 +748,15 @@ body.so-aba #abas, body.so-aba #btnImprimir { display:none; } /* fica s√≥ o bot√
 .abas-marca, .abas-grupo, .abas-rodape { display:none; }
 .abas button { display:inline-flex; align-items:center; gap:8px; }
 @media screen and (min-width:900px) {
-  body:has(#painel:not([hidden])):not(.so-aba) { padding-left:236px; }
-  .abas { position:fixed; left:0; top:0; bottom:0; width:236px; z-index:40; flex-direction:column; gap:2px; padding:18px 12px 14px;
+  body:has(#painel:not([hidden])):not(.so-aba) { padding-left:188px; }
+  .abas { position:fixed; left:0; top:0; bottom:0; width:188px; z-index:40; flex-direction:column; gap:2px; padding:16px 10px 14px;
     background:var(--azul-mar-sombra); border:0; overflow-y:auto; overflow-x:hidden; box-shadow:2px 0 14px rgba(17,23,153,.18); }
   .abas-marca { display:block; padding:6px 10px 16px; margin-bottom:8px; border-bottom:1px solid rgba(255,255,255,.14); color:#fff; }
   .abas-marca b { display:block; font:700 21px/1.1 Arial, Helvetica, sans-serif; letter-spacing:.2px; }
-  .abas-marca .logo-adr { display:block; width:150px; height:auto; color:var(--turquesa); }
+  .abas-marca .logo-adr { display:block; width:124px; height:auto; color:var(--turquesa); }
   .abas-marca small { display:block; margin-top:10px; font:700 10.5px Arial, sans-serif; letter-spacing:1.6px; text-transform:uppercase; color:var(--turquesa); }
   .abas-grupo { display:block; padding:14px 10px 6px; font:700 10px Arial, sans-serif; letter-spacing:1.6px; text-transform:uppercase; color:var(--turquesa-sombra); }
-  .abas button { width:100%; padding:10px 12px; border:0; border-radius:10px; color:#fff; font:700 13px Arial, Helvetica, sans-serif; text-align:left; white-space:normal; opacity:.86; }
+  .abas button { width:100%; padding:9px 10px; border:0; border-radius:10px; color:#fff; font:700 12.5px/1.25 Arial, Helvetica, sans-serif; text-align:left; white-space:normal; opacity:.86; }
   .abas button:hover { background:rgba(255,255,255,.08); color:#fff; opacity:1; }
   .abas button.ativo { background:var(--azul-mar); color:#fff; opacity:1; box-shadow:0 4px 12px rgba(0,0,0,.25), inset 3px 0 0 var(--turquesa); border-bottom-color:transparent; }
   .abas button.pendente { color:#fff; opacity:.55; }
