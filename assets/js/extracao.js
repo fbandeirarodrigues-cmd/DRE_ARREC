@@ -9,6 +9,8 @@
   const X = raiz.XlsxStream || (typeof require !== "undefined" ? require("./xlsx-stream.js") : null);
 
   const DIRETORIAS = ["LESTE", "INTERIOR"];
+  // Na planilha o Interior às vezes vem como "Lagos" (ex.: ARREC e ARQUIVO de dez/26). "Prolagos" é outra empresa e nunca entra.
+  const ALIAS_SUP = { LAGOS: "INTERIOR" };
   const EMPRESA = "AGUAS DO RIO";
 
   const txt = (v) => (v == null ? "" : String(v).trim());
@@ -54,7 +56,7 @@
         const d = X.serialParaData(c[e.dia]);
         if (d) { const k = d.slice(0, 7) + "|" + (num(c[e.du]) || 0) + "|" + up(c[e.dims.bloco]); tot[k] = (tot[k] || 0) + num(c[e.val[0]]); }
       }
-      const sup = up(c[e.sup]);
+      const sup = ALIAS_SUP[up(c[e.sup])] || up(c[e.sup]); // "Lagos" = Interior (nunca "Prolagos")
       if (!DIRETORIAS.includes(sup)) return;
       if (up(c[e.emp]) !== EMPRESA) { ignoradas++; return; }
       let tempo;
@@ -73,8 +75,6 @@
     }, aoProgresso, 20);
     return tot ? { linhas, nomes, ignoradas, totBloco: tot } : { linhas, nomes, ignoradas };
   }
-
-  const ALIAS_SUP = { LAGOS: "INTERIOR" };
 
   // Orçamento (aba ARQUIVO): SUP=B, Ajuste data=C, Orçado=F, RF=I. Chave "SUP|AAAA-MM-DD|RF".
   async function extrairOrcamento(zip, sst, aoProgresso) {

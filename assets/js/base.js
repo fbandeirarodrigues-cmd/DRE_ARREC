@@ -6,7 +6,7 @@
 (function (raiz) {
   "use strict";
 
-  const VERSAO_EXTRACAO = 5; // mude quando as regras de extração mudarem (invalida o cache)
+  const VERSAO_EXTRACAO = 6; // 6: "Lagos" conta como Interior também nos fatos (ARREC, notas, cluster, vencimentos, desconto) // mude quando as regras de extração mudarem (invalida o cache)
   const DB = "dre_arrec_cache", LOJA = "bases";
 
   // ---------- escolha do arquivo ----------

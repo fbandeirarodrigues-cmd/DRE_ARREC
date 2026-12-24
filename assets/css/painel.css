@@ -205,6 +205,15 @@ main { padding:18px 28px 32px; max-width:1680px; margin:0 auto; display:flex; fl
 .bm-obs { font-weight:400; color:var(--cinza-3, #6B7080); font-size:.9em; }
 
 /* Conferência das bases (faixa no topo) */
+.aviso-parcial { position:relative; z-index:1; margin:0 0 8px; width:fit-content; max-width:100%; font-size:12px; }
+.aviso-parcial .ap-resumo { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; padding:3px 6px; border:0; border-radius:999px;
+  background:#FFF4E5; color:#6B3A00; font:inherit; cursor:pointer; }
+.aviso-parcial .ap-chip { padding:2px 9px; border-radius:999px; background:#fff; border:1px solid #FFB766; font-weight:600; white-space:nowrap; }
+.aviso-parcial .ap-chip.forte { background:#FFB766; color:#4A2800; border-color:#FFB766; font-weight:700; }
+.aviso-parcial .ap-seta { font-weight:700; padding:0 6px; white-space:nowrap; }
+.aviso-parcial .ap-det { margin-top:6px; padding:8px 12px; max-width:720px; border-radius:8px; background:#FFF4E5; color:#6B3A00; border-left:4px solid #FFB766; line-height:1.45; }
+.aviso-parcial .ap-det em { font-size:11px; opacity:.85; }
+@media print { .aviso-parcial { display:none !important; } }
 .frescor { position:relative; z-index:1; margin:0 0 10px; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:700; }
 .fr-resumo { all:unset; box-sizing:border-box; width:100%; display:flex; align-items:center; gap:4px 14px; flex-wrap:wrap; cursor:pointer; padding:2px 0; }
 .fr-resumo:focus-visible { outline:2px solid currentColor; outline-offset:2px; border-radius:4px; }

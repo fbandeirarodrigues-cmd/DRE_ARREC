@@ -346,17 +346,28 @@
   const dataSaldo = (nome) => { const m = /(\d{1,2})[.\-/](\d{1,2})(?:[.\-/](\d{2,4}))?\s*\.xlsx$/i.exec(nomeArq(nome)); return m ? `${p2(m[1])}/${p2(m[2])}` : ""; };
 
   // ---------------- Arrecadação por cliente (um mês) ----------------
-  async function lerArrecadacao(blob, h, mes, busca, aoBytes) {
+  // dia: "SUP|aaaa-mm-dd|carteira|curva|bloco" -> [valor, faturas, clientes, economias], de TODOS os pagamentos com valor
+  // (qualquer situação: quitada, duplicado, conta cancelada…), como a aba ARREC da Arrecadação Diária (diferença ~0,4%).
+  async function lerArrecadacao(blob, h, mes, busca, aoBytes, bloco) {
     const c = h.cab, ix = (n) => c.indexOf(n);
     const iL = ix("nligacao"), iMes = ix("mes"), iAno = ix("ano"), iDc = ix("datacredito"), iVa = ix("valautenticado"), iCli = ix("cliente"), iS = ix("situacaopagto"),
       iZ = ix("zonalocalidade"), iU = ix("utilizacaosubcateg");
     if ([iL, iMes, iAno, iDc, iVa, iS].some((i) => i < 0)) throw new Error("o Acompanhamento de Arrecadação não tem as colunas esperadas");
     const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {}, extra = new Map(), dc = {};
+    const dia = {}, cliDia = {};
     await lerCsv(blob, h, (f) => {
       const va = num(f[iVa]);
-      if (!(va > 0) || !VALIDO.has(String(f[iS]).trim().toLowerCase())) return;
+      if (!(va > 0)) return;
       const l = Math.round(num(f[iL])), x = busca(l);
       if (!x) return; // fora das superintendências da base de matrículas
+      const dCred = data(f[iDc]);
+      if (bloco && dCred.slice(0, 7) === mes) {
+        const k = `${x.s}|${dCred}|${x.c}|${x.k}|${bloco || "1"}`, a = dia[k] || (dia[k] = [0, 0, 0, 0]);
+        a[0] += va; a[1]++;
+        const S = cliDia[k] || (cliDia[k] = new Set());
+        if (!S.has(l)) { S.add(l); a[2]++; a[3] += x.e || 0; }
+      }
+      if (!VALIDO.has(String(f[iS]).trim().toLowerCase())) return;
       if (data(f[iDc]).slice(0, 7) === mes) {
         soma.set(l, (soma.get(l) || 0) + va); qtd.set(l, (qtd.get(l) || 0) + 1);
         if (!nomes.has(l) && iCli >= 0) nomes.set(l, consertaNome(f[iCli]));
@@ -376,7 +387,8 @@
     for (const s of Object.keys(top)) {
       top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = busca(o.l); const e = extra.get(o.l) || ["", ""]; return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, e: x.e, z: e[0], u: e[1], v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
     }
-    return { mes, top, pg, dc };
+    for (const a of Object.values(dia)) a[0] = Math.round(a[0] * 100) / 100;
+    return { mes, top, pg, dc, dia };
   }
 
   // ---------------- Fatura de ciclo (uma referência, um arquivo) ----------------
@@ -403,6 +415,57 @@
     return ft;
   }
 
+  // bloco (região) do arquivo: "… Acomp. de Arrecadação R4.csv" -> "4"; sem sufixo, "1"
+  const blocoDe = (nome) => { const m = /\bR\s*(\d)\b[^/]*$/i.exec(nomeArq(nome)); return m ? m[1] : "1"; };
+
+  // ---------------- Atualização parcial da Arrecadação Diária pelo Acomp. de Arrecadação ----------------
+  // A Arrecadação Diária manda até o último dia completo dela. O primeiro dia em que o Acomp passa a Diária em mais de 2%
+  // (e de R$ 20 mil) marca onde a Diária ficou incompleta: daí em diante, por superintendência, valem os totais do Acomp
+  // (valor, faturas, clientes e economias; reajuste = valor, como na planilha no mês corrente).
+  // Metas, orçamento, repasse, Desconto SAC, notas e perfil de pagamento continuam só da Diária.
+  // Devolve null quando o Acomp não traz nada além da Diária.
+  function completarDiaria(base, res) {
+    if (!base || !base.ARREC || !res || !res.dia || !Object.keys(res.dia).length) return null;
+    const linhas = base.ARREC.linhas, CAL = (base.CAL && base.CAL.dias) || {};
+    const sa = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+    // carteira/curva da Base_Mat escritas como na planilha (ignora acento e caixa)
+    const dims = [{}, {}];
+    for (const k of Object.keys(linhas)) { const p = k.split("|"); dims[0][sa(p[3])] = p[3]; dims[1][sa(p[4])] = p[4]; }
+    const nomesNovos = {};
+    const dimDe = (i, v) => { const s = sa(v); if (dims[i][s] != null) return dims[i][s]; const u = String(v).trim().toUpperCase(); nomesNovos[u] = String(v).trim(); return (dims[i][s] = u); };
+    const porDia = (fonte, sup) => {
+      const o = {};
+      for (const [k, v] of Object.entries(fonte)) { const p = k.split("|"); if (p[0] === sup) o[p[1]] = (o[p[1]] || 0) + v[0]; }
+      return o;
+    };
+    const novas = Object.assign({}, linhas), info = {};
+    for (const sup of ["LESTE", "INTERIOR"]) {
+      const D = porDia(linhas, sup), A = porDia(res.dia, sup);
+      // só perto do fim da Diária (10 dias antes do último dia com mais de R$ 100 mil): meses antigos não disparam a troca
+      const grandes = Object.keys(D).filter((d) => D[d] >= 100000).sort(), ult = grandes[grandes.length - 1];
+      if (!ult) continue;
+      const desde = new Date(ult + "T12:00:00Z"); desde.setUTCDate(desde.getUTCDate() - 10);
+      const piso = desde.toISOString().slice(0, 10);
+      const ini = Object.keys(A).sort().find((d) => d >= piso && A[d] - (D[d] || 0) > Math.max(0.02 * (D[d] || 0), 20000));
+      if (!ini) continue;
+      for (const k of Object.keys(novas)) { const p = k.split("|"); if (p[0] === sup && p[1] >= ini) delete novas[k]; }
+      for (const [k, v] of Object.entries(res.dia)) {
+        const p = k.split("|");
+        if (p[0] !== sup || p[1] < ini) continue;
+        const kk = `${sup}|${p[1]}|${CAL[p[1]] || 0}|${dimDe(0, p[2])}|${dimDe(1, p[3])}|${p[4]}`;
+        const a = novas[kk] || (novas[kk] = [0, 0, 0, 0, 0]);
+        a[0] += v[0]; a[1] += v[0]; a[2] += v[1]; a[3] += v[2]; a[4] += v[3];
+      }
+      const ant = Object.keys(D).filter((d) => d < ini).sort();
+      info[sup] = { de: ini, diariaAte: ant[ant.length - 1] || null };
+    }
+    if (!Object.keys(info).length) return null;
+    const arqs = ((res.arquivos && res.arquivos.arr) || []).slice().sort((a, b) => (a.mes < b.mes ? 1 : -1));
+    const mesNovo = arqs.length ? arqs[0].mes : null;
+    info.arquivos = arqs.filter((a) => a.mes === mesNovo);
+    return { base: Object.assign({}, base, { ARREC: Object.assign({}, base.ARREC, { linhas: novas, nomes: Object.assign({}, nomesNovos, base.ARREC.nomes) }) }), info };
+  }
+
   // ---------------- montar ----------------
   // Devolve um resumo pequeno: tops por mês e os candidatos a não pagantes, com faturas e referências pagas.
   async function montar(itens, aoProgresso) {
@@ -426,7 +489,7 @@
     feito += id.mat.it.tamanho || 1;
     const busca = consulta(mat);
 
-    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, dc = {}, avisos = [], falhou = new Set(), mesesArr = [];
+    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, dc = {}, avisos = [], falhou = new Set(), mesesArr = [], dia = {};
     let saldo = null;
     if (id.sdc) {
       const k = `sdc|${assinatura(id.sdc.it)}|${kMat}`;
@@ -453,12 +516,16 @@
       for (const [l, nome] of r) { const c = carteira[l] || (carteira[l] = ["", "", ""]); if (!c[pos]) c[pos] = nome; }
       carLidos.push({ tipo: x.tipo, nome: x.it.nome, modificado: x.it.modificado });
     }
+    // totais diários (atualização parcial da Diária) só do mês vigente e do anterior: os meses antigos seguem no cache como estão
+    const agora = new Date(), mesVig = `${agora.getFullYear()}-${p2(agora.getMonth() + 1)}`, mesAntVig = mesAnt(mesVig);
     for (const a of id.arr) {
       const k = `arr|${assinatura(a.it)}|${kMat}`;
       manter.add(k);
+      const comDia = a.mes === mesVig || a.mes === mesAntVig;
       let r = await ler(k);
+      if (r && comDia && !r.dia) r = null; // lido antes desta versão: relê só este arquivo para ter os totais diários
       if (!r) {
-        try { r = await lerArrecadacao(await a.it.abrir(), a.h, a.mes, busca, avanca(`Lendo a arrecadação por cliente de ${a.mes.slice(5)}/${a.mes.slice(0, 4)}...`, a.it.tamanho)); await gravar(k, r); }
+        try { r = await lerArrecadacao(await a.it.abrir(), a.h, a.mes, busca, avanca(`Lendo a arrecadação por cliente de ${a.mes.slice(5)}/${a.mes.slice(0, 4)}...`, a.it.tamanho), comDia ? blocoDe(a.it.nome) : null); await gravar(k, r); }
         catch (e) { avisos.push(`${nomeArq(a.it.nome)}: ${e.message || e}`); feito += a.it.tamanho || 1; continue; }
       }
       feito += a.it.tamanho || 1;
@@ -467,6 +534,8 @@
       for (const [l, refs] of Object.entries(r.pg)) { const L = pg[l] || (pg[l] = []); refs.forEach((x) => { if (!L.includes(x)) L.push(x); }); }
       for (const [l, D] of Object.entries(r.dc || {})) { const A = dc[l] || (dc[l] = {}); for (const [ref, d] of Object.entries(D)) if (!A[ref] || d < A[ref]) A[ref] = d; }
       if (!mesesArr.includes(r.mes)) mesesArr.push(r.mes);
+      // totais diários (atualização parcial da arrecadação): arquivos do mesmo mês somam (R1 + R4)
+      if (comDia) for (const [kd, v] of Object.entries(r.dia || {})) { const s = dia[kd] || (dia[kd] = [0, 0, 0, 0]); for (let i = 0; i < 4; i++) s[i] += v[i]; }
     }
     const ft = {}; // ref -> lig -> [valor, venc, nome]
     for (const f of id.fat) {
@@ -513,7 +582,7 @@
         fat: id.fat.filter((f) => !falhou.has(f)).map((f) => ({ ref: f.ref, nome: f.it.nome, modificado: f.it.modificado })),
         car: carLidos,
       },
-      top, cand, avisos, mesesArr, ex,
+      top, cand, avisos, mesesArr, ex, dia,
     };
   }
 
@@ -560,6 +629,6 @@
     return { lista: out.slice(0, n || 5), total: out.length, refs, faltam, faltamArr };
   }
 
-  raiz.Clientes = { identificar, montar, topPagantes, naoPagantes, cliente, executivo, abrevFaturao, ehBaseMat, ehSaldo, ehCarteira, mesAnt, _interno: { lerCarteira, tipoCarteira, lerSaldo, dataSaldo, consertaNome, refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
+  raiz.Clientes = { identificar, montar, completarDiaria, topPagantes, naoPagantes, cliente, executivo, abrevFaturao, ehBaseMat, ehSaldo, ehCarteira, mesAnt, _interno: { lerCarteira, tipoCarteira, lerSaldo, dataSaldo, consertaNome, refLeitura, lerCsv, cabecalho, lerBaseMat, lerArrecadacao, lerFatura, consulta, data, num } };
   if (typeof module !== "undefined" && module.exports) module.exports = raiz.Clientes;
 })(typeof window !== "undefined" ? window : globalThis);

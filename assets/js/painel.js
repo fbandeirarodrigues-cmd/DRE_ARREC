@@ -176,13 +176,15 @@
       });
       cli.assinatura = assin; cli.estado = "ok";
     } catch (e) { console.error(e); cli.estado = "erro"; cli.msg = e.message || String(e); }
+    // o Acomp pode completar os dias que faltam na Arrecadação Diária: refaz o modelo com ele
+    if (baseAtual && cli.res) { recriarModelo(); return; }
     if (F.aba === "onepage") render(); else renderFrescor();
   }
 
   function processaPasta(r) {
     itensClientes = r.arquivos.filter(ehBaseCliente);
     cli.res = null; cli.estado = null;
-    if (F.aba === "onepage") carregarClientes(); else renderFrescor();
+    carregarClientes(); // em qualquer aba: o Acomp também atualiza a arrecadação quando a Diária está atrasada
     carregarDRE(r.arquivos).catch((e) => avisar("Não foi possível ler os arquivos da DRE: " + (e.message || e), true));
     candidatos = window.Base.candidatos(r.arquivos.filter((a) => !/\.csv$/i.test(a.nome) && !ehPlanilhaRF(a)));
     if (!candidatos.length) {
@@ -222,9 +224,17 @@
     $("#btnBaixar").hidden = !!window.__BASE_EMBUTIDA || typeof CompressionStream === "undefined";
   }
   // Modelo da arrecadação; o orçamento de arrecadação vem da planilha do RF quando ela estiver carregada.
+  // Atualização parcial: os dias que a Arrecadação Diária ainda não tem completos vêm do Acomp. de Arrecadação (bases por cliente).
+  let parcial = null; // { LESTE: {de, diariaAte}, INTERIOR: {...}, arquivos: [...] } ou null
   function criarModelo() {
     const E = window.__BASE_EMBUTIDA;
-    modelo = window.Modelo.criar(baseAtual, { hoje: E && E.hoje ? E.hoje : isoLocal(new Date()),
+    let comp = null;
+    try { comp = cli.res && window.Clientes.completarDiaria ? window.Clientes.completarDiaria(baseAtual, cli.res) : null; }
+    catch (e) { console.warn("Atualização parcial pelo Acomp não aplicada:", e); }
+    parcial = comp ? comp.info : null;
+    const repasseAte = {};
+    if (parcial) for (const s of ["LESTE", "INTERIOR"]) if (parcial[s] && parcial[s].diariaAte) repasseAte[s] = parcial[s].diariaAte;
+    modelo = window.Modelo.criar(comp ? comp.base : baseAtual, { repasseAte, hoje: E && E.hoje ? E.hoje : isoLocal(new Date()),
       rfMensal: (dreFontes && dreFontes.extras || []).filter((e) => e.arrec) });
   }
   function recriarModelo(semRender) {
@@ -280,8 +290,10 @@
       const estado = corr && atraso === 0 ? "atencao" : atraso == null ? "atencao" : atraso === 0 ? (internos.length ? "atencao" : "ok") : atraso === 1 ? "atencao" : "velha";
       const salva = !mod ? "data de gravação desconhecida" : atraso === 0 ? `salva ${isoLocal(mod) === hojeIso ? "hoje" : "em " + dia(mod)} ${hora(mod)}` : `salva em ${dia(mod)}`;
       const alerta = atraso >= 2 ? `${atraso} dias úteis sem atualizar` : atraso === 1 ? "atualizar hoje" : corr ? corr.motivo : internos.length ? "incompleta: " + internos.join(", ") : "";
-      itens.push({ nome: "Arrecadação", freq: "diária", estado, alerta, arq: [meta.arquivo || "nome do arquivo desconhecido"],
-        texto: `dados até ${c.data.slice(8, 10)}/${c.data.slice(5, 7)} (${c.du}º DU) · ${salva}`,
+      const pc = parcial && parcial[F.sup];
+      itens.push({ nome: "Arrecadação", freq: "diária", estado, arq: [meta.arquivo || "nome do arquivo desconhecido"],
+        alerta: [alerta, pc ? `parcial pelo Acomp. de Arrecadação até ${c.data.slice(8, 10)}/${c.data.slice(5, 7)}` : ""].filter(Boolean).join(" · "),
+        texto: pc ? `Diária até ${pc.diariaAte ? pc.diariaAte.slice(8, 10) + "/" + pc.diariaAte.slice(5, 7) : "—"} · ${salva}` : `dados até ${c.data.slice(8, 10)}/${c.data.slice(5, 7)} (${c.du}º DU) · ${salva}`,
         dica: `Atualização diária: a cada dia útil novo a planilha precisa ser salva de novo.\nTraz arrecadação diária, notas pagas, perfil de pagamento, vencimentos, descontos, orçamento RF da arrecadação e calendário de dias úteis.` });
     } else itens.push({ nome: "Arrecadação", freq: "diária", estado: "falta", alerta: "não carregada", texto: "", arq: [], dica: "Esperado: a planilha Arrecadação Diária mais recente em qualquer subpasta da HOST_BASES (com \"Arrecadação\" no nome do arquivo), fora das pastas de Fechamento." });
 
@@ -468,7 +480,7 @@
       const novos = deCliente.map(comoItem), nomes = new Set(novos.map((x) => x.nome));
       itensClientes = itensClientes.filter((x) => !nomes.has(x.nome)).concat(novos);
       cli.res = null; cli.estado = null;
-      if (F.aba === "onepage") carregarClientes(); else renderFrescor();
+      carregarClientes();
     }
     const resto = lista.filter((f) => !deCliente.includes(f));
     const daDre = resto.filter((f) => /\.csv$/i.test(f.name) || ehPlanilhaRF(comoArq(f)));
@@ -602,9 +614,29 @@
     ({ dre: window.DRE.renderDRE, dremes: window.DRE.renderMesAMes, receita: window.DRE.renderReceita })[aba]($("#dreConteudo"), dre, est, muda);
   }
 
+  let parcialAberto = false, abaParcial = null;
+  function renderParcial(aba) {
+    const el = $("#avisoParcial"); if (!el) return;
+    abaParcial = aba;
+    const pc = parcial && parcial[F.sup];
+    if (!pc || !modelo || !["arrecadacao", "caixa", "onepage", "fechamento"].includes(aba)) { el.hidden = true; return; }
+    const br = (d) => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "—"), c = modelo.corte(F.sup);
+    const arqs = (parcial.arquivos || []).map((a) => String(a.nome).split("/").pop());
+    const sup = F.sup === "LESTE" ? "Leste" : "Interior";
+    el.className = "aviso-parcial" + (parcialAberto ? " aberto" : "");
+    el.innerHTML = `<button type="button" class="ap-resumo" aria-expanded="${parcialAberto}" title="Clique para ${parcialAberto ? "fechar" : "ver"} os detalhes">`
+      + `<span class="ap-chip forte">⚠ Atualização parcial</span><span class="ap-chip">Acomp. ${br(pc.de)} a ${br(c.data)}</span>`
+      + `<span class="ap-chip">Diária até ${br(pc.diariaAte)}</span><span class="ap-seta">${parcialAberto ? "▴ fechar" : "▾ detalhes"}</span></button>`
+      + (parcialAberto ? `<div class="ap-det">${esc(sup)}: os dias ${br(pc.de)} a ${br(c.data)} vêm do Acomp. de Arrecadação, porque a Arrecadação Diária só está completa até ${br(pc.diariaAte)}.`
+        + ` Valores estimados: a diferença para a Diária costuma ficar abaixo de 1%.<br>Repasse, Desconto SAC, notas pagas e perfil de pagamento seguem até ${br(pc.diariaAte)}.`
+        + ` O aviso some quando entrar a Arrecadação Diária atualizada.${arqs.length ? `<br><em>Arquivos: ${esc(arqs.join(", "))}</em>` : ""}</div>` : "");
+    el.querySelector(".ap-resumo").onclick = () => { parcialAberto = !parcialAberto; renderParcial(abaParcial); };
+    el.hidden = false;
+  }
   function render() {
     if (!modelo && !dre) return;
     const aba = aplicarAba();
+    renderParcial(aba);
     if (ABAS_DRE.includes(aba) && dre) { renderFrescor(); renderDREAba(aba); return; }
     if (!modelo || !F.ym) { renderFrescor(); return; }
     if (aba === "caixa") { renderFrescor(); renderCaixa(); return; }

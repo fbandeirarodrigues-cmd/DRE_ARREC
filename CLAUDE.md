@@ -18,6 +18,8 @@ Painel HTML estático (GitHub Pages) de acompanhamento da arrecadação (SCAE) e
   `Base_Mat*.xlsx` (ou Excel numa pasta com "Matrículas" no nome), `Saldo de contas*.xlsx`, `AA.MM - Acomp. de Arrecadação*.csv` e `Fatura de ciclo MM-AAAA*.csv`.
 - Carteira Executiva (pasta `HOST_BASES\Carteira Executiva`): `Judicial*.xlsx` (colunas B matrícula e C analista), `GC Privado*.xlsx` (aba Carteira, A matrícula e D executivo) e `Pública*.xlsx` (A ligação e C faturão). Vale o mais recente de cada tipo; mostra o responsável na linha do cliente das listas do One Page e no Excel.
 - `tratativas_clientes.json` fica em `HOST_BASES\Registros JSON` (o antigo, solto na raiz, ainda é lido e juntado).
+- Atualização parcial: quando a Arrecadação Diária atrasa, os dias que ela ainda não tem completos (1º dia em que o Acomp passa a Diária em mais de 2% e R$ 20 mil, olhando só os 10 dias antes do fim dela) vêm do "Acomp. de Arrecadação" (todas as situações de pagamento, Leste e Interior pela Base_Mat). Repasse, Desconto SAC, notas, perfil e metas ficam só da Diária. Aviso "Atualização parcial" no topo; some quando a Diária nova cobre os dias.
+- Na planilha, o Interior pode vir como "Interior" ou "Lagos" (os dois contam); "Prolagos" nunca entra.
 - Arquivos "Acomp. de Arrecadação" do mesmo mês e "Fatura de ciclo" da mesma referência são somados: cópias antigas na pasta duplicam valores.
 
 ## Regras de negócio
