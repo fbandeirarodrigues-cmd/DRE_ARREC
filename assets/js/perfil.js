@@ -178,7 +178,7 @@
     const ult = rot.length - 1;
     g.desenhar("pfGraf", {
       data: { labels: rot, datasets: ds },
-      plugins: [g.pluginRotulos(1, (i, v) => (i === ult ? fmt(v) : null), "#6B7186"), ctx.meta ? g.pluginRotulos(2, (i, v) => (i === ult ? fmt(v) : null), "#2E8F86") : { id: "nada" }],
+      plugins: [g.pluginRotulos(1, (i, v) => (i === ult ? fmt(v) : null), "#6B7186")],
       options: { maintainAspectRatio: false, layout: { padding: { top: 14, right: 30 } }, interaction: { mode: "index", intersect: false },
         plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: R$ ${fmt(c.parsed.y)} Mi` } } },
         scales: { y: { beginAtZero: true, title: { display: true, text: "R$ milhões (acumulado)" }, grid: { color: g.COR.grade }, border: { display: false } }, x: { grid: { display: false } } } },
