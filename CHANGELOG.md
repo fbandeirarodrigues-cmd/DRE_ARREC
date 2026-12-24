@@ -11,6 +11,13 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.25.0 — 24/12/2026
+- Atualização parcial da arrecadação pelo "Acomp. de Arrecadação": quando a Arrecadação Diária atrasa, os dias que ela ainda não tem completos vêm do Acomp (todas as situações de pagamento, Leste e Interior pela Base de matrículas; arquivos R1 e R4 do mesmo mês somados). A troca começa no 1º dia, entre os 10 anteriores ao fim da Diária, em que o Acomp passa a Diária em mais de 2% e R$ 20 mil. No teste com 01 a 22/12, o Acomp ficou 0,4% abaixo da Diária na Leste e 0,3% na Interior.
+- Repasse, Desconto SAC, notas pagas, perfil de pagamento e metas continuam só da Diária; o repasse fica no último dia completo dela.
+- Aviso "⚠ Atualização parcial" em chips (Acomp. dd/mm a dd/mm · Diária até dd/mm) com "▾ detalhes"; some quando entrar a Diária atualizada. Não sai na impressão. A barra de atualização também indica a parte parcial.
+- O Acomp passa a ser lido ao abrir o painel (qualquer aba). Os totais diários só são guardados do mês vigente e do anterior; os meses antigos seguem no cache do navegador.
+- Correção: na planilha, o Interior de dez/26 vem como "Lagos" também nas abas de fatos (ARREC, notas, perfil, vencimentos, desconto). Agora "Interior" e "Lagos" contam como Interior; "Prolagos" nunca entra.
+
 ## 3.24.3 — 24/12/2026
 - Barra de atualização: exceção pontual para arquivo de correção (`CORRECOES_ARREC` em painel.js). Em 24/12 a planilha de arrecadação salva hoje com dados só até 23/12 é uma correção da base de ontem: fica "atualizar hoje" (laranja), e não verde. Vale só para esse arquivo (o painel guarda a hora em que ele foi salvo); uma versão salva depois volta a contar como atualizada. A exceção só vale nesse dia.
 
