@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.24.2 — 24/12/2026
+- Barra de atualização: novos itens mensais "Base de matrículas" e "Carteira Executiva". A Carteira fica em dia com os arquivos do mês corrente (o mês vem do nome, ex.: "GC Privado - Jan.27.xlsx"); com 1 mês de atraso fica em atenção, mais que isso desatualizada, e avisa se faltar um dos 3 arquivos. Mesma barra e mesma ordem nos painéis Anl_Pagantes e Anl_Condominos.
+
 ## 3.24.1 — 23/12/2026
 - Faturão da Pública abreviado na linha do cliente para caber numa linha: "99 - SECRETARIA DE EDUCAÇÃO SÃO GONÇALO" vira "Faturão 99 · Sec. Educação SG" (cidades com as siglas da Localidade: SG, ITA, MAR, TAN, SAQ, RJ). O nome completo continua na dica ao passar o mouse, na busca e no Excel.
 

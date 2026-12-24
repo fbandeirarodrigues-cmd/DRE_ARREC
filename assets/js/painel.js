@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.24.1";
+  const VERSAO_PAINEL = "3.24.2";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -304,6 +304,43 @@
         texto: `${L.length} arquivo${L.length > 1 ? "s" : ""} · ${!mod.getTime() ? "data desconhecida" : isoLocal(mod) === hojeIso ? "salvo hoje " + hora(mod) : "salvo em " + dia(mod)}`,
         arq: L.slice().sort((a, b) => (b.modificado || 0) - (a.modificado || 0)).map((a) => `${a.nome}${a.modificado ? " (salvo em " + dia(new Date(a.modificado)) + ")" : ""}`),
         dica: `${g.dica}${ruins.length ? "\nCom problema: " + ruins.join("; ") : ""}` });
+    }
+
+    // 3a) Base de matrículas (mensal): espera uma base gravada no mês corrente
+    {
+      const bd = itensClientes.filter((a) => window.Clientes.ehBaseMat(a.nome)).sort((a, b) => (b.modificado || 0) - (a.modificado || 0))[0];
+      const dicaBd = "\"Base_Mat….xlsx\" ou pasta com \"Matrículas\" no nome (qualquer subpasta da HOST_BASES)\nAtualização mensal: carteira, categoria e superintendência de cada ligação no One Page.";
+      if (!bd) itens.push({ nome: "Base de matrículas", freq: "mensal", estado: "falta", alerta: "não encontrada", texto: "", arq: [], dica: dicaBd });
+      else { const mod = bd.modificado ? new Date(bd.modificado) : null, ok = mod && isoLocal(mod).slice(0, 7) === hojeIso.slice(0, 7);
+        itens.push({ nome: "Base de matrículas", freq: "mensal", estado: ok ? "ok" : "atencao", alerta: ok ? "" : "base de mês anterior",
+          texto: mod ? "salva em " + dia(mod) + "/" + mod.getFullYear() : "", arq: [bd.nome], dica: dicaBd }); }
+    }
+
+    // 3b) Carteira Executiva (mensal): executivo de contas, analista judicial e faturão de cada matrícula
+    {
+      const TIPOS = { g: "GC Privado", j: "Judicial", p: "Pública" }, tipoDe = window.Clientes._interno.tipoCarteira;
+      const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+      // mês do arquivo: pelo nome ("GC Privado - Dez.26.xlsx"); sem mês no nome, pela data em que foi salvo
+      const mesDe = (a) => {
+        const m = /(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*[\s._-]*(\d{2}(?:\d{2})?)(?!\d)/i.exec(semAcento(a.nome.split("/").pop()));
+        if (m) return (m[2].length === 2 ? "20" + m[2] : m[2]) + "-" + String(MES.indexOf(m[1].toLowerCase()) + 1).padStart(2, "0");
+        return a.modificado ? isoLocal(new Date(a.modificado)).slice(0, 7) : "";
+      };
+      const rec = {};
+      for (const a of itensClientes) { const k = tipoDe(a.nome); if (k && (!rec[k] || (a.modificado || 0) > (rec[k].modificado || 0))) rec[k] = a; }
+      const tem = Object.keys(TIPOS).filter((k) => rec[k]), faltam = Object.keys(TIPOS).filter((k) => !rec[k]).map((k) => TIPOS[k]);
+      const dica = "\"GC Privado….xlsx\" (executivo de contas), \"Judicial….xlsx\" (analista) e \"Pública….xlsx\" (faturão), na pasta HOST_BASES\\Carteira Executiva\nAtualização mensal: troque pelos arquivos do mês (ex.: \"GC Privado - Jan.27.xlsx\"). Vale o mais recente de cada tipo.";
+      if (!tem.length) itens.push({ nome: "Carteira Executiva", freq: "mensal", estado: "falta", alerta: "não carregada", texto: "", arq: [], dica });
+      else {
+        const mesHoje = hojeIso.slice(0, 7), mais = tem.map((k) => mesDe(rec[k])).sort()[0] || "";
+        const atras = mais ? (+mesHoje.slice(0, 4) - +mais.slice(0, 4)) * 12 + (+mesHoje.slice(5, 7) - +mais.slice(5, 7)) : 99;
+        const ab = (m) => (m ? MES[+m.slice(5, 7) - 1] + "/" + m.slice(2, 4) : "mês desconhecido");
+        itens.push({ nome: "Carteira Executiva", freq: "mensal",
+          estado: faltam.length ? "atencao" : atras <= 0 ? "ok" : atras === 1 ? "atencao" : "velha",
+          alerta: [faltam.length ? "falta " + faltam.join(" e ") : "", atras >= 1 ? "falta " + ab(mesHoje) : ""].filter(Boolean).join(" · "),
+          texto: tem.map((k) => TIPOS[k] + " " + ab(mesDe(rec[k]))).join(" · "),
+          arq: tem.map((k) => `${rec[k].nome}${rec[k].modificado ? " (salvo em " + dia(new Date(rec[k].modificado)) + ")" : ""}`), dica });
+      }
     }
 
     // 4) Planilhas de RF (trimestral): só informa
