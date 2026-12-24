@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.26.0";
+  const VERSAO_PAINEL = "3.27.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -256,6 +256,46 @@
   }
   // Atualização parcial: os dias que a Arrecadação Diária ainda não tem completos vêm do Acomp. de Arrecadação (bases por cliente).
   let parcial = null; // { LESTE: {de, diariaAte}, INTERIOR: {...}, arquivos: [...] } ou null
+  // Forecast do fechamento do mês (forecast.js): criado sob demanda a partir da mesma base do modelo
+  let baseModelo = null, fcMotor = null;
+  const fcCache = new Map();
+  const CHAVE_FC = "dre_arrec:forecast";
+  function forecast(sup, ym) {
+    if (!modelo || !window.Forecast || !baseModelo || !baseModelo.VENC) return null;
+    const c = modelo.corte(sup);
+    if (!c || ym !== c.ym) return null; // só o mês em andamento
+    const f = { sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null }, m = modelo.mensal(f, ym);
+    if (!m.parcial || !m.du) return null;
+    const k = sup + "|" + ym + "|" + m.du + "|" + m.arr;
+    if (fcCache.has(k)) return fcCache.get(k);
+    let r = null;
+    try {
+      if (!fcMotor) fcMotor = window.Forecast.criar(baseModelo);
+      const p = fcMotor.prever(sup, ym, m.du);
+      if (p) {
+        const ac = fcMotor.acuracia(sup, ym), fx = fcMotor.faixaDe(ac, m.du) || {};
+        const total = m.arr + p.restante, e = fx.p80 || 0.05;
+        r = { sup, ym, du: m.du, n: p.n, realizado: m.arr, restante: p.restante, total, min: total * (1 - e), max: total * (1 + e),
+          mae: fx.mae, p80: fx.p80, faixa: fx.rot, acuracia: ac, dias: p.dias, porCarteira: p.porCarteira, data: c.data };
+      }
+    } catch (e) { console.warn("Forecast não calculado:", e); }
+    fcCache.set(k, r);
+    return r;
+  }
+  // histórico: a projeção do mês feita em cada dia (para medir o erro quando o mês fechar)
+  function lerHistFc() { try { return JSON.parse(localStorage.getItem(CHAVE_FC) || "{}"); } catch (e) { return {}; } }
+  function registrarForecast() {
+    if (window.__BASE_EMBUTIDA || !modelo) return;
+    const h = lerHistFc();
+    for (const s of ["LESTE", "INTERIOR"]) {
+      const c = modelo.corte(s); if (!c) continue;
+      const r = forecast(s, c.ym); if (!r) continue;
+      h[`${s}|${c.ym}|${c.data}`] = Math.round(r.total);
+    }
+    const lim = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 7);
+    for (const k of Object.keys(h)) if (k.split("|")[1] < lim) delete h[k];
+    try { localStorage.setItem(CHAVE_FC, JSON.stringify(h)); } catch (e) { /* sem espaço: segue sem histórico */ }
+  }
   function criarModelo() {
     const E = window.__BASE_EMBUTIDA;
     let comp = null;
@@ -265,8 +305,10 @@
     if (!E) try { registrarEstimativas(comp); } catch (e) { console.warn("Histórico da estimativa não gravado:", e); }
     const repasseAte = {};
     if (parcial) for (const s of ["LESTE", "INTERIOR"]) if (parcial[s] && parcial[s].diariaAte) repasseAte[s] = parcial[s].diariaAte;
-    modelo = window.Modelo.criar(comp ? comp.base : baseAtual, { repasseAte, hoje: E && E.hoje ? E.hoje : isoLocal(new Date()),
+    baseModelo = comp ? comp.base : baseAtual; fcMotor = null; fcCache.clear();
+    modelo = window.Modelo.criar(baseModelo, { repasseAte, hoje: E && E.hoje ? E.hoje : isoLocal(new Date()),
       rfMensal: (dreFontes && dreFontes.extras || []).filter((e) => e.arrec) });
+    if (!E) try { registrarForecast(); } catch (e) { console.warn("Histórico do forecast não gravado:", e); }
   }
   function recriarModelo(semRender) {
     if (!baseAtual) return;
@@ -621,15 +663,16 @@
     $("#abaCaixa").hidden = aba !== "caixa";
     $("#abaOne").hidden = aba !== "onepage";
     $("#abaFech").hidden = aba !== "fechamento";
+    $("#abaFc").hidden = aba !== "forecast";
     const ehDre = ABAS_DRE.includes(aba);
     $("#abaDre").hidden = !ehDre;
     // abas de arrecadação sem a planilha carregada (ex.: só a DRE foi lida)
-    const semArrec = !modelo && (aba === "arrecadacao" || aba === "caixa" || aba === "onepage" || aba === "fechamento");
+    const semArrec = !modelo && (aba === "arrecadacao" || aba === "caixa" || aba === "onepage" || aba === "fechamento" || aba === "forecast");
     const semDre = !dre && ehDre;
-    if (semArrec || semDre) { $("#abaArrec").hidden = $("#abaCaixa").hidden = $("#abaDre").hidden = $("#abaOne").hidden = $("#abaFech").hidden = true; }
+    if (semArrec || semDre) { $("#abaArrec").hidden = $("#abaCaixa").hidden = $("#abaDre").hidden = $("#abaOne").hidden = $("#abaFech").hidden = $("#abaFc").hidden = true; }
     $("#abaPendente").hidden = !(pend || semArrec || semDre);
     document.body.classList.toggle("modo-caixa", aba === "caixa");
-    document.body.classList.toggle("modo-pendente", !!pend || ehDre || semArrec || aba === "onepage" || aba === "fechamento");
+    document.body.classList.toggle("modo-pendente", !!pend || ehDre || semArrec || aba === "onepage" || aba === "fechamento" || aba === "forecast");
     document.body.classList.toggle("modo-onepage", aba === "onepage" && !semArrec);
     document.body.classList.toggle("modo-fech", aba === "fechamento" && !semArrec);
     if (semArrec) $("#pendenteMsg").innerHTML = `<h2>Planilha de arrecadação não carregada</h2><p>Conecte a pasta com a planilha <b>Arrecadação Diária</b> (fora de "Fechamentos") ou use <b>📄 Abrir arquivo</b>.</p>`;
@@ -664,7 +707,7 @@
     const el = $("#avisoParcial"); if (!el) return;
     abaParcial = aba;
     const pc = parcial && parcial[F.sup];
-    if (!pc || !modelo || !["arrecadacao", "caixa", "onepage", "fechamento"].includes(aba)) { el.hidden = true; return; }
+    if (!pc || !modelo || !["arrecadacao", "caixa", "onepage", "fechamento", "forecast"].includes(aba)) { el.hidden = true; return; }
     const br = (d) => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "—"), c = modelo.corte(F.sup);
     const arqs = (parcial.arquivos || []).map((a) => String(a.nome).split("/").pop());
     const sup = F.sup === "LESTE" ? "Leste" : "Interior";
@@ -687,6 +730,7 @@
     if (aba === "caixa") { renderFrescor(); renderCaixa(); return; }
     if (aba === "onepage") { renderFrescor(); renderOnePage(); return; }
     if (aba === "fechamento") { renderFrescor(); renderFechamento(); return; }
+    if (aba === "forecast") { renderFrescor(); renderForecast(); return; }
     if (aba !== "arrecadacao") { renderFrescor(); return; }
     const f = filtro(), ym = F.ym, rf = F.rf, c = modelo.corte(F.sup);
     const m = modelo.mensal(f, ym), orc = orcRef(f, rf, ym), temOrc = modelo.orcamentoDisponivel(f) && orc.total != null;
@@ -726,6 +770,7 @@
   function renderKpis(f, ym, m, orc, temOrc, anoAnt) {
     const ant = modelo.comparavel(f, ym, modelo.somaMes(ym, -1)), yoy = modelo.comparavel(f, ym, anoAnt);
     const ref = orc.ateHoje, at = temOrc && ref ? m.arr / ref : null;
+    const fc = fcFiltro(f, ym);
     const ytd = modelo.acumuladoAno(f, ym), ytdAnt = modelo.acumuladoAno(f, anoAnt, m.parcial ? m.du : null);
     const ganho = var_(ytd, ytdAnt);
     const semOrc = !modelo.orcamentoDisponivel(f) ? "Orçamento só existe com Carteira e Curva = TODOS" : "Sem orçamento neste mês";
@@ -751,7 +796,8 @@
       `<div class="kpi ${temOrc ? (at >= 1 ? "bom" : "ruim") : ""}"><div class="rot">${F.rf || "Orçamento"}</div>
         <div class="val">${temOrc ? moeda(orc.total) : "—"}</div>
         <div class="det">${temOrc ? (m.parcial ? `Até a data: <b>${moeda(orc.ateHoje)}</b>` : "Orçamento do mês") : semOrc}</div>
-        ${temOrc ? `<div class="kpi-sub"><span>Atingimento</span><b>${pct(at)}</b><small>${m.parcial ? `mês inteiro: ${pct(m.arr / orc.total)}` : "realizado ÷ orçamento"}</small></div>` : ""}</div>`,
+        ${temOrc ? `<div class="kpi-sub"><span>Atingimento</span><b>${pct(at)}</b><small>${m.parcial ? `mês inteiro: ${pct(m.arr / orc.total)}` : "realizado ÷ orçamento"}</small></div>` : ""}
+        ${fc ? `<div class="kpi-fc" title="Forecast do fechamento do mês (vencimento por carteira + curva de pagamento). Faixa: 80% dos erros neste ponto do mês, nos últimos 12 meses.">Forecast do mês: <b>${moeda(fc.total)}</b>${temOrc ? ` · <span class="${fc.total >= orc.total ? "" : "vneg"}">${pct(fc.total / orc.total)} do ${F.rf}</span>` : ""}</div>` : ""}</div>`,
       // 4. faturas pagas
       kpi("Faturas pagas", inteiro(m.fat), varios(m.fat, ant.comp.fat, yoy.comp.fat)),
       // 5. economias (principal) e clientes pagantes embaixo
@@ -765,29 +811,39 @@
     $("#kpis").innerHTML = html.join("");
   }
 
+  // forecast só no recorte completo da diretoria (sem carteira, curva ou limite de dias úteis)
+  const fcFiltro = (f, ym) => (f.car === "TODOS" && f.cur === "TODOS" && !f.duMax ? forecast(f.sup, ym) : null);
   function renderBarrasMeta(m, orc, temOrc, c) {
     const el = $("#barrasMeta");
     if (!temOrc || !m.parcial) { el.innerHTML = ""; return; }
-    const p1 = m.arr / orc.ateHoje, p2 = m.arr / orc.total;
+    const p1 = m.arr / orc.ateHoje, p2 = m.arr / orc.total, fc = fcFiltro(filtro(), F.ym), pf = fc ? fc.total / orc.total : null;
     const rot = (F.duMax ? `Até o ${m.du}º dia útil` : `Parcial · 01 a ${diaMes(c.data)} (${m.du} dias úteis)`) + ` · realizado ÷ ${F.rf} previsto até a data`;
     el.innerHTML = `
       <div><div class="bm-cab"><span>${rot}</span><span class="num">${moeda(m.arr)} de ${moeda(orc.ateHoje)} · ${pct(p1)}</span></div>
       <div class="bm-trilho"><div class="bm-barra" style="width:${Math.min(100, p1 * 100)}%"></div></div></div>
-      <div><div class="bm-cab"><span>Meta final do mês · realizado ÷ ${F.rf} do mês inteiro <small class="bm-obs">(o previsto até a data é ${pct(orc.ateHoje / orc.total)} do mês)</small></span><span class="num">${moeda(m.arr)} de ${moeda(orc.total)} · ${pct(p2)}</span></div>
-      <div class="bm-trilho"><div class="bm-barra clara" style="width:${Math.min(100, p2 * 100)}%"></div></div></div>`;
+      <div><div class="bm-cab"><span>Meta final do mês · realizado ÷ ${F.rf} do mês inteiro <small class="bm-obs">(o previsto até a data é ${pct(orc.ateHoje / orc.total)} do mês)</small></span><span class="num">${moeda(m.arr)} de ${moeda(orc.total)} · ${pct(p2)}${pf ? ` <span class="bm-fc-t">┊ forecast <b class="${pf < 1 ? "vneg" : ""}">${pct(pf)}</b></span>` : ""}</span></div>
+      <div class="bm-trilho"><div class="bm-barra clara" style="width:${Math.min(100, p2 * 100)}%"></div>${pf ? `<div class="bm-fc" style="left:${Math.min(99.5, pf * 100)}%" title="Forecast do mês: ${moeda(fc.total)}"></div>` : ""}</div></div>`;
   }
 
   function renderDiario(f, ym, rf, m, temOrc) {
     const dia = modelo.diario(f, ym), orc = temOrc ? modelo.orcamentoDiario(f, rf, ym) : {};
+    const fc = fcFiltro(f, ym), fcDia = {};
+    if (fc) for (const d of fc.dias) if (d.data) fcDia[d.data] = d.v;
     const util = (d) => { const w = new Date(d + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6; };
-    const datas = [...new Set([...Object.keys(dia).filter((d) => dia[d].arr > 0.01), ...Object.keys(orc)])].filter(util).sort()
+    const datas = [...new Set([...Object.keys(dia).filter((d) => dia[d].arr > 0.01 && !(d in fcDia)), ...Object.keys(orc), ...Object.keys(fcDia)])].filter(util).sort()
       .filter((d) => !F.duMax || (dia[d] ? dia[d].du : Infinity) <= F.duMax || (!dia[d] && Object.keys(orc).sort().indexOf(d) < F.duMax));
     const mil = m.arr < 2e6, div = mil ? 1e3 : 1e6, un = mil ? "mil" : "Mi", dec = mil ? 0 : 2;
-    const real = datas.map((d) => (dia[d] ? dia[d].arr / div : null));
+    const real = datas.map((d) => (dia[d] && !(d in fcDia) ? dia[d].arr / div : null));
+    const prevF = datas.map((d) => (d in fcDia ? fcDia[d] / div : null));
+    // a linha do forecast sai do último dia realizado
+    const iUlt = real.map((v, i) => (v != null ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
+    if (fc && iUlt >= 0 && prevF.some((v) => v != null)) prevF[iUlt] = real[iUlt];
     const plan = datas.map((d) => (orc[d] != null ? orc[d] / div : null));
-    $("#dicaDiario").textContent = temOrc ? `Barras = ${rf} do dia · linha = realizado · ▲▼ = diferença (R$ ${un})` : "Linha = realizado do dia · orçamento não existe neste recorte";
+    $("#dicaDiario").textContent = (temOrc ? `Barras = ${rf} do dia · linha = realizado · ▲▼ = diferença (R$ ${un})` : "Linha = realizado do dia · orçamento não existe neste recorte")
+      + (fc ? ` · tracejado cinza = forecast dos dias em aberto (mês: ${moeda(fc.total)})` : "");
     const fmt = (v) => nf(dec).format(v);
     const ds = [G.linha("Realizado", real, COR.real, { order: 1 })];
+    if (fc) ds.push(G.linha("Forecast", prevF, "#9AA0B4", { order: 0, borderDash: [6, 4], pointRadius: (c) => (c.dataIndex === iUlt ? 0 : 3), pointBackgroundColor: "#FFFFFF", pointBorderColor: "#9AA0B4", spanGaps: false }));
     if (temOrc) ds.push(G.barra(rf, plan, COR.orc, { order: 2 }));
     G.desenhar("gDiario", {
       data: { labels: datas.map((d) => d.slice(8, 10)), datasets: ds },
@@ -1025,7 +1081,7 @@
     const comOrc = rfsOp.filter((r) => orcRef(f, r, F.ym).total != null);
     const rfOp = rfsOp.includes(F.opRf) ? F.opRf : (comOrc.length ? comOrc : rfsOp).slice(-1)[0] || null;
     window.OnePage.render($("#abaOne"), {
-      modelo, f, ym: F.ym, rf: rfOp, orcRef, clientes: cli, parcial,
+      modelo, f, ym: F.ym, rf: rfOp, orcRef, clientes: cli, parcial, forecast: (s, y) => forecast(s, y),
       hoje: E && E.hoje ? E.hoje : isoLocal(new Date()),
       sups: modelo.diretorias(), meses: modelo.meses(F.sup).slice(-12).reverse(),
       baixarHtml: E ? null : (botao) => baixarIndependente({ soOnePage: true, botao }),
@@ -1035,6 +1091,34 @@
         else if (k === "ym") { F.ym = v; F.ano = v.slice(0, 4); }
         mudou();
       },
+    });
+  }
+
+  // Forecast e Perfil de Pagamento: sempre o mês em andamento da diretoria; meta = RF3 mais recente com orçamento no mês
+  function renderForecast() {
+    if (!cli.res && cli.estado !== "lendo" && cli.estado !== "erro") carregarClientes();
+    const sup = F.sup, c = modelo.corte(sup), ym = c ? c.ym : F.ym;
+    const f = { sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null };
+    $("#titulo").textContent = `${sup} · Forecast e Perfil de Pagamento`;
+    const ordRF = (r) => { const x = /RF(\d)T(\d\d)/.exec(r); return x ? +x[2] * 10 + +x[1] : 0; };
+    const rfs = [...new Set(modelo.rfsDoAno(sup, ym.slice(0, 4)).map((x) => x.rf).concat(modelo.rfsDoAno(sup, String(+ym.slice(0, 4) - 1)).map((x) => x.rf)))]
+      .filter((r) => /^RF3/.test(r) && orcRef(f, r, ym).total != null).sort((a, b) => ordRF(b) - ordRF(a));
+    const rfMeta = rfs[0] || null, meta = rfMeta ? orcRef(f, rfMeta, ym).total : null;
+    const fc = forecast(sup, ym);
+    const dia = modelo.diario(f, ym), orcD = rfMeta ? modelo.orcamentoDiario(f, rfMeta, ym) : {};
+    const util = (d) => { const w = new Date(d + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6; };
+    const datas = [...new Set([...Object.keys(dia).filter((d) => dia[d].arr > 0.01 && (!fc || d <= fc.data)), ...Object.keys(orcD), ...(fc ? fc.dias.map((x) => x.data).filter(Boolean) : [])])].filter(util).sort();
+    // créditos de fim de semana/feriado entram no dia útil seguinte do acumulado
+    const diasMes = datas.map((d) => ({ data: d, real: 0, orc: orcD[d] || 0 }));
+    for (const [d, v] of Object.entries(dia)) { if (fc && d > fc.data) continue; const x = diasMes.find((y) => y.data >= d) || diasMes[diasMes.length - 1]; if (x) x.real += v.arr; }
+    const hist = Object.entries(lerHistFc()).filter(([k]) => k.startsWith(sup + "|" + ym + "|")).map(([k, v]) => [k.split("|")[2], v]).sort();
+    const res = cli.res;
+    window.AbaForecast.render($("#abaFc"), {
+      sup, sups: modelo.diretorias(), ym, fc, meta, rfMeta, diasMes, hist,
+      perfil: res && res.perfil && res.perfil.meses && res.perfil.meses.length ? res.perfil : null,
+      clientesMsg: cli.estado === "lendo" ? "Lendo os arquivos \"Acomp. de Arrecadação\"…" : cli.estado === "erro" ? "Não foi possível ler os arquivos \"Acomp. de Arrecadação\"." : null,
+      executivo: res && window.Clientes.executivo ? (l) => window.Clientes.executivo(res, l) : null,
+      aoMudar: (k, v) => { if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; } mudou(); },
     });
   }
 

@@ -11,6 +11,13 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.27.0 — 24/12/2026
+- Forecast do fechamento do mês (Leste e Interior), calculado no navegador a partir da Arrecadação Diária: vencimento arrecadável × % de pagamento por carteira, combinado com a curva de participação do mês. No teste com jan/25 a nov/26 errou em média 2,5% (Leste) e 3,0% (Interior), contra 5,2% e 8,6% de "realizado + RF restante".
+- One Page: cards de orçamento passam a ser o RF3 vigente (meta), o ajuste mais recente e o RF3 anterior; o 4º card é o Forecast do mês, com a faixa de erro.
+- Arrecadação: linha cinza tracejada com o forecast dos dias em aberto, forecast do mês no card do RF e marca do forecast na barra da meta.
+- Nova aba "Forecast e Perfil de Pagamento": meta × resultado, perfil de pagamento por carteira, virada de mês, clientes que escorregam o pagamento (Excel) e, em sanfona, premissas, acurácia e histórico do forecast.
+- Os arquivos "Acomp. de Arrecadação" dos 3 meses mais recentes passam a guardar o perfil de pagamento (atraso por carteira e contas atrasadas pagas no mês); os que já estavam lidos são relidos uma vez.
+
 ## 3.26.0 — 24/12/2026
 - One Page: com atualização parcial, "Realizado até dd/mm*" e uma frase na linha de fonte ("* dd/mm a dd/mm estimado pelo Acomp. de Arrecadação (Arrecadação Diária até dd/mm)"). Sai no PDF; continua em uma página A4.
 - Barra de atualização, item "Acomp. de Arrecadação":

@@ -22,7 +22,7 @@
 (function (raiz) {
   "use strict";
 
-  const VERSAO = 9; // 9: executivo de contas (pasta Carteira Executiva). 8: 8: data do 1º crédito de cada referência paga (média de dias de pagamento); até 6 ciclos de fatura e 7 meses de arrecadação. 7: 7: guarda os 50 maiores pagantes (Excel Top 50). 6: 6: economias (Eco_total da Base_Mat). 5: 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
+  const VERSAO = 9; // (perfil de pagamento e escorregões: relê só os 3 meses mais recentes que ainda não os têm) 9: executivo de contas (pasta Carteira Executiva). 8: 8: data do 1º crédito de cada referência paga (média de dias de pagamento); até 6 ciclos de fatura e 7 meses de arrecadação. 7: 7: guarda os 50 maiores pagantes (Excel Top 50). 6: 6: economias (Eco_total da Base_Mat). 5: 5: localidade e categoria do cliente (lista detalhada). 4: 4: linhas com ";" no endereço realinhadas. 3: pagamentos por referência e mês de crédito (regra dos inadimplentes)
   const VALIDO = new Set(["quitada", "quitada a maior", "quitada a menor"]);
   const CARTEIRAS_NP = /^\s*[1357]\s*\./; // 1. Empresarial, 3. Público, 5. MCMV, 7. Privado
   const REFS_DIAS = 6; // ciclos usados na média de dias de pagamento
@@ -351,10 +351,12 @@
   async function lerArrecadacao(blob, h, mes, busca, aoBytes, bloco) {
     const c = h.cab, ix = (n) => c.indexOf(n);
     const iL = ix("nligacao"), iMes = ix("mes"), iAno = ix("ano"), iDc = ix("datacredito"), iVa = ix("valautenticado"), iCli = ix("cliente"), iS = ix("situacaopagto"),
-      iZ = ix("zonalocalidade"), iU = ix("utilizacaosubcateg");
+      iZ = ix("zonalocalidade"), iU = ix("utilizacaosubcateg"), iVe = ix("vencimento");
     if ([iL, iMes, iAno, iDc, iVa, iS].some((i) => i < 0)) throw new Error("o Acompanhamento de Arrecadação não tem as colunas esperadas");
     const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {}, extra = new Map(), dc = {};
     const dia = {}, cliDia = {};
+    // perfil de pagamento (só nos meses recentes): atraso = crédito − vencimento, por superintendência e carteira
+    const perf = {}, virada = {}, esc = new Map();
     await lerCsv(blob, h, (f) => {
       const va = num(f[iVa]);
       if (!(va > 0)) return;
@@ -368,6 +370,17 @@
         if (!S.has(l)) { S.add(l); a[2]++; a[3] += x.e || 0; }
       }
       if (!VALIDO.has(String(f[iS]).trim().toLowerCase())) return;
+      if (bloco && iVe >= 0 && dCred.slice(0, 7) === mes) {
+        const dv = data(f[iVe]);
+        if (dv) {
+          const at = dias(dv, dCred), kp = x.s + "|" + x.c;
+          const hp = perf[kp] || (perf[kp] = new Array(73).fill(0));
+          hp[at < -10 ? 71 : at > 60 ? 72 : at + 10] += va;
+          const vm = dv.slice(0, 7), vr = virada[kp] || (virada[kp] = [0, 0, 0]); // [vence no mês, vencida antes, vence depois]
+          vr[vm === mes ? 0 : vm < mes ? 1 : 2] += va;
+          if (vm <= mes) { const s = esc.get(l) || [0, 0, 0]; if (vm < mes) { s[0] += va; s[1]++; } else s[2] += va; esc.set(l, s); }
+        }
+      }
       if (data(f[iDc]).slice(0, 7) === mes) {
         soma.set(l, (soma.get(l) || 0) + va); qtd.set(l, (qtd.get(l) || 0) + 1);
         if (!nomes.has(l) && iCli >= 0) nomes.set(l, consertaNome(f[iCli]));
@@ -388,7 +401,16 @@
       top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = busca(o.l); const e = extra.get(o.l) || ["", ""]; return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, e: x.e, z: e[0], u: e[1], v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
     }
     for (const a of Object.values(dia)) a[0] = Math.round(a[0] * 100) / 100;
-    return { mes, top, pg, dc, dia };
+    if (!bloco) return { mes, top, pg, dc, dia };
+    // "escorregou": no mesmo mês pagou conta vencida em mês anterior E a conta do mês (pagou duas)
+    const escStats = {}, escorrega = [];
+    for (const [l, s] of esc) {
+      if (!(s[0] > 0 && s[2] > 0)) continue;
+      const x = busca(l), kp = x.s + "|" + x.c, e = escStats[kp] || (escStats[kp] = [0, 0]);
+      e[0]++; e[1] += s[0];
+      if (s[0] >= 1000) escorrega.push([l, Math.round(s[0] * 100) / 100, s[1], Math.round(s[2] * 100) / 100, nomes.get(l) || ""]);
+    }
+    return { mes, top, pg, dc, dia, perf, virada, escStats, escorrega };
   }
 
   // ---------------- Fatura de ciclo (uma referência, um arquivo) ----------------
@@ -517,13 +539,14 @@
       carLidos.push({ tipo: x.tipo, nome: x.it.nome, modificado: x.it.modificado });
     }
     // totais diários (atualização parcial da Diária) só do mês vigente e do anterior: os meses antigos seguem no cache como estão
-    const agora = new Date(), mesVig = `${agora.getFullYear()}-${p2(agora.getMonth() + 1)}`, mesAntVig = mesAnt(mesVig);
+    const agora = new Date(), mesVig = `${agora.getFullYear()}-${p2(agora.getMonth() + 1)}`, mesAntVig = mesAnt(mesVig), mesAnt2Vig = mesAnt(mesAntVig);
+    const perfil = {}, virada = {}, escStats = {}, escL = new Map(), perfilMeses = [];
     for (const a of id.arr) {
       const k = `arr|${assinatura(a.it)}|${kMat}`;
       manter.add(k);
-      const comDia = a.mes === mesVig || a.mes === mesAntVig;
+      const comDia = a.mes === mesVig || a.mes === mesAntVig || a.mes === mesAnt2Vig;
       let r = await ler(k);
-      if (r && comDia && !r.dia) r = null; // lido antes desta versão: relê só este arquivo para ter os totais diários
+      if (r && comDia && (!r.dia || !r.perf)) r = null; // lido antes desta versão: relê só este arquivo (totais diários e perfil)
       if (!r) {
         try { r = await lerArrecadacao(await a.it.abrir(), a.h, a.mes, busca, avanca(`Lendo a arrecadação por cliente de ${a.mes.slice(5)}/${a.mes.slice(0, 4)}...`, a.it.tamanho), comDia ? blocoDe(a.it.nome) : null); await gravar(k, r); }
         catch (e) { avisos.push(`${nomeArq(a.it.nome)}: ${e.message || e}`); feito += a.it.tamanho || 1; continue; }
@@ -535,6 +558,18 @@
       for (const [l, D] of Object.entries(r.dc || {})) { const A = dc[l] || (dc[l] = {}); for (const [ref, d] of Object.entries(D)) if (!A[ref] || d < A[ref]) A[ref] = d; }
       if (!mesesArr.includes(r.mes)) mesesArr.push(r.mes);
       // totais diários (atualização parcial da arrecadação): arquivos do mesmo mês somam (R1 + R4)
+      if (comDia && r.perf) {
+        if (!perfilMeses.includes(r.mes)) perfilMeses.push(r.mes);
+        for (const [kp, h] of Object.entries(r.perf)) { const s = perfil[kp] || (perfil[kp] = new Array(73).fill(0)); h.forEach((v, i) => { s[i] += v; }); }
+        const V = virada[r.mes] || (virada[r.mes] = {}), E = escStats[r.mes] || (escStats[r.mes] = {});
+        for (const [kp, v] of Object.entries(r.virada)) { const s = V[kp] || (V[kp] = [0, 0, 0]); v.forEach((x, i) => { s[i] += x; }); }
+        for (const [kp, v] of Object.entries(r.escStats)) { const s = E[kp] || (E[kp] = [0, 0]); s[0] += v[0]; s[1] += v[1]; }
+        for (const [l, at, n, noMes, nome] of r.escorrega) {
+          const o = escL.get(l) || { l, n: nome, meses: [], at: 0, contas: 0 };
+          if (!o.meses.includes(r.mes)) o.meses.push(r.mes);
+          o.at += at; o.contas += n; if (!o.n) o.n = nome; escL.set(l, o);
+        }
+      }
       if (comDia) for (const [kd, v] of Object.entries(r.dia || {})) { const s = dia[kd] || (dia[kd] = [0, 0, 0, 0]); for (let i = 0; i < 4; i++) s[i] += v[i]; }
     }
     const ft = {}; // ref -> lig -> [valor, venc, nome]
@@ -570,6 +605,10 @@
     const ex = {};
     const poe = (l) => { if (carteira[l] && !ex[l]) ex[l] = carteira[l]; };
     Object.keys(cand).forEach(poe);
+    // clientes que escorregam: os 300 maiores valores atrasados pagos junto com a conta do mês (meses recentes)
+    const escorregam = [...escL.values()].map((o) => { const x = busca(o.l) || {}; return Object.assign(o, { s: x.s, c: x.c, k: x.k, at: Math.round(o.at * 100) / 100 }); })
+      .sort((a, b) => b.meses.length - a.meses.length || b.at - a.at).slice(0, 300);
+    escorregam.forEach((o) => poe(o.l));
     for (const s of Object.keys(top)) for (const L of Object.values(top[s])) (L || []).forEach((x) => poe(x.l));
     limparExceto(manter);
     prog("Pronto", 1);
@@ -583,6 +622,7 @@
         car: carLidos,
       },
       top, cand, avisos, mesesArr, ex, dia,
+      perfil: { meses: perfilMeses.sort(), porCarteira: perfil, virada, escStats, escorregam },
     };
   }
 

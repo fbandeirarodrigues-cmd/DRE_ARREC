@@ -25,5 +25,6 @@ Painel HTML estático (GitHub Pages) de acompanhamento da arrecadação (SCAE) e
 ## Regras de negócio
 - Sem orçado no RF, o realizado vale como meta (marcar com *).
 - Desvio % = (realizado − orçado) / |orçado|; favorável = realizado − orçado ≥ 0.
+- Cards de orçamento: RF3 vigente (meta do ano), o ajuste mais recente (RF1/RF2) e o RF3 anterior; o 4º card é o Forecast (forecast.js: vencimento por carteira + curva, só no mês em andamento).
 - Números negativos sempre em vermelho.
 - Cores: skill `cores-aguas`.

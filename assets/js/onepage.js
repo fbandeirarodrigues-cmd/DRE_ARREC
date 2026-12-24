@@ -42,13 +42,29 @@
     const pA = parcial && ctx.parcial && ctx.parcial[sup] ? ctx.parcial[sup] : null;
     const titulo = `${esc(nomeSup)}: <em>${parcial ? "Arrecadação diária" : "Fechamento do mês"}</em> – ${dm(dataRef)}/${dataRef.slice(2, 4)}`;
 
-    // RFs do ano com orçamento no mês
-    const rfs = M.rfsDoAno(sup, ym.slice(0, 4)).map((x) => x.rf).filter((r) => ctx.orcRef(f, r, ym).total != null).reverse();
+    // Cards de orçamento: RF3 vigente (meta), o ajuste mais recente (RF1/RF2) e o RF3 anterior; o 4º card é o forecast.
+    // RF3 é a meta do ano; RF1 e RF2 são ajustes do RF3 anterior à realidade do realizado.
+    const ordRF = (r) => { const x = /RF(\d)T(\d\d)/.exec(r); return x ? +x[2] * 10 + +x[1] : 0; };
+    const comOrcMes = M.rfsDoAno(sup, ym.slice(0, 4)).map((x) => x.rf).concat(M.rfsDoAno(sup, String(+ym.slice(0, 4) - 1)).map((x) => x.rf))
+      .filter((r, i, a) => a.indexOf(r) === i && ctx.orcRef(f, r, ym).total != null).sort((a, b) => ordRF(b) - ordRF(a));
+    const rf3 = comOrcMes.filter((r) => /^RF3/.test(r)), ajuste = comOrcMes.find((r) => !/^RF3/.test(r) && (!rf3[0] || ordRF(r) < ordRF(rf3[0])));
+    let rfs = [rf3[0], ajuste, rf3[1]].filter(Boolean);
+    if (rf && !rfs.includes(rf) && comOrcMes.includes(rf)) rfs = [rf].concat(rfs).slice(0, 3); // o RF escolhido sempre aparece
+    rfs = rfs.slice(0, 3);
     const cardsRf = rfs.map((r) => {
       const x = ctx.orcRef(f, r, ym), d = m.arr / x.ateHoje - 1;
       return `<div class="op-rf ${r === rf ? "sel" : ""}"><div class="op-rot">${esc(r)} – ${parcial ? "até " + dm(dataRef) : "mês"}</div>
         <div class="op-rf-v">${mi(x.ateHoje)}</div><div class="op-rf-d">${seta(d)} realizado vs orçado</div><div class="op-rf-t">Total: ${mi(x.total)}</div></div>`;
-    }).join("");
+    }).join("") + cardForecast();
+    function cardForecast() {
+      const fc = ctx.forecast ? ctx.forecast(sup, ym) : null;
+      if (!fc) return "";
+      const meta = temOrc ? o.total : null, d = meta ? fc.total / meta - 1 : null;
+      return `<div class="op-rf op-fc" title="Forecast do fechamento do mês: realizado até ${dm(dataRef)} + projeção dos ${fc.n - fc.du} dias úteis restantes (vencimento por carteira + curva de pagamento).">
+        <div class="op-rot">Forecast – mês</div><div class="op-rf-v">${mi(fc.total)}</div>
+        <div class="op-rf-d">${meta ? `${seta(d)} vs ${esc(rf)}` : "&nbsp;"}</div>
+        <div class="op-rf-t">Faixa: ${mi(fc.min)} a ${mi(fc.max)}</div></div>`;
+    }
 
     // semanas em "sanfona": a vigente e a anterior abertas por padrão; o clique abre/fecha (lembrado por diretoria e mês)
     const todasSem = M.semanas(f, temOrc ? rf : null, ym), sem = todasSem.filter((s) => s.dias.some((d) => !d.futuro));
@@ -126,7 +142,7 @@
             <div class="op-b"><div class="op-b-c"><span>Meta final do mês (${esc(rf)})</span><span>${miC(m.arr)} de ${miC(o.total)} · ${N1.format((m.arr / o.total) * 100)}%</span></div><div class="op-trilho clara"><i style="width:${Math.min(100, (m.arr / o.total) * 100)}%"></i></div></div>
           </div>` : ""}
         </section>
-        <div class="op-rfs">${cardsRf}</div>
+        <div class="op-rfs" style="grid-template-columns:repeat(${Math.max(1, (cardsRf.match(/class="op-rf /g) || []).length)}, minmax(0,1fr))">${cardsRf}</div>
         <div class="op-sec2"><b>Acompanhamento semanal e diário – ${esc(rf || "")} x realizado</b><small>${dicaSem}</small></div>
         <table class="op-tab">${linhasSem}</table>
         <div class="op-graf"><span class="op-delta-rot">Delta</span><canvas id="gOnePage" role="img" aria-label="Arrecadação diária: orçado e realizado"></canvas></div>

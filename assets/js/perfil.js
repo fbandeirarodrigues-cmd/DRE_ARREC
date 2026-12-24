@@ -1,0 +1,199 @@
+/*
+ * perfil.js
+ * Aba "Forecast e Perfil de Pagamento": meta × resultado do mês em andamento (com o forecast do fechamento),
+ * o perfil de pagamento por carteira, a virada de mês (contas vencidas pagas no mês seguinte),
+ * os clientes que "escorregam" o pagamento e, em sanfona, as premissas e a acurácia do forecast.
+ * Dados: forecast.js (planilha Arrecadação Diária) e o perfil lido dos "Acomp. de Arrecadação" dos 3 meses mais recentes.
+ */
+(function (raiz) {
+  "use strict";
+  const G = () => raiz.Graficos;
+  const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const MESES_L = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const ok = (v) => typeof v === "number" && isFinite(v);
+  const N0 = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }), N1 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+    N2 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const neg = (v, txt) => (v < 0 ? `<span class="vneg">${txt}</span>` : txt);
+  const mi = (v) => (ok(v) ? neg(v, `${v < 0 ? "−" : ""}R$ ${N2.format(Math.abs(v) / 1e6)} Mi`) : "—");
+  const mil = (v) => (ok(v) ? neg(v, `${v < 0 ? "−" : ""}R$ ${N0.format(Math.abs(v) / 1e3)} mil`) : "—");
+  const reais = (v) => (ok(v) ? neg(v, `${v < 0 ? "−" : ""}R$ ${N0.format(Math.abs(v))}`) : "—");
+  const pct = (v, d = 1) => (ok(v) ? neg(v, `${(d ? N1 : N0).format(v * 100)}%`) : "—");
+  const pctS = (v) => (ok(v) ? neg(v, `${v >= 0 ? "+" : "−"}${N1.format(Math.abs(v) * 100)}%`) : "—");
+  const dm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  const mesAbr = (ym) => `${MESES[+ym.slice(5, 7) - 1]}/${ym.slice(2, 4)}`;
+  const nomeCar = (c) => { const s = String(c || "").replace(/^\d+\.\s*/, "").trim(); return !s || s === "-" ? "Sem carteira" : s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); };
+  const semAcento = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+  const nomeSup = (s) => s.charAt(0) + s.slice(1).toLowerCase();
+
+  // histograma de atraso: posição i = atraso (i − 10) dias; 71 = antes de −10; 72 = depois de 60
+  function resumoAtraso(h) {
+    const tot = h.reduce((a, b) => a + b, 0);
+    if (!tot) return null;
+    const ate = (d) => { let s = h[71]; for (let i = 0; i <= Math.min(70, d + 10); i++) s += h[i]; return s / tot; };
+    const quantil = (q) => { let s = h[71]; if (s / tot >= q) return -11; for (let i = 0; i <= 70; i++) { s += h[i]; if (s / tot >= q) return i - 10; } return 61; };
+    return { tot, venc: ate(0), d5: ate(5), d30: ate(30), mediana: quantil(0.5), p80: quantil(0.8) };
+  }
+  const prazo = (d) => (d <= -11 ? "antes do venc." : d > 60 ? "mais de 60 dias" : d <= 0 ? "até o venc." : `${d} dia${d > 1 ? "s" : ""}`);
+
+  function render(el, ctx) {
+    const { sup, fc, meta, rfMeta, perfil, executivo } = ctx;
+    const P = perfil && perfil.porCarteira ? perfil : null;
+    const ym = ctx.ym, mesNome = `${MESES_L[+ym.slice(5, 7) - 1]}/${ym.slice(2, 4)}`;
+    const pills = ctx.sups.map((s) => `<button type="button" data-sup="${s}" class="${s === sup ? "ativo" : ""}">${nomeSup(s)}</button>`).join("");
+    let h = `<div class="pf-cab"><div><h2>Forecast e Perfil de Pagamento</h2>
+      <div class="dica">${fc ? `${esc(mesNome)} em andamento · dados até ${dm(fc.data)} (${fc.du}º de ${fc.n} dias úteis)` : `${esc(mesNome)} · sem mês em andamento para projetar`}</div></div>
+      <div class="pilulas pf-sup" role="group" aria-label="Diretoria">${pills}</div></div>`;
+
+    // ---------- 1. Meta × resultado ----------
+    if (fc) {
+      const gap = meta ? fc.total - meta : null, rest = fc.n - fc.du;
+      const precisa = meta && rest > 0 ? (meta - fc.realizado) / rest : null, projDia = rest > 0 ? fc.restante / rest : null;
+      h += `<section class="pf-bloco"><h3>Meta × resultado do mês</h3><div class="pf-tiles">
+        <div class="pf-tile"><span>Meta do mês (${esc(rfMeta || "sem RF")})</span><b>${meta ? mi(meta) : "—"}</b><small>RF3 = meta do ano</small></div>
+        <div class="pf-tile"><span>Realizado até ${dm(fc.data)}</span><b>${mi(fc.realizado)}</b><small>${meta ? `${pct(fc.realizado / meta)} da meta` : "&nbsp;"}</small></div>
+        <div class="pf-tile pf-fc"><span>Forecast do mês</span><b>${mi(fc.total)}</b><small>faixa ${mi(fc.min)} a ${mi(fc.max)}</small></div>
+        <div class="pf-tile ${gap == null ? "" : gap >= 0 ? "bom" : "ruim"}"><span>Resultado esperado vs meta</span><b>${gap == null ? "—" : mi(gap)}</b><small>${meta ? `${pctS(fc.total / meta - 1)} · ${pct(fc.total / meta)} da meta` : "&nbsp;"}</small></div>
+      </div>
+      ${precisa != null ? `<p class="pf-frase">Para bater a meta faltam <b>${mi(meta - fc.realizado)}</b> em ${rest} dias úteis: <b>${mi(precisa)}</b> por dia útil. O forecast projeta <b>${mi(projDia)}</b> por dia útil${precisa > projDia ? `, <span class="vneg">${mi(projDia - precisa)} por dia abaixo do necessário</span>` : ", acima do necessário"}.</p>` : ""}
+      <div class="pf-graf"><canvas id="pfGraf"></canvas></div>
+      <div class="dica">Acumulado do mês por dia útil · azul = realizado · cinza tracejado = forecast · verde = ${esc(rfMeta || "meta")}</div></section>`;
+    }
+
+    // ---------- 2. Perfil de pagamento por carteira ----------
+    const linhasCar = [];
+    if (P) {
+      let totSup = 0;
+      for (const [k, hh] of Object.entries(P.porCarteira)) if (k.startsWith(sup + "|")) totSup += hh.reduce((a, b) => a + b, 0);
+      for (const [k, hh] of Object.entries(P.porCarteira)) {
+        if (!k.startsWith(sup + "|")) continue;
+        const r = resumoAtraso(hh); if (!r || r.tot / totSup < 0.002) continue;
+        const car = k.slice(sup.length + 1), chaveFc = fc && fc.porCarteira ? Object.keys(fc.porCarteira).find((c) => semAcento(c) === semAcento(car)) : null, pc = chaveFc ? fc.porCarteira[chaveFc] : null;
+        linhasCar.push(Object.assign(r, { car, peso: r.tot / totSup, restante: pc ? pc.restante : null }));
+      }
+      linhasCar.sort((a, b) => b.peso - a.peso);
+    }
+    if (linhasCar.length) {
+      const lenta = linhasCar.filter((x) => x.peso >= 0.03).sort((a, b) => b.p80 - a.p80)[0], rapida = linhasCar.filter((x) => x.peso >= 0.03).sort((a, b) => a.p80 - b.p80)[0];
+      const barra = (x) => { const a = x.venc, b = x.d5 - x.venc, c = x.d30 - x.d5, d = 1 - x.d30;
+        return `<div class="pf-barra" title="até o vencimento ${pct(a)} · 1 a 5 dias ${pct(b)} · 6 a 30 dias ${pct(c)} · mais de 30 dias ${pct(d)}"><i class="b1" style="width:${a * 100}%"></i><i class="b2" style="width:${b * 100}%"></i><i class="b3" style="width:${c * 100}%"></i><i class="b4" style="width:${d * 100}%"></i></div>`; };
+      h += `<section class="pf-bloco"><h3>Perfil de pagamento por carteira</h3>
+        ${lenta && rapida && lenta !== rapida ? `<p class="pf-frase"><b>${esc(nomeCar(lenta.car))}</b> (${pct(lenta.peso, 0)} da arrecadação) paga ${pct(lenta.venc, 0)} até o vencimento e leva <b>${prazo(lenta.p80)}</b> para chegar a 80% do valor: é a carteira que mais empurra arrecadação para o mês seguinte. ${esc(nomeCar(rapida.car))} chega a 80% em ${prazo(rapida.p80)}.</p>` : ""}
+        <table class="pf-tab"><thead><tr><th>Carteira</th><th>Peso</th><th class="pf-col-barra">Quando paga (pelo valor)</th><th>Até o venc.</th><th>Até 5 dias</th><th>Até 30 dias</th><th>80% pago em</th>${fc ? "<th>Forecast restante</th>" : ""}</tr></thead><tbody>
+        ${linhasCar.map((x) => `<tr><td>${esc(nomeCar(x.car))}</td><td>${pct(x.peso)}</td><td class="pf-col-barra">${barra(x)}</td><td>${pct(x.venc, 0)}</td><td>${pct(x.d5, 0)}</td><td>${pct(x.d30, 0)}</td><td>${prazo(x.p80)}</td>${fc ? `<td>${x.restante != null ? mi(x.restante) : "—"}</td>` : ""}</tr>`).join("")}
+        </tbody></table>
+        <div class="pf-leg"><span><i class="b1"></i>até o vencimento</span><span><i class="b2"></i>1 a 5 dias</span><span><i class="b3"></i>6 a 30 dias</span><span><i class="b4"></i>mais de 30 dias</span>
+        <span class="dica">pagamentos com crédito em ${P.meses.map(mesAbr).join(", ")} · atraso = data do crédito − vencimento</span></div></section>`;
+    } else {
+      h += `<section class="pf-bloco"><h3>Perfil de pagamento por carteira</h3><p class="dica">${ctx.clientesMsg || "Conecte a pasta com os arquivos \"Acomp. de Arrecadação\" dos últimos meses para ver o perfil de pagamento."}</p></section>`;
+    }
+
+    // ---------- 3. Virada de mês e clientes que escorregam ----------
+    if (P && P.meses.length) {
+      const col = P.meses.map((m) => {
+        const V = P.virada[m] || {}, E = (P.escStats && P.escStats[m]) || {};
+        let noMes = 0, antes = 0, nE = 0, vE = 0;
+        for (const [k, v] of Object.entries(V)) if (k.startsWith(sup + "|")) { noMes += v[0]; antes += v[1]; }
+        for (const [k, v] of Object.entries(E)) if (k.startsWith(sup + "|")) { nE += v[0]; vE += v[1]; }
+        return { m, noMes, antes, nE, vE, tot: noMes + antes };
+      });
+      h += `<section class="pf-bloco"><h3>Virada de mês: o que se paga atrasado</h3>
+        <p class="pf-frase">Parte do que entra em cada mês é conta vencida em meses anteriores. Quando o cliente "escorrega" a conta para o mês seguinte e paga duas de uma vez, o mês em que ela venceu perde arrecadação e o mês seguinte ganha.</p>
+        <table class="pf-tab pf-virada"><thead><tr><th></th>${col.map((c) => `<th>${mesAbr(c.m)}</th>`).join("")}</tr></thead><tbody>
+        <tr><td>Arrecadado no mês (contas com vencimento)</td>${col.map((c) => `<td>${mi(c.tot)}</td>`).join("")}</tr>
+        <tr><td>… de contas vencidas em meses anteriores</td>${col.map((c) => `<td>${mi(c.antes)} <small>${c.tot ? pct(c.antes / c.tot) : ""}</small></td>`).join("")}</tr>
+        <tr><td>Clientes que pagaram 2 contas ou mais no mês</td>${col.map((c) => `<td>${N0.format(c.nE)}</td>`).join("")}</tr>
+        <tr><td>… valor atrasado pago junto com a conta do mês</td>${col.map((c) => `<td>${mi(c.vE)}</td>`).join("")}</tr>
+        </tbody></table></section>`;
+
+      const lista = (P.escorregam || []).filter((x) => x.s === sup);
+      if (lista.length) {
+        const top = lista.slice(0, 20), nM = P.meses.length;
+        h += `<section class="pf-bloco"><div class="pf-h3"><h3>Clientes que escorregam o pagamento</h3><button type="button" class="btn-op" id="pfExcel">⬇ Excel (${lista.length})</button></div>
+          <p class="dica">Pagaram no mesmo mês uma conta vencida em mês anterior e a conta do mês (R$ 1 mil ou mais atrasado). Ordem: meses em que repetiu, depois valor.</p>
+          <table class="pf-tab pf-esc"><thead><tr><th>Cliente</th><th>Carteira</th><th>Meses (de ${nM})</th><th>Atrasado pago junto</th><th>Contas atrasadas</th></tr></thead><tbody>
+          ${top.map((x) => { const e = executivo ? executivo(x.l) : null;
+            return `<tr><td><b>${esc(x.n || "—")}</b><small>${x.l}${e && e.txt ? " · 👤 " + esc(e.txt) : ""}</small></td><td>${esc(nomeCar(x.c))}</td>
+            <td><span class="pf-pontos">${P.meses.map((m) => `<i class="${x.meses.includes(m) ? "on" : ""}" title="${mesAbr(m)}"></i>`).join("")}</span> ${x.meses.length}</td><td>${reais(x.at)}</td><td>${N0.format(x.contas)}</td></tr>`; }).join("")}
+          </tbody></table></section>`;
+      }
+    }
+
+    // ---------- 4. Sanfonas: premissas, acurácia, histórico ----------
+    const ac = fc && fc.acuracia;
+    h += `<section class="pf-bloco pf-sanfonas">
+      <details><summary>Premissas do forecast</summary><ul class="pf-ul">
+        <li><b>Base:</b> planilha Arrecadação Diária (arrecadação e vencimento arrecadável por carteira e dia útil) desde 2024; os últimos 12 meses entram no ajuste.</li>
+        <li><b>1. Vencimento × % pago, por carteira:</b> a arrecadação de cada dia útil é explicada pelo que venceu de 0 a 22 dias úteis antes, com o % de pagamento e o prazo aprendidos de cada carteira. Nem tudo que vence é pago: o modelo aprende a adimplência de cada carteira.</li>
+        <li><b>2. Curva de participação:</b> quanto do mês costuma estar arrecadado até o dia útil de hoje (40% o mesmo mês do ano anterior, 60% a média dos 3 meses anteriores).</li>
+        <li><b>3. Combinação:</b> peso do vencimento de 75% até o 5º dia útil, 50% até o 10º e 35% depois (no fim do mês a curva fica mais confiável).</li>
+        <li><b>Vencimento atípico:</b> um dia com vencimento acima de 2× o percentil 98 da carteira é limitado (ex.: lançamentos que nunca são pagos).</li>
+        <li><b>Créditos já lançados</b> com data futura na planilha são o mínimo de cada dia.</li>
+        <li><b>Faixa:</b> 80% dos erros do modelo neste mesmo ponto do mês, nos últimos 12 meses.</li>
+        <li><b>Não entram:</b> repasse e desconto SAC (o forecast é da arrecadação comercial).</li></ul></details>
+      ${ac ? `<details><summary>Acurácia do forecast (últimos 12 meses, simulando cada dia útil)</summary>
+        <table class="pf-tab"><thead><tr><th>Ponto do mês</th><th>Erro médio</th><th>80% dos casos até</th><th>Viés</th></tr></thead><tbody>
+        ${ac.faixas.filter((f) => f.n).map((f) => `<tr class="${fc.du >= f.de && fc.du <= f.ate ? "pf-agora" : ""}"><td>${esc(f.rot)}${fc.du >= f.de && fc.du <= f.ate ? " (hoje)" : ""}</td><td>${pct(f.mae)}</td><td>${pct(f.p80)}</td><td>${pctS(f.vies)}</td></tr>`).join("")}
+        </tbody></table>
+        <table class="pf-tab pf-meses"><thead><tr><th>Mês</th><th>Realizado</th><th>Forecast no 5º DU</th><th>Erro</th><th>Forecast no 10º DU</th><th>Erro</th></tr></thead><tbody>
+        ${ac.meses.slice().reverse().map((m) => { const p5 = m.pts.find((p) => p.k === 5), p10 = m.pts.find((p) => p.k === 10);
+          return `<tr><td>${mesAbr(m.ym)}</td><td>${mi(m.total)}</td><td>${p5 ? mi(m.total * (1 + p5.e)) : "—"}</td><td>${p5 ? pctS(p5.e) : "—"}</td><td>${p10 ? mi(m.total * (1 + p10.e)) : "—"}</td><td>${p10 ? pctS(p10.e) : "—"}</td></tr>`; }).join("")}
+        </tbody></table>
+        <p class="dica">Erro = forecast ÷ realizado − 1. Para comparar: "realizado + RF restante" erra em média 5,2% (Leste) e 8,6% (Interior) no mesmo teste.</p></details>` : ""}
+      ${ctx.hist && ctx.hist.length ? `<details><summary>Histórico do forecast deste mês (${ctx.hist.length} dia${ctx.hist.length > 1 ? "s" : ""})</summary>
+        <table class="pf-tab"><thead><tr><th>Dados até</th><th>Forecast do mês</th>${meta ? `<th>vs ${esc(rfMeta)}</th>` : ""}</tr></thead><tbody>
+        ${ctx.hist.map(([d, v]) => `<tr><td>${dm(d)}</td><td>${mi(v)}</td>${meta ? `<td>${pctS(v / meta - 1)}</td>` : ""}</tr>`).join("")}</tbody></table>
+        <p class="dica">Gravado neste navegador a cada atualização. Quando o mês fechar, o erro de cada dia fica visível aqui.</p></details>` : ""}
+      <details><summary>Como ler o perfil de pagamento</summary><ul class="pf-ul">
+        <li>Fonte: arquivos "Acomp. de Arrecadação" dos 3 meses mais recentes (situações de pagamento válidas), cruzados com a Base_Mat para a diretoria e a carteira.</li>
+        <li>Atraso = data do crédito − vencimento da conta, pesado pelo valor pago.</li>
+        <li>"80% pago em": prazo em que a carteira chega a 80% do valor pago.</li>
+        <li>Virada de mês: valor pago no mês de contas com vencimento em meses anteriores.</li>
+        <li>Cliente que escorrega: no mesmo mês pagou conta vencida em mês anterior e a conta do mês.</li></ul></details>
+    </section>`;
+
+    el.innerHTML = `<div class="pf">${h}</div>`;
+    el.querySelectorAll(".pf-sup button").forEach((b) => b.addEventListener("click", () => ctx.aoMudar("sup", b.dataset.sup)));
+    const bx = el.querySelector("#pfExcel");
+    if (bx) bx.addEventListener("click", () => baixarEscorregam(P, sup, executivo));
+    if (fc) grafico(fc, ctx);
+  }
+
+  function grafico(fc, ctx) {
+    const g = G(); if (!g) return;
+    const dias = ctx.diasMes; // [{data, du, real, orc}] dos dias úteis do mês
+    const rot = [], real = [], prev = [], metaA = [];
+    let sr = 0, so = 0, sp = null;
+    const fcPor = {}; for (const d of fc.dias) if (d.data) fcPor[d.data] = d.v;
+    for (const d of dias) {
+      so += d.orc || 0;
+      rot.push(dm(d.data));
+      if (d.data <= fc.data) { sr += d.real || 0; real.push(sr / 1e6); prev.push(d.data === fc.data ? sr / 1e6 : null); sp = sr; }
+      else { real.push(null); sp = (sp == null ? sr : sp) + (fcPor[d.data] || 0); prev.push(sp / 1e6); }
+      metaA.push(ctx.meta ? so / 1e6 : null);
+    }
+    const fmt = (v) => N2.format(v);
+    const ds = [g.linha("Realizado", real, g.COR.real, { order: 1, pointRadius: 2 }), g.linha("Forecast", prev, "#9AA0B4", { order: 2, borderDash: [6, 4], pointRadius: 2, pointBorderColor: "#9AA0B4", pointBackgroundColor: "#FFFFFF" })];
+    if (ctx.meta) ds.push(g.linha(ctx.rfMeta, metaA, g.COR.orcBorda, { order: 3, pointRadius: 0, borderWidth: 2 }));
+    const ult = rot.length - 1;
+    g.desenhar("pfGraf", {
+      data: { labels: rot, datasets: ds },
+      plugins: [g.pluginRotulos(1, (i, v) => (i === ult ? fmt(v) : null), "#6B7186"), ctx.meta ? g.pluginRotulos(2, (i, v) => (i === ult ? fmt(v) : null), "#2E8F86") : { id: "nada" }],
+      options: { maintainAspectRatio: false, layout: { padding: { top: 14, right: 30 } }, interaction: { mode: "index", intersect: false },
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: R$ ${fmt(c.parsed.y)} Mi` } } },
+        scales: { y: { beginAtZero: true, title: { display: true, text: "R$ milhões (acumulado)" }, grid: { color: g.COR.grade }, border: { display: false } }, x: { grid: { display: false } } } },
+    });
+  }
+
+  function baixarEscorregam(P, sup, executivo) {
+    const X = raiz.XlsxGravar; if (!X || !P) return;
+    const lista = (P.escorregam || []).filter((x) => x.s === sup);
+    const colunas = [{ t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente", w: 44 }, { t: "Carteira", w: 15 }, { t: "Curva", w: 13 }, { t: "Executivo de contas", w: 34 },
+      { t: "Meses em que escorregou", w: 22 }, { t: "Qtd. de meses", w: 10, tipo: "inteiro" }, { t: "Atrasado pago junto (R$)", w: 18, tipo: "moeda" }, { t: "Contas atrasadas pagas", w: 12, tipo: "inteiro" }];
+    const linhas = lista.map((x) => { const e = executivo ? executivo(x.l) : null;
+      return [x.l, x.n, nomeCar(x.c), x.k || "", e ? e.longo || e.txt : "", x.meses.map(mesAbr).join(", "), x.meses.length, x.at, x.contas]; });
+    X.baixar(`Clientes_que_escorregam_${sup}_${P.meses.slice(-1)[0] || ""}.xlsx`, [{ nome: "Escorregam", colunas, linhas }]);
+  }
+
+  raiz.AbaForecast = { render, _resumoAtraso: resumoAtraso };
+})(typeof window !== "undefined" ? window : globalThis);
