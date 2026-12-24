@@ -11,6 +11,13 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.26.0 — 24/12/2026
+- One Page: com atualização parcial, "Realizado até dd/mm*" e uma frase na linha de fonte ("* dd/mm a dd/mm estimado pelo Acomp. de Arrecadação (Arrecadação Diária até dd/mm)"). Sai no PDF; continua em uma página A4.
+- Barra de atualização, item "Acomp. de Arrecadação":
+  - avisa "possível cópia (soma em dobro)" quando há dois arquivos do mesmo mês e da mesma região (R1, R4; sem sufixo conta como R1);
+  - mostra "estimativa × Diária: x,x% (n dias)": o painel guarda no navegador o valor que o Acomp estimou em cada dia de atualização parcial (90 dias) e compara quando a Diária chega com esses dias completos.
+- Tempo de carregamento medido (máquina de teste): 1ª leitura da Diária ~8 s e do Acomp + Base de matrículas ~8 s; reabertura com cache ~1 s cada. Sem mudança necessária.
+
 ## 3.25.0 — 24/12/2026
 - Atualização parcial da arrecadação pelo "Acomp. de Arrecadação": quando a Arrecadação Diária atrasa, os dias que ela ainda não tem completos vêm do Acomp (todas as situações de pagamento, Leste e Interior pela Base de matrículas; arquivos R1 e R4 do mesmo mês somados). A troca começa no 1º dia, entre os 10 anteriores ao fim da Diária, em que o Acomp passa a Diária em mais de 2% e R$ 20 mil. No teste com 01 a 22/12, o Acomp ficou 0,4% abaixo da Diária na Leste e 0,3% na Interior.
 - Repasse, Desconto SAC, notas pagas, perfil de pagamento e metas continuam só da Diária; o repasse fica no último dia completo dela.

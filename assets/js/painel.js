@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.25.0";
+  const VERSAO_PAINEL = "3.26.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -224,6 +224,36 @@
     $("#btnBaixar").hidden = !!window.__BASE_EMBUTIDA || typeof CompressionStream === "undefined";
   }
   // Modelo da arrecadação; o orçamento de arrecadação vem da planilha do RF quando ela estiver carregada.
+  // Histórico da estimativa: guarda neste navegador o valor que o Acomp estimou para cada dia em atualização parcial.
+  // Quando a Arrecadação Diária chega com esses dias completos, a barra mostra a diferença (estimativa ÷ Diária − 1).
+  const CHAVE_EST = "dre_arrec:estimativas";
+  const lerEst = () => { try { return JSON.parse(localStorage.getItem(CHAVE_EST) || "{}"); } catch (e) { return {}; } };
+  const somaDiaSup = (linhas, sup) => { const o = {}; for (const [k, v] of Object.entries(linhas || {})) { const p = k.split("|"); if (p[0] === sup) o[p[1]] = (o[p[1]] || 0) + v[0]; } return o; };
+  function registrarEstimativas(comp) {
+    if (!comp) return;
+    const hoje = isoLocal(new Date()), est = lerEst(), lim = isoLocal(new Date(Date.now() - 90 * 864e5));
+    for (const sup of ["LESTE", "INTERIOR"]) {
+      const pc = comp.info[sup]; if (!pc) continue;
+      const A = somaDiaSup(comp.base.ARREC.linhas, sup);
+      for (const [d, v] of Object.entries(A)) if (d >= pc.de && d <= hoje && v > 0) est[`${sup}|${d}`] = Math.round(v);
+    }
+    for (const k of Object.keys(est)) if (k.split("|")[1] < lim) delete est[k];
+    localStorage.setItem(CHAVE_EST, JSON.stringify(est));
+  }
+  // Estimativa × Diária nos dias que a Diária já tem completos (o último dia dela pode estar incompleto e fica de fora)
+  function conferirEstimativas(sup) {
+    if (!baseAtual) return null;
+    const est = lerEst(), D = somaDiaSup(baseAtual.ARREC.linhas, sup);
+    const grandes = Object.keys(D).filter((d) => D[d] >= 100000).sort(), ult = grandes[grandes.length - 1];
+    const pc = parcial && parcial[sup], ate = pc ? pc.de : ult;
+    let e = 0, r = 0, n = 0;
+    for (const [k, v] of Object.entries(est)) {
+      const [s, d] = k.split("|");
+      if (s !== sup || !(d < ate) || !(D[d] > 0)) continue;
+      e += v; r += D[d]; n++;
+    }
+    return n ? { pct: e / r - 1, dias: n } : null;
+  }
   // Atualização parcial: os dias que a Arrecadação Diária ainda não tem completos vêm do Acomp. de Arrecadação (bases por cliente).
   let parcial = null; // { LESTE: {de, diariaAte}, INTERIOR: {...}, arquivos: [...] } ou null
   function criarModelo() {
@@ -232,6 +262,7 @@
     try { comp = cli.res && window.Clientes.completarDiaria ? window.Clientes.completarDiaria(baseAtual, cli.res) : null; }
     catch (e) { console.warn("Atualização parcial pelo Acomp não aplicada:", e); }
     parcial = comp ? comp.info : null;
+    if (!E) try { registrarEstimativas(comp); } catch (e) { console.warn("Histórico da estimativa não gravado:", e); }
     const repasseAte = {};
     if (parcial) for (const s of ["LESTE", "INTERIOR"]) if (parcial[s] && parcial[s].diariaAte) repasseAte[s] = parcial[s].diariaAte;
     modelo = window.Modelo.criar(comp ? comp.base : baseAtual, { repasseAte, hoje: E && E.hoje ? E.hoje : isoLocal(new Date()),
@@ -323,10 +354,24 @@
       const mod = new Date(Math.max(...L.map((a) => a.modificado || 0)));
       const atraso = mod.getTime() ? modelo ? modelo.duEntre(isoLocal(mod), hojeIso) : (isoLocal(mod) === hojeIso ? 0 : 1) : null;
       const ruins = ((cli.res && cli.res.avisos) || []).filter((x) => g.re.test(semAcento(x)));
-      const estado = atraso == null || ruins.length ? "atencao" : atraso === 0 ? "ok" : atraso === 1 ? "atencao" : "velha";
+      // Acomp: dois arquivos do mesmo mês e da mesma região (R1, R4…) somam em dobro; quase sempre é cópia esquecida
+      let copias = [];
+      if (g.nome === "Acomp. de Arrecadação") {
+        const grupo = {};
+        for (const a of L) {
+          const n = a.nome.split("/").pop(), m = /(\d{2})\.(\d{2})\s*-\s*Acomp/i.exec(semAcento(n)); if (!m) continue;
+          const r = /\bR\s*(\d)\b[^/]*$/i.exec(n), k = `${m[1]}.${m[2]} R${r ? r[1] : "1"}`;
+          (grupo[k] = grupo[k] || []).push(n);
+        }
+        copias = Object.entries(grupo).filter(([, v]) => v.length > 1);
+      }
+      const cmp = g.nome === "Acomp. de Arrecadação" ? conferirEstimativas(F.sup) : null;
+      const estado = atraso == null || ruins.length || copias.length ? "atencao" : atraso === 0 ? "ok" : atraso === 1 ? "atencao" : "velha";
       itens.push({ nome: g.nome, freq: "diária", estado,
-        alerta: ruins.length ? `${ruins.length} arquivo(s) com problema` : atraso >= 2 ? `${atraso} dias úteis sem atualizar` : atraso === 1 ? "atualizar hoje" : "",
-        texto: `${L.length} arquivo${L.length > 1 ? "s" : ""} · ${!mod.getTime() ? "data desconhecida" : isoLocal(mod) === hojeIso ? "salvo hoje " + hora(mod) : "salvo em " + dia(mod)}`,
+        alerta: copias.length ? `possível cópia (soma em dobro): ${copias.map(([, v]) => v.join(" e ")).join("; ")}`
+          : ruins.length ? `${ruins.length} arquivo(s) com problema` : atraso >= 2 ? `${atraso} dias úteis sem atualizar` : atraso === 1 ? "atualizar hoje" : "",
+        texto: `${L.length} arquivo${L.length > 1 ? "s" : ""} · ${!mod.getTime() ? "data desconhecida" : isoLocal(mod) === hojeIso ? "salvo hoje " + hora(mod) : "salvo em " + dia(mod)}`
+          + (cmp ? ` · estimativa × Diária: ${(cmp.pct * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "always" })}% (${cmp.dias} dia${cmp.dias > 1 ? "s" : ""})` : ""),
         arq: L.slice().sort((a, b) => (b.modificado || 0) - (a.modificado || 0)).map((a) => `${a.nome}${a.modificado ? " (salvo em " + dia(new Date(a.modificado)) + ")" : ""}`),
         dica: `${g.dica}${ruins.length ? "\nCom problema: " + ruins.join("; ") : ""}` });
     }
@@ -980,7 +1025,7 @@
     const comOrc = rfsOp.filter((r) => orcRef(f, r, F.ym).total != null);
     const rfOp = rfsOp.includes(F.opRf) ? F.opRf : (comOrc.length ? comOrc : rfsOp).slice(-1)[0] || null;
     window.OnePage.render($("#abaOne"), {
-      modelo, f, ym: F.ym, rf: rfOp, orcRef, clientes: cli,
+      modelo, f, ym: F.ym, rf: rfOp, orcRef, clientes: cli, parcial,
       hoje: E && E.hoje ? E.hoje : isoLocal(new Date()),
       sups: modelo.diretorias(), meses: modelo.meses(F.sup).slice(-12).reverse(),
       baixarHtml: E ? null : (botao) => baixarIndependente({ soOnePage: true, botao }),

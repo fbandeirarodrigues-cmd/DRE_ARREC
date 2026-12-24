@@ -38,6 +38,8 @@
     const ref = temOrc ? o.ateHoje : null, dRef = temOrc ? m.arr / ref - 1 : null;
     const ymAnt = somaMes(ym, -1), mAnt = M.mensal(f, ymAnt), oAnt = ctx.orcRef(f, rf, ymAnt);
     const nomeSup = sup.charAt(0) + sup.slice(1).toLowerCase();
+    // atualização parcial pelo Acomp. de Arrecadação: "*" no realizado e uma frase na fonte (sai no PDF)
+    const pA = parcial && ctx.parcial && ctx.parcial[sup] ? ctx.parcial[sup] : null;
     const titulo = `${esc(nomeSup)}: <em>${parcial ? "Arrecadação diária" : "Fechamento do mês"}</em> – ${dm(dataRef)}/${dataRef.slice(2, 4)}`;
 
     // RFs do ano com orçamento no mês
@@ -101,6 +103,7 @@
     const fonte = [
       `Fonte: ${esc(M.meta.arquivo || "planilha de arrecadação")}${M.meta.modificado ? ` (salva em ${new Date(M.meta.modificado).toLocaleDateString("pt-BR")})` : ""}, corte ${dm(c.data)}/${c.data.slice(2, 4)}.`,
       parcial ? `Comparação: ${faixa}.` : "",
+      pA ? `* ${dm(pA.de)} a ${dm(c.data)} estimado pelo Acomp. de Arrecadação (Arrecadação Diária até ${pA.diariaAte ? dm(pA.diariaAte) : "—"}).` : "",
       C.res ? `Pagantes: Acomp. de Arrecadação de ${mesAbrev(ym)} (pagamentos quitados com crédito no mês). Inadimplentes: carteiras 1. Empresarial, 3. Público, 5. MCMV e 7. Privado, faturas das referências ${refsNp} vencidas até ${dm(somaDia(ctx.hoje, -1))} e ainda sem pagamento dessas referências no Acomp. de Arrecadação (débito em aberto hoje).` : "",
     ].filter(Boolean).join(" ");
 
@@ -116,7 +119,7 @@
         <header class="op-tit"><h1>${titulo}</h1></header>
         <div class="op-sec"><span>➤ Arrecadação</span><small>${MESES_L[+ymAnt.slice(5, 7) - 1]}/${ymAnt.slice(2, 4)}: ${mi(mAnt.arr)}${oAnt.total != null && temOrc ? ` (<span class="op-${mAnt.arr / oAnt.total - 1 >= 0 ? "pos" : "neg"}">${pctS(mAnt.arr / oAnt.total - 1)}</span> vs ${esc(rf)})` : ""}</small></div>
         <section class="op-hero">
-          <div class="op-hero-l"><div><div class="op-rot">Realizado ${parcial ? "até " + dm(dataRef) : "no mês"}</div><div class="op-hero-v">${mi(m.arr)}</div></div>${liquidaHero(m)}</div>
+          <div class="op-hero-l"><div><div class="op-rot">Realizado ${parcial ? "até " + dm(dataRef) + (pA ? "*" : "") : "no mês"}</div><div class="op-hero-v">${mi(m.arr)}</div></div>${liquidaHero(m)}</div>
           <div class="op-hero-r"><div class="op-hero-p">${seta(dRef)}</div>${temOrc ? `<div class="op-hero-n">vs ${esc(rf)} ${parcial ? "no período" : "no mês"}: ${mi(m.arr - ref)}<br>(meta ${mi(ref)})</div>` : `<div class="op-hero-n">Sem orçamento ${esc(rf || "")} neste mês</div>`}</div>
           ${temOrc ? `<div class="op-barras">
             ${parcial ? `<div class="op-b"><div class="op-b-c"><span>Parcial · 01 a ${dm(dataRef)} (${m.du} dias úteis)</span><span>${miC(m.arr)} de ${miC(ref)} · ${N1.format((m.arr / ref) * 100)}%</span></div><div class="op-trilho"><i style="width:${Math.min(100, (m.arr / ref) * 100)}%"></i></div></div>` : ""}
