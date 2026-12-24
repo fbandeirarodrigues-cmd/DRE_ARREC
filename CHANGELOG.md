@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.24.3 — 24/12/2026
+- Barra de atualização: exceção pontual para arquivo de correção (`CORRECOES_ARREC` em painel.js). Em 24/12 a planilha de arrecadação salva hoje com dados só até 23/12 é uma correção da base de ontem: fica "atualizar hoje" (laranja), e não verde. Vale só para esse arquivo (o painel guarda a hora em que ele foi salvo); uma versão salva depois volta a contar como atualizada. A exceção só vale nesse dia.
+
 ## 3.24.2 — 24/12/2026
 - Barra de atualização: novos itens mensais "Base de matrículas" e "Carteira Executiva". A Carteira fica em dia com os arquivos do mês corrente (o mês vem do nome, ex.: "GC Privado - Jan.27.xlsx"); com 1 mês de atraso fica em atenção, mais que isso desatualizada, e avisa se faltar um dos 3 arquivos. Mesma barra e mesma ordem nos painéis Anl_Pagantes e Anl_Condominos.
 

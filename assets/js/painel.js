@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.24.2";
+  const VERSAO_PAINEL = "3.24.3";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -253,6 +253,13 @@
     for (let d = new Date(a + "T12:00:00"); ; ) { d.setDate(d.getDate() + 1); const iso = isoLocal(d); if (iso > b) break; if (d.getDay() % 6) n++; }
     return n;
   }
+  /* Exceções pontuais da barra de atualização: no dia "dia", se a planilha de arrecadação tiver dados só até "dadosAte",
+     ela fica "atualizar hoje" mesmo salva no dia (arquivo de correção do dia anterior, não a base do dia).
+     Vale só para o arquivo de correção: o painel guarda neste navegador a hora em que ele foi salvo, e qualquer versão salva
+     depois volta a contar como atualizada. Vale só naquele dia. Pode apagar a entrada depois. */
+  const CORRECOES_ARREC = [
+    { dia: "2026-12-24", dadosAte: "2026-12-23", motivo: "correção da base de 23/12 (aguardando a base de hoje)" },
+  ];
   function checkBases() {
     const hoje = new Date(), hojeIso = isoLocal(hoje);
     const dia = (d) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
@@ -264,9 +271,15 @@
       const meta = modelo.meta || {}, c = modelo.corte(F.sup), mod = meta.modificado ? new Date(meta.modificado) : null;
       const atraso = mod ? modelo.duEntre(isoLocal(mod), hojeIso) : null;
       const internos = modelo.frescor(F.sup).slice(1).filter((x) => !x.ok).map((x) => `${x.nome} ${x.texto}`);
-      const estado = atraso == null ? "atencao" : atraso === 0 ? (internos.length ? "atencao" : "ok") : atraso === 1 ? "atencao" : "velha";
+      const corr = mod && CORRECOES_ARREC.find((x) => {
+        if (x.dia !== hojeIso || !c.data || c.data > x.dadosAte) return false;
+        const k = "dre_arrec:correcao:" + x.dia; let salvo = null;
+        try { salvo = localStorage.getItem(k); if (!salvo) { salvo = String(+mod); localStorage.setItem(k, salvo); } } catch (e) { salvo = String(+mod); }
+        return +salvo === +mod; // a correção é o 1º arquivo visto no dia; um arquivo salvo depois já é a base nova
+      });
+      const estado = corr && atraso === 0 ? "atencao" : atraso == null ? "atencao" : atraso === 0 ? (internos.length ? "atencao" : "ok") : atraso === 1 ? "atencao" : "velha";
       const salva = !mod ? "data de gravação desconhecida" : atraso === 0 ? `salva ${isoLocal(mod) === hojeIso ? "hoje" : "em " + dia(mod)} ${hora(mod)}` : `salva em ${dia(mod)}`;
-      const alerta = atraso >= 2 ? `${atraso} dias úteis sem atualizar` : atraso === 1 ? "atualizar hoje" : internos.length ? "incompleta: " + internos.join(", ") : "";
+      const alerta = atraso >= 2 ? `${atraso} dias úteis sem atualizar` : atraso === 1 ? "atualizar hoje" : corr ? corr.motivo : internos.length ? "incompleta: " + internos.join(", ") : "";
       itens.push({ nome: "Arrecadação", freq: "diária", estado, alerta, arq: [meta.arquivo || "nome do arquivo desconhecido"],
         texto: `dados até ${c.data.slice(8, 10)}/${c.data.slice(5, 7)} (${c.du}º DU) · ${salva}`,
         dica: `Atualização diária: a cada dia útil novo a planilha precisa ser salva de novo.\nTraz arrecadação diária, notas pagas, perfil de pagamento, vencimentos, descontos, orçamento RF da arrecadação e calendário de dias úteis.` });
