@@ -13,6 +13,7 @@
   const N0 = nf(0), N1 = nf(1), N2 = nf(2);
   const ok = (v) => v != null && isFinite(v);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const N1p = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const mi = (v) => (ok(v) ? `${v < 0 ? "-" : ""}R$ ${N2.format(Math.abs(v) / 1e6)} Mi` : "—");
   const miC = (v) => (ok(v) ? `${N2.format(v / 1e6)} Mi` : "—");
   const mil = (v) => (ok(v) ? `R$ ${N2.format(v / 1e3)} Mil` : "—");
@@ -63,7 +64,7 @@
       return `<div class="op-rf op-fc" title="Forecast do fechamento do mês: realizado até ${dm(dataRef)} + projeção dos ${fc.n - fc.du} dias úteis restantes (vencimento por carteira + curva de pagamento).">
         <div class="op-rot">Forecast – mês</div><div class="op-rf-v">${mi(fc.total)}</div>
         <div class="op-rf-d">${meta ? `${seta(d)} vs ${esc(rf)}` : "&nbsp;"}</div>
-        <div class="op-rf-t">Faixa: ${mi(fc.min)} a ${mi(fc.max)}</div></div>`;
+        <div class="op-rf-t" title="Acurácia = 100% − erro médio do forecast neste ponto do mês (últimos 12 meses). Faixa = onde o fechamento ficou em 8 de cada 10 meses.">Acurácia ${fc.mae != null ? N1p.format((1 - fc.mae) * 100) + "%" : "—"} · faixa ${N1p.format(fc.min / 1e6)} a ${N1p.format(fc.max / 1e6)} Mi</div></div>`;
     }
 
     // semanas em "sanfona": a vigente e a anterior abertas por padrão; o clique abre/fecha (lembrado por diretoria e mês)

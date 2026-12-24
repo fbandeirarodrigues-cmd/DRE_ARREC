@@ -52,12 +52,34 @@
       h += `<section class="pf-bloco"><h3>Meta × resultado do mês</h3><div class="pf-tiles">
         <div class="pf-tile"><span>Meta do mês (${esc(rfMeta || "sem RF")})</span><b>${meta ? mi(meta) : "—"}</b><small>RF3 = meta do ano</small></div>
         <div class="pf-tile"><span>Realizado até ${dm(fc.data)}</span><b>${mi(fc.realizado)}</b><small>${meta ? `${pct(fc.realizado / meta)} da meta` : "&nbsp;"}</small></div>
-        <div class="pf-tile pf-fc"><span>Forecast do mês</span><b>${mi(fc.total)}</b><small>faixa ${mi(fc.min)} a ${mi(fc.max)}</small></div>
+        <div class="pf-tile pf-fc"><span>Forecast do mês</span><b>${mi(fc.total)}</b><small>acurácia ${ok(fc.mae) ? pct(1 - fc.mae) : "—"} · faixa ${mi(fc.min)} a ${mi(fc.max)}</small></div>
         <div class="pf-tile ${gap == null ? "" : gap >= 0 ? "bom" : "ruim"}"><span>Resultado esperado vs meta</span><b>${gap == null ? "—" : mi(gap)}</b><small>${meta ? `${pctS(fc.total / meta - 1)} · ${pct(fc.total / meta)} da meta` : "&nbsp;"}</small></div>
       </div>
       ${precisa != null ? `<p class="pf-frase">Para bater a meta faltam <b>${mi(meta - fc.realizado)}</b> em ${rest} dias úteis: <b>${mi(precisa)}</b> por dia útil. O forecast projeta <b>${mi(projDia)}</b> por dia útil${precisa > projDia ? `, <span class="vneg">${mi(projDia - precisa)} por dia abaixo do necessário</span>` : ", acima do necessário"}.</p>` : ""}
       <div class="pf-graf"><canvas id="pfGraf"></canvas></div>
       <div class="dica">Acumulado do mês por dia útil · azul = realizado · cinza tracejado = forecast · verde = ${esc(rfMeta || "meta")}</div></section>`;
+    }
+
+    // ---------- 1b. Lista para fechar a meta ----------
+    const FE = ctx.fechar, listaF = FE && FE.lista ? (FE.lista[sup] || []) : [];
+    let selF = [];
+    if (fc && meta && FE) {
+      const gap = meta - fc.total;
+      let ac = 0;
+      for (const x of listaF) { if (selF.length >= 30 || (gap > 0 && ac >= gap)) break; selF.push(x); ac += x.saldo; }
+      if (gap <= 0) selF = listaF.slice(0, 15);
+      const cob = gap > 0 ? ac / gap : null;
+      const nM = (FE.mesesPg || []).length;
+      h += `<section class="pf-bloco pf-fechar"><div class="pf-h3"><h3>${gap > 0 ? "Para fechar a meta: clientes para negociar" : "Reforço: clientes para negociar"}</h3>${listaF.length ? `<button type="button" class="btn-op" id="pfFecharXls">⬇ Excel (${listaF.length})</button>` : ""}</div>
+        ${!FE.temMes ? `<p class="dica">Falta o "Acomp. de Arrecadação" do mês para saber quem ainda não pagou.</p>` : !listaF.length ? `<p class="dica">Nenhum cliente nos critérios${ctx.sdcData ? ` (Saldo de contas de ${esc(ctx.sdcData)})` : ""}.</p>` : `
+        <p class="pf-frase">${gap > 0 ? `O forecast fica <b class="vneg">${mi(-gap)}</b> abaixo do ${esc(rfMeta)}. Os <b>${selF.length}</b> clientes abaixo têm <b>${mi(ac)}</b> vencidos, <b>${pct(cob, 0)} do gap</b>.` : `O forecast já cobre o ${esc(rfMeta)}. Estes clientes ampliam a margem.`}
+        Critério: não pagaram em ${mesAbr(FE.mes)}, pagaram em pelo menos 1 dos ${nM} meses anteriores, têm de 1 a 3 contas vencidas por ligação e R$ 3 mil ou mais (faturão entra inteiro, com todas as ligações nessa condição).</p>
+        <table class="pf-tab pf-esc"><thead><tr><th>#</th><th>Cliente</th><th>Carteira</th><th>Pagou em</th><th>Contas vencidas</th><th>Saldo vencido${ctx.sdcData ? ` <small>${esc(ctx.sdcData)}</small>` : ""}</th>${gap > 0 ? "<th>% do gap (acum.)</th>" : ""}</tr></thead><tbody>
+        ${(() => { let s = 0; return selF.map((x, i) => { s += x.saldo; const e = !x.fat && executivo ? executivo(x.l) : null;
+          return `<tr><td>${i + 1}</td><td><b>${esc(x.fat ? "Faturão " + x.fat : x.n || "Ligação " + x.l)}</b>${x.jur ? ' <span class="pf-tag">jurídico</span>' : ""}<small>${x.fat ? `${x.ligs} ligações` : x.l}${e && e.txt ? " · 👤 " + esc(e.txt) : ""}</small></td>
+          <td>${esc(nomeCar(x.c))}</td><td><span class="pf-pontos">${(FE.mesesPg || []).map((m) => `<i class="${x.meses.includes(m) ? "ok" : ""}" title="${mesAbr(m)}"></i>`).join("")}</span></td>
+          <td>${N0.format(x.contas)}</td><td><span class="vneg">${reais(x.saldo)}</span></td>${gap > 0 ? `<td>${pct(s / gap, 0)}</td>` : ""}</tr>`; }).join(""); })()}
+        </tbody></table><p class="dica">Pontos: meses anteriores em que o cliente pagou (verde = pagou). Valores do Saldo de contas vencido, com multa e juros.</p>`}</section>`;
     }
 
     // ---------- 2. Perfil de pagamento por carteira ----------
@@ -156,6 +178,8 @@
     el.querySelectorAll(".pf-sup button").forEach((b) => b.addEventListener("click", () => ctx.aoMudar("sup", b.dataset.sup)));
     const bx = el.querySelector("#pfExcel");
     if (bx) bx.addEventListener("click", () => baixarEscorregam(P, sup, executivo));
+    const bf = el.querySelector("#pfFecharXls");
+    if (bf) bf.addEventListener("click", () => baixarFechar(FE, sup, executivo, ctx.sdcData));
     if (fc) grafico(fc, ctx);
   }
 
@@ -193,6 +217,18 @@
     const linhas = lista.map((x) => { const e = executivo ? executivo(x.l) : null;
       return [x.l, x.n, nomeCar(x.c), x.k || "", e ? e.longo || e.txt : "", x.meses.map(mesAbr).join(", "), x.meses.length, x.at, x.contas]; });
     X.baixar(`Clientes_que_escorregam_${sup}_${P.meses.slice(-1)[0] || ""}.xlsx`, [{ nome: "Escorregam", colunas, linhas }]);
+  }
+
+  function baixarFechar(FE, sup, executivo, sdcData) {
+    const X = raiz.XlsxGravar; if (!X || !FE) return;
+    const lista = FE.lista[sup] || [], ms = FE.mesesPg || [];
+    const colunas = [{ t: "#", w: 5, tipo: "inteiro" }, { t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente / Faturão", w: 46 }, { t: "Ligações", w: 9, tipo: "inteiro" }, { t: "Carteira", w: 15 }, { t: "Curva", w: 13 },
+      { t: "Executivo de contas", w: 34 }, { t: "Jurídico", w: 9 }].concat(ms.map((m) => ({ t: `Pagou em ${mesAbr(m)}`, w: 11 })),
+      [{ t: "Contas vencidas", w: 10, tipo: "inteiro" }, { t: `Saldo vencido${sdcData ? " em " + sdcData : ""}`, w: 18, tipo: "moeda" }]);
+    const linhas = lista.map((x, i) => { const e = !x.fat && executivo ? executivo(x.l) : null;
+      return [i + 1, x.fat ? null : x.l, x.fat ? "Faturão " + x.fat : x.n, x.ligs, nomeCar(x.c), x.k || "", e ? e.longo || e.txt : "", x.jur ? "sim" : ""]
+        .concat(ms.map((m) => (x.meses.includes(m) ? "sim" : "não")), [x.contas, x.saldo]); });
+    X.baixar(`Fechar_meta_${sup}_${FE.mes}.xlsx`, [{ nome: "Fechar a meta", colunas, linhas }]);
   }
 
   raiz.AbaForecast = { render, _resumoAtraso: resumoAtraso };

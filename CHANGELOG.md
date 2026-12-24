@@ -16,6 +16,8 @@ ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia 
 - One Page: cards de orçamento passam a ser o RF3 vigente (meta), o ajuste mais recente e o RF3 anterior; o 4º card é o Forecast do mês, com a faixa de erro.
 - Arrecadação: linha cinza tracejada com o forecast dos dias em aberto, forecast do mês no card do RF e marca do forecast na barra da meta.
 - Nova aba "Forecast e Perfil de Pagamento": meta × resultado, perfil de pagamento por carteira, virada de mês, clientes que escorregam o pagamento (Excel) e, em sanfona, premissas, acurácia e histórico do forecast.
+- Aba Forecast: lista "Para fechar a meta" com clientes que não pagaram no mês, pagaram em pelo menos 1 dos 3 meses anteriores e têm de 1 a 3 contas vencidas de R$ 3 mil ou mais no Saldo de contas (faturão entra inteiro), até cobrir o gap entre o forecast e o RF3; Excel com a lista completa.
+- Acurácia do forecast (100% − erro médio neste ponto do mês) no card do One Page, no card do RF e na aba Forecast.
 - Os arquivos "Acomp. de Arrecadação" dos 3 meses mais recentes passam a guardar o perfil de pagamento (atraso por carteira e contas atrasadas pagas no mês); os que já estavam lidos são relidos uma vez.
 
 ## 3.26.0 — 24/12/2026

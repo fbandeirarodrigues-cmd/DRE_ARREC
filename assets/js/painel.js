@@ -797,7 +797,7 @@
         <div class="val">${temOrc ? moeda(orc.total) : "—"}</div>
         <div class="det">${temOrc ? (m.parcial ? `Até a data: <b>${moeda(orc.ateHoje)}</b>` : "Orçamento do mês") : semOrc}</div>
         ${temOrc ? `<div class="kpi-sub"><span>Atingimento</span><b>${pct(at)}</b><small>${m.parcial ? `mês inteiro: ${pct(m.arr / orc.total)}` : "realizado ÷ orçamento"}</small></div>` : ""}
-        ${fc ? `<div class="kpi-fc" title="Forecast do fechamento do mês (vencimento por carteira + curva de pagamento). Faixa: 80% dos erros neste ponto do mês, nos últimos 12 meses.">Forecast do mês: <b>${moeda(fc.total)}</b>${temOrc ? ` · <span class="${fc.total >= orc.total ? "" : "vneg"}">${pct(fc.total / orc.total)} do ${F.rf}</span>` : ""}</div>` : ""}</div>`,
+        ${fc ? `<div class="kpi-fc" title="Forecast do fechamento do mês (vencimento por carteira + curva de pagamento). Acurácia = 100% − erro médio neste ponto do mês nos últimos 12 meses.">Forecast do mês: <b>${moeda(fc.total)}</b>${fc.mae != null ? ` <small>(acurácia ${pct(1 - fc.mae)})</small>` : ""}${temOrc ? ` · <span class="${fc.total >= orc.total ? "" : "vneg"}">${pct(fc.total / orc.total)} do ${F.rf}</span>` : ""}</div>` : ""}</div>`,
       // 4. faturas pagas
       kpi("Faturas pagas", inteiro(m.fat), varios(m.fat, ant.comp.fat, yoy.comp.fat)),
       // 5. economias (principal) e clientes pagantes embaixo
@@ -1116,6 +1116,7 @@
     window.AbaForecast.render($("#abaFc"), {
       sup, sups: modelo.diretorias(), ym, fc, meta, rfMeta, diasMes, hist,
       perfil: res && res.perfil && res.perfil.meses && res.perfil.meses.length ? res.perfil : null,
+      fechar: res && res.fechar ? res.fechar : null, sdcData: res && res.arquivos && res.arquivos.sdc ? res.arquivos.sdc.data : null,
       clientesMsg: cli.estado === "lendo" ? "Lendo os arquivos \"Acomp. de Arrecadação\"…" : cli.estado === "erro" ? "Não foi possível ler os arquivos \"Acomp. de Arrecadação\"." : null,
       executivo: res && window.Clientes.executivo ? (l) => window.Clientes.executivo(res, l) : null,
       aoMudar: (k, v) => { if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; } mudou(); },

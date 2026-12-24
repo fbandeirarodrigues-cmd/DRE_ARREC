@@ -845,3 +845,6 @@ body.so-aba #abas, body.so-aba #btnImprimir { display:none; } /* fica s√≥ o bot√
 .pf-agora td { font-weight:700; }
 @media (max-width: 760px) { .pf-tiles { grid-template-columns:repeat(2, minmax(0,1fr)); } .aba-fc { padding:10px; } .pf-col-barra { display:none; } .pf-bloco { overflow-x:auto; } }
 @media print { .aba-fc { padding:0; } .pf-sanfonas details { display:none; } .pf-bloco { break-inside:avoid; } #pfExcel { display:none; } }
+.pf-pontos i.ok { background:#17A398; }
+.pf-tag { display:inline-block; font-size:10px; font-weight:700; color:#6B3A00; background:#FFF4E5; border:1px solid #FFB766; border-radius:999px; padding:0 6px; margin-left:4px; }
+.pf-fechar { border-left:5px solid var(--turquesa); }

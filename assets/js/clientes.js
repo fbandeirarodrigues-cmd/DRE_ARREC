@@ -348,7 +348,7 @@
   // ---------------- Arrecadação por cliente (um mês) ----------------
   // dia: "SUP|aaaa-mm-dd|carteira|curva|bloco" -> [valor, faturas, clientes, economias], de TODOS os pagamentos com valor
   // (qualquer situação: quitada, duplicado, conta cancelada…), como a aba ARREC da Arrecadação Diária (diferença ~0,4%).
-  async function lerArrecadacao(blob, h, mes, busca, aoBytes, bloco) {
+  async function lerArrecadacao(blob, h, mes, busca, aoBytes, bloco, comPagos) {
     const c = h.cab, ix = (n) => c.indexOf(n);
     const iL = ix("nligacao"), iMes = ix("mes"), iAno = ix("ano"), iDc = ix("datacredito"), iVa = ix("valautenticado"), iCli = ix("cliente"), iS = ix("situacaopagto"),
       iZ = ix("zonalocalidade"), iU = ix("utilizacaosubcateg"), iVe = ix("vencimento");
@@ -401,7 +401,13 @@
       top[s] = top[s].sort((a, b) => b.v - a.v).slice(0, TOP_GUARDA).map((o) => { const x = busca(o.l); const e = extra.get(o.l) || ["", ""]; return { l: o.l, n: nomes.get(o.l) || "", c: x.c, k: x.k, e: x.e, z: e[0], u: e[1], v: Math.round(o.v * 100) / 100, q: qtd.get(o.l) }; });
     }
     for (const a of Object.values(dia)) a[0] = Math.round(a[0] * 100) / 100;
-    if (!bloco) return { mes, top, pg, dc, dia };
+    // quem pagou no mês (lista de ligações em diferenças, leve no cache) e o nome de quem pagou R$ 200 ou mais
+    let pagos = null, nm = null;
+    if (comPagos) {
+      const ls = [...soma.keys()].sort((a, b) => a - b); pagos = ls.map((l, i) => (i ? l - ls[i - 1] : l));
+      nm = {}; for (const [l, v] of soma) if (v >= 200 && nomes.get(l)) nm[l] = nomes.get(l).slice(0, 48);
+    }
+    if (!bloco) return { mes, top, pg, dc, dia, pagos, nm };
     // "escorregou": no mesmo mês pagou conta vencida em mês anterior E a conta do mês (pagou duas)
     const escStats = {}, escorrega = [];
     for (const [l, s] of esc) {
@@ -410,7 +416,7 @@
       e[0]++; e[1] += s[0];
       if (s[0] >= 1000) escorrega.push([l, Math.round(s[0] * 100) / 100, s[1], Math.round(s[2] * 100) / 100, nomes.get(l) || ""]);
     }
-    return { mes, top, pg, dc, dia, perf, virada, escStats, escorrega };
+    return { mes, top, pg, dc, dia, perf, virada, escStats, escorrega, pagos, nm };
   }
 
   // ---------------- Fatura de ciclo (uma referência, um arquivo) ----------------
@@ -541,14 +547,17 @@
     // totais diários (atualização parcial da Diária) só do mês vigente e do anterior: os meses antigos seguem no cache como estão
     const agora = new Date(), mesVig = `${agora.getFullYear()}-${p2(agora.getMonth() + 1)}`, mesAntVig = mesAnt(mesVig), mesAnt2Vig = mesAnt(mesAntVig);
     const perfil = {}, virada = {}, escStats = {}, escL = new Map(), perfilMeses = [];
+    // lista para fechar a meta: quem pagou em cada um dos 4 meses mais recentes (o vigente e os 3 anteriores)
+    const mesAnt3Vig = mesAnt(mesAnt2Vig), pagouMes = {}, nomeLig = {};
     for (const a of id.arr) {
       const k = `arr|${assinatura(a.it)}|${kMat}`;
       manter.add(k);
-      const comDia = a.mes === mesVig || a.mes === mesAntVig || a.mes === mesAnt2Vig;
+      const comDia = a.mes === mesVig || a.mes === mesAntVig || a.mes === mesAnt2Vig, comPagos = comDia || a.mes === mesAnt3Vig;
       let r = await ler(k);
       if (r && comDia && (!r.dia || !r.perf)) r = null; // lido antes desta versão: relê só este arquivo (totais diários e perfil)
+      if (r && comPagos && !r.pagos) r = null; // idem: quem pagou no mês (lista para fechar a meta)
       if (!r) {
-        try { r = await lerArrecadacao(await a.it.abrir(), a.h, a.mes, busca, avanca(`Lendo a arrecadação por cliente de ${a.mes.slice(5)}/${a.mes.slice(0, 4)}...`, a.it.tamanho), comDia ? blocoDe(a.it.nome) : null); await gravar(k, r); }
+        try { r = await lerArrecadacao(await a.it.abrir(), a.h, a.mes, busca, avanca(`Lendo a arrecadação por cliente de ${a.mes.slice(5)}/${a.mes.slice(0, 4)}...`, a.it.tamanho), comDia ? blocoDe(a.it.nome) : null, comPagos); await gravar(k, r); }
         catch (e) { avisos.push(`${nomeArq(a.it.nome)}: ${e.message || e}`); feito += a.it.tamanho || 1; continue; }
       }
       feito += a.it.tamanho || 1;
@@ -569,6 +578,11 @@
           if (!o.meses.includes(r.mes)) o.meses.push(r.mes);
           o.at += at; o.contas += n; if (!o.n) o.n = nome; escL.set(l, o);
         }
+      }
+      if (comPagos && r.pagos) {
+        const S = pagouMes[r.mes] || (pagouMes[r.mes] = new Set()); let l = 0;
+        for (const d of r.pagos) { l += d; S.add(l); }
+        for (const [x, n] of Object.entries(r.nm || {})) if (!nomeLig[x]) nomeLig[x] = n;
       }
       if (comDia) for (const [kd, v] of Object.entries(r.dia || {})) { const s = dia[kd] || (dia[kd] = [0, 0, 0, 0]); for (let i = 0; i < 4; i++) s[i] += v[i]; }
     }
@@ -609,6 +623,35 @@
     const escorregam = [...escL.values()].map((o) => { const x = busca(o.l) || {}; return Object.assign(o, { s: x.s, c: x.c, k: x.k, at: Math.round(o.at * 100) / 100 }); })
       .sort((a, b) => b.meses.length - a.meses.length || b.at - a.at).slice(0, 300);
     escorregam.forEach((o) => poe(o.l));
+    // Lista para fechar a meta: não pagou no mês vigente, pagou em pelo menos 1 dos 3 meses anteriores e tem saldo vencido.
+    // Cada ligação com 1 a 3 contas vencidas; saldo de R$ 3 mil ou mais por linha. Faturão (Pública): entra inteiro, somando
+    // o saldo de todas as ligações dele nessa condição. Guarda até 150 por diretoria (a tela mostra o que cobre o gap).
+    const fechar = { LESTE: [], INTERIOR: [] };
+    const ant3 = [mesAnt3Vig, mesAnt2Vig, mesAntVig];
+    if (saldo && pagouMes[mesVig]) {
+      const grupos = new Map();
+      for (const [l, s, q] of saldo) {
+        if (pagouMes[mesVig].has(l) || !(q >= 1 && q <= 3)) continue; // dívida recente: 1 a 3 contas vencidas (vale para cada ligação do faturão)
+        const x = busca(l); if (!x || !fechar[x.s]) continue;
+        const fat = carteira[l] && carteira[l][2] ? carteira[l][2] : "";
+        const chave = fat ? `F|${x.s}|${fat}` : `L|${l}`;
+        const g = grupos.get(chave) || { s: x.s, fat, l, c: x.c, k: x.k, saldo: 0, contas: 0, ligs: 0, meses: new Set(), jur: false };
+        g.saldo += s; g.contas += q; g.ligs++;
+        ant3.forEach((m) => { if (pagouMes[m] && pagouMes[m].has(l)) g.meses.add(m); });
+        if (/projuris/i.test(x.c) || (carteira[l] && carteira[l][1])) g.jur = true;
+        grupos.set(chave, g);
+      }
+      for (const g of grupos.values()) {
+        if (!g.meses.size || g.saldo < 3000) continue;
+        const o = { l: g.l, fat: g.fat, n: g.fat || nomeLig[g.l] || (cand[g.l] && cand[g.l].n) || "", c: g.c, k: g.k, saldo: Math.round(g.saldo * 100) / 100,
+          contas: g.contas, ligs: g.ligs, meses: ant3.filter((m) => g.meses.has(m)), jur: g.jur };
+        fechar[g.s].push(o);
+      }
+      for (const s of Object.keys(fechar)) {
+        fechar[s] = fechar[s].sort((a, b) => b.saldo - a.saldo).slice(0, 150); // ranking pelo valor vencido
+        fechar[s].forEach((o) => { if (!o.fat) poe(o.l); });
+      }
+    }
     for (const s of Object.keys(top)) for (const L of Object.values(top[s])) (L || []).forEach((x) => poe(x.l));
     limparExceto(manter);
     prog("Pronto", 1);
@@ -623,6 +666,7 @@
       },
       top, cand, avisos, mesesArr, ex, dia,
       perfil: { meses: perfilMeses.sort(), porCarteira: perfil, virada, escStats, escorregam },
+      fechar: { lista: fechar, mesesPg: ant3.filter((m) => pagouMes[m]), mes: mesVig, temMes: !!pagouMes[mesVig] },
     };
   }
 
