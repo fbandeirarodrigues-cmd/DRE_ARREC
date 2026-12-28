@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.29.7";
+  const VERSAO_PAINEL = "3.29.8";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -364,7 +364,8 @@
     if (modelo) {
       const meta = modelo.meta || {}, c = modelo.corte(F.sup), mod = meta.modificado ? new Date(meta.modificado) : null;
       const atraso = mod ? modelo.duEntre(isoLocal(mod), hojeIso) : null;
-      const internos = modelo.frescor(F.sup).slice(1).filter((x) => !x.ok).map((x) => `${x.nome} ${x.texto}`);
+      // abas que só alimentam o Fechamento só avisam quando o mês já fechou na planilha (hora de gerar o fechamento)
+      const internos = modelo.frescor(F.sup).slice(1).filter((x) => !x.ok && (!x.soFechamento || !c.parcial)).map((x) => `${x.nome} ${x.texto}${x.soFechamento ? " (usada no Fechamento)" : ""}`);
       const corr = mod && CORRECOES_ARREC.find((x) => {
         if (x.dia !== hojeIso || !c.data || c.data > x.dadosAte) return false;
         const k = "dre_arrec:correcao:" + x.dia; let salvo = null;

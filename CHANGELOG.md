@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.29.8 — 28/12/2026
+- Barra de atualização: o aviso de abas incompletas que só alimentam o Fechamento (Notas pagas e Cluster_Pag, agora chamada "Cluster de pagamento") só aparece quando o mês já fechou na planilha, que é quando o Fechamento é gerado.
+
 ## 3.29.7 — 28/12/2026
 - Feriados bancários saem dos dias úteis (semanas do One Page e da Arrecadação, gráficos diários e contagem de dias úteis fora do calendário da planilha): nacionais fixos, Carnaval, Sexta-feira Santa, Corpus Christi e São Jorge (RJ). Ex.: 25/12 não aparece mais.
 

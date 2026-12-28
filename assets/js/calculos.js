@@ -139,9 +139,10 @@
       const c = corte(sup), mes = MESES[+c.ym.slice(5, 7) - 1].toLowerCase();
       const temMes = (L) => L.some((r) => r.sup === sup && r.ym === c.ym);
       const itens = [{ nome: "Arrecadação diária", texto: `até ${c.data.slice(8, 10)}/${c.data.slice(5, 7)} (${c.du}º DU)`, ok: true }];
-      for (const [nome, L] of [["Notas pagas", NOTA], ["Perfil de pagamento", CLUSTER]]) {
+      // Notas pagas e Cluster_Pag (antecipado / dentro do mês / recuperação) só entram no Fechamento: soFechamento
+      for (const [nome, L] of [["Notas pagas", NOTA], ["Cluster de pagamento", CLUSTER]]) {
         const du = ultimoDU(L, sup, c.ym);
-        itens.push({ nome, texto: du ? `até ${du}º DU de ${mes}` : `sem ${mes}`, ok: du >= c.du });
+        itens.push({ nome, texto: du ? `até ${du}º DU de ${mes}` : `sem ${mes}`, ok: du >= c.du, soFechamento: true });
       }
       itens.push({ nome: "Vencimentos", texto: temMes(VENC) ? mes : `sem ${mes}`, ok: temMes(VENC) });
       itens.push({ nome: "Descontos SAC", texto: temMes(DESC) ? mes : `sem ${mes}`, ok: temMes(DESC) });
