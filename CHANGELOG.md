@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.29.5 — 28/12/2026
+- Perfil de pagamento por carteira: cada cor da barra tem o próprio balão (faixa de atraso, % do valor e média por mês), que só aparece com o mouse sobre ela.
+- Clique na carteira abre o detalhe: paga em dia, metade paga em, atraso típico e quanto ainda entra no mês (com a média da superintendência), curva do valor pago dia a dia em relação ao vencimento e tabela por faixa de atraso.
+
 ## 3.29.4 — 28/12/2026
 - Aba Forecast, "Perfil de pagamento por carteira" mais enxuto: barra + "Paga em dia" + "Atraso típico" (dias até 80% do valor) + "Ainda entra em <mês>"; saem as colunas "Até 5 dias" e "Até 30 dias" (os % ficam na dica da barra).
 - A frase do quadro destaca a carteira de maior peso, as que pagam rápido e a mais lenta (calculada a cada atualização); "Sem carteira" vai para a nota.

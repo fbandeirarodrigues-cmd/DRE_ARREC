@@ -161,13 +161,15 @@
         if (!k.startsWith(sup + "|")) continue;
         const r = resumoAtraso(hh); if (!r || r.tot / totSup < 0.002) continue;
         const car = k.slice(sup.length + 1), chaveFc = fc && fc.porCarteira ? Object.keys(fc.porCarteira).find((c) => semAcento(c) === semAcento(car)) : null, pc = chaveFc ? fc.porCarteira[chaveFc] : null;
-        linhasCar.push(Object.assign(r, { car, peso: r.tot / totSup, restante: pc ? pc.restante : null }));
+        linhasCar.push(Object.assign(r, { car, h: hh, peso: r.tot / totSup, restante: pc ? pc.restante : null }));
       }
       linhasCar.sort((a, b) => b.peso - a.peso);
     }
     if (linhasCar.length) {
-      const barra = (x) => { const a = x.venc, b = x.d5 - x.venc, c = x.d30 - x.d5, d = 1 - x.d30;
-        return `<div class="pf-barra" title="até o vencimento ${pct(a)} · 1 a 5 dias ${pct(b)} · 6 a 30 dias ${pct(c)} · mais de 30 dias ${pct(d)}"><i class="b1" style="width:${a * 100}%"></i><i class="b2" style="width:${b * 100}%"></i><i class="b3" style="width:${c * 100}%"></i><i class="b4" style="width:${d * 100}%"></i></div>`; };
+      // barra: cada cor tem o próprio balão (data-*), mostrado pelo .pf-tip ao passar o mouse
+      const nM = Math.max(1, P.meses.length);
+      const barra = (x) => { const fx = [["b1", "Até o vencimento", x.venc], ["b2", "1 a 5 dias depois do vencimento", x.d5 - x.venc], ["b3", "6 a 30 dias depois do vencimento", x.d30 - x.d5], ["b4", "Mais de 30 dias depois do vencimento", 1 - x.d30]];
+        return `<div class="pf-barra">${fx.map(([c, t, v]) => `<i class="${c}" style="width:${v * 100}%" data-tip-t="${esc(t)}" data-tip-v="${esc(`${pct(v)} do valor pago · média de ${mi(x.tot * v / nM)} por mês`)}"></i>`).join("")}</div>`; };
       // quadro enxuto (3.29.4): barra + em dia + atraso típico + quanto ainda entra; "Sem carteira" vai para a nota
       const semCar = linhasCar.filter((x) => nomeCar(x.car) === "Sem carteira"), visiveis = linhasCar.filter((x) => nomeCar(x.car) !== "Sem carteira");
       const princ = visiveis[0], relevantes = visiveis.filter((x) => x.peso >= 0.03);
@@ -180,10 +182,10 @@
       h += `<section class="pf-bloco"><h3>Perfil de pagamento por carteira</h3>
         <p class="pf-frase">${frase}</p>
         <table class="pf-tab pf-perfil"><thead><tr><th>Carteira</th><th>Peso</th><th class="pf-col-barra">Quando paga (de cada R$ 100 pagos)</th><th title="Parte do valor paga até o dia do vencimento">Paga em dia</th><th title="Dias depois do vencimento até a carteira chegar a 80% do valor pago">Atraso típico</th>${fc ? `<th title="Quanto o forecast ainda espera receber desta carteira até o fim do mês">Ainda entra em ${mesAbr(ym)}</th>` : ""}</tr></thead><tbody>
-        ${visiveis.map((x) => `<tr><td>${esc(nomeCar(x.car))}</td><td>${pct(x.peso)}</td><td class="pf-col-barra">${barra(x)}</td><td>${pct(x.venc, 0)}</td><td>${prazo(x.p80)}</td>${fc ? `<td>${x.restante != null ? mi(x.restante) : "—"}</td>` : ""}</tr>`).join("")}
+        ${visiveis.map((x) => `<tr><td><button type="button" class="pf-car" data-car="${esc(x.car)}" title="Ver o detalhe do perfil de pagamento">${esc(nomeCar(x.car))} ›</button></td><td>${pct(x.peso)}</td><td class="pf-col-barra">${barra(x)}</td><td>${pct(x.venc, 0)}</td><td>${prazo(x.p80)}</td>${fc ? `<td>${x.restante != null ? mi(x.restante) : "—"}</td>` : ""}</tr>`).join("")}
         </tbody></table>
         <div class="pf-leg"><span><i class="b1"></i>até o vencimento</span><span><i class="b2"></i>1 a 5 dias</span><span><i class="b3"></i>6 a 30 dias</span><span><i class="b4"></i>mais de 30 dias</span>
-        <span class="dica">Atraso típico = dias até chegar a 80% do valor. Pagamentos com crédito em ${P.meses.map(mesAbr).join(", ")}${semCar.length ? ` · Sem carteira (${pct(semCar[0].peso)} da arrecadação) fora do quadro` : ""} · passe o mouse na barra para ver os %</span></div></section>`;
+        <span class="dica">Atraso típico = dias até chegar a 80% do valor. Pagamentos com crédito em ${P.meses.map(mesAbr).join(", ")}${semCar.length ? ` · Sem carteira (${pct(semCar[0].peso)} da arrecadação) fora do quadro` : ""} · clique na carteira para ver o detalhe</span></div></section>`;
     } else {
       h += `<section class="pf-bloco"><h3>Perfil de pagamento por carteira</h3><p class="dica">${ctx.clientesMsg || "Conecte a pasta com os arquivos \"Acomp. de Arrecadação\" dos últimos meses para ver o perfil de pagamento."}</p></section>`;
     }
@@ -267,8 +269,19 @@
     const dlgL = document.createElement("dialog"); dlgL.className = "op-dlg pf-lista-dlg no-print"; dlgL.id = "pfListaDlg"; pfEl.appendChild(dlgL);
     const fontes = { rec: FE && FE.lista ? (FE.lista[sup] || []).filter((x) => !x.des) : [], des: FE && FE.lista ? (FE.lista[sup] || []).filter((x) => x.des) : [], prot: FE && FE.proteger ? (FE.proteger[sup] || []) : [] };
     const titulos = { rec: "Clientes recuperáveis", des: "Desafiadores", prot: "Proteger o forecast: pontuais com conta a vencer" };
+    // balão das cores da barra
+    const tip = document.createElement("div"); tip.className = "pf-tip"; tip.hidden = true; pfEl.appendChild(tip);
+    pfEl.addEventListener("mousemove", (ev) => {
+      const s = ev.target.closest(".pf-barra i[data-tip-t]");
+      if (!s) { tip.hidden = true; return; }
+      tip.innerHTML = `<b>${esc(s.dataset.tipT)}</b><span>${esc(s.dataset.tipV)}</span>`; tip.className = "pf-tip t-" + s.className; tip.hidden = false;
+      const w = tip.offsetWidth, x = Math.min(ev.clientX + 14, window.innerWidth - w - 8);
+      tip.style.left = x + "px"; tip.style.top = (ev.clientY + 16) + "px";
+    });
+    pfEl.addEventListener("mouseleave", () => { tip.hidden = true; });
     pfEl.addEventListener("click", (ev) => {
       const b = ev.target.closest("button"); if (!b || !pfEl.contains(b)) return;
+      if (b.classList.contains("pf-car")) { const x = linhasCar.find((y) => y.car === b.dataset.car); if (x) abrirCarteira(dlgL, x, linhasCar, P, sup, fc, ym); return; }
       if (b.dataset.lig) { copiarLig(b); return; }
       if (b.dataset.xls) return baixarLista(b.dataset.xls, fontes[b.dataset.xls], FE, sup, executivo, ctx.sdcData);
       if (b.dataset.todos && tabelaCen) {
@@ -349,6 +362,48 @@
   }
 
   // unidades do faturão: [ligação, nome, saldo, contas] (lista) ou [ligação, nome, conta do mês, vencimento] (proteger)
+  // popup do perfil de uma carteira: indicadores, curva acumulada (vs a superintendência) e faixas de atraso
+  function abrirCarteira(dlg, x, todas, P, sup, fc, ym) {
+    const nM = Math.max(1, P.meses.length), hs = new Array(73).fill(0);
+    todas.forEach((y) => y.h.forEach((v, i) => { hs[i] += v; }));
+    const totS = hs.reduce((a, b) => a + b, 0), rs = resumoAtraso(hs);
+    const soma = (h, ids) => ids.reduce((a, i) => a + h[i], 0);
+    const faixa = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => a + k + 10); // dias a..b -> índices
+    const FX = [["Mais de 10 dias antes", [71]], ["1 a 10 dias antes", faixa(-10, -1)], ["No dia do vencimento", [10]], ["1 a 5 dias depois", faixa(1, 5)],
+      ["6 a 10 dias depois", faixa(6, 10)], ["11 a 30 dias depois", faixa(11, 30)], ["31 a 60 dias depois", faixa(31, 60)], ["Mais de 60 dias depois", [72]]];
+    let ac = 0, acS = 0;
+    const linhas = FX.map(([t, ids]) => { const v = soma(x.h, ids) / x.tot, vs = soma(hs, ids) / totS; ac += v; acS += vs;
+      return `<tr><td>${t}</td><td>${pct(v)}</td><td>${mi(x.tot * v / nM)}</td><td><b>${pct(ac, 0)}</b></td><td class="pf-cmp">${pct(acS, 0)}</td></tr>`; }).join("");
+    const k = (t, v, s) => `<div class="pf-ck"><span>${t}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
+    const nome = nomeCar(x.car), mesTxt = P.meses.map(mesAbr).join(", ");
+    dlg.innerHTML = `<div class="op-dlg-c"><div class="op-dlg-t"><div><h2>Perfil de pagamento · ${esc(nome)}</h2>
+        <p>${nomeSup(sup)} · pagamentos com crédito em ${esc(mesTxt)} · ${mi(x.tot / nM)} por mês em média</p></div>
+        <div class="op-dlg-b"><button type="button" class="op-fechar" aria-label="Fechar">✕</button></div></div>
+      <div class="op-dlg-s pf-car-s">
+        <div class="pf-cks">${k("Peso na arrecadação", pct(x.peso))}${k("Paga em dia", pct(x.venc, 0), `${nomeSup(sup)}: ${pct(rs.venc, 0)}`)}${k("Metade paga em", prazo(x.mediana), `${nomeSup(sup)}: ${prazo(rs.mediana)}`)}${k("Atraso típico (80%)", prazo(x.p80), `${nomeSup(sup)}: ${prazo(rs.p80)}`)}${fc ? k(`Ainda entra em ${mesAbr(ym)}`, x.restante != null ? mi(x.restante) : "—", "pelo forecast") : ""}</div>
+        <h3>Quanto do valor já foi pago, dia a dia em relação ao vencimento</h3>
+        <div class="pf-car-graf"><canvas id="pfCarGraf"></canvas></div>
+        <h3>Por faixa de atraso</h3>
+        <table class="pf-tab pf-car-tab"><thead><tr><th>Quando pagou</th><th>% do valor</th><th>Média por mês</th><th>Acumulado</th><th class="pf-cmp">${nomeSup(sup)} (acum.)</th></tr></thead><tbody>${linhas}</tbody></table>
+      </div></div>`;
+    dlg.querySelector(".op-fechar").addEventListener("click", () => dlg.close());
+    dlg.showModal();
+    const g = G(); if (!g) return;
+    const curva = (h, tot) => { const o = []; let s = h[71]; for (let i = 0; i <= 70; i++) { s += h[i]; o.push(+(s / tot * 100).toFixed(1)); } return o; };
+    const rot = Array.from({ length: 71 }, (_, i) => { const d = i - 10; return d === 0 ? "venc." : (d > 0 ? "+" : "") + d; });
+    const marca80 = { id: "pf80", afterDraw(ch) { const y = ch.scales.y.getPixelForValue(80), a = ch.chartArea, c = ch.ctx; c.save(); c.setLineDash([4, 4]); c.strokeStyle = "#9AA0B4"; c.beginPath(); c.moveTo(a.left, y); c.lineTo(a.right, y); c.stroke();
+      c.setLineDash([]); c.fillStyle = "#6B7186"; c.font = "10px Arial"; c.textAlign = "left"; c.fillText("80%", a.left + 4, y - 4);
+      const xv = ch.scales.x.getPixelForValue(10); c.strokeStyle = "#C9CEDD"; c.beginPath(); c.moveTo(xv, a.top); c.lineTo(xv, a.bottom); c.stroke(); c.restore(); } };
+    g.desenhar("pfCarGraf", { type: "line", data: { labels: rot, datasets: [
+        { label: nome, data: curva(x.h, x.tot), borderColor: "#0027BD", backgroundColor: "#0027BD", borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.2 },
+        { label: `${nomeSup(sup)} (todas as carteiras)`, data: curva(hs, totS), borderColor: "#9AA0B4", backgroundColor: "#9AA0B4", borderWidth: 2, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 4, tension: 0.2 }] },
+      plugins: [marca80],
+      options: { animation: false, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { title: (it) => { const d = it[0].dataIndex - 10; return d === 0 ? "No dia do vencimento" : d < 0 ? `${-d} dia${d < -1 ? "s" : ""} antes do vencimento` : `${d} dia${d > 1 ? "s" : ""} depois do vencimento`; }, label: (c) => `${c.dataset.label}: ${String(c.parsed.y).replace(".", ",")}% já pago` } } },
+        scales: { y: { min: 0, max: 100, ticks: { callback: (v) => v + "%" }, grid: { color: g.COR.grade }, border: { display: false } },
+          x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, callback: (v, i) => ([0, 10, 15, 20, 30, 40, 50, 60, 70].includes(i) ? rot[i] : "") }, title: { display: true, text: "dias em relação ao vencimento" } } } } });
+  }
+
   function abrirFaturao(dlg, x, prot) {
     if (!x || !x.mb) return;
     const tot = prot ? x.v : x.saldo;

@@ -915,3 +915,23 @@ body.so-aba #abas, body.so-aba #btnImprimir { display:none; } /* fica só o bot�
 /* com o seletor do menu, somem os seletores de diretoria de cada aba (o HTML independente de uma aba só mantém o dele) */
 body:not(.so-aba) [role="group"][aria-label="Diretoria"] { display:none !important; }
 @media print { .abas-sup { display:none !important; } }
+/* perfil por carteira (3.29.5): balão por cor e popup de detalhe */
+.pf-barra i { cursor:help; transition:filter .12s; }
+.pf-barra i:hover { filter:brightness(1.12) saturate(1.1); box-shadow:inset 0 0 0 2px rgba(255,255,255,.7); }
+.pf-tip { position:fixed; z-index:200; pointer-events:none; max-width:280px; padding:8px 11px 8px 13px; border-radius:8px; background:#191B23; color:#fff; font-size:11.5px; line-height:1.35; box-shadow:0 6px 18px rgba(0,0,0,.25); border-left:4px solid #fff; }
+.pf-tip b { display:block; font-size:12px; margin-bottom:2px; }
+.pf-tip span { color:#D7DBE8; }
+.pf-tip.t-b2 { border-left-color:#5C79E0; } .pf-tip.t-b3 { border-left-color:#9DEEE7; } .pf-tip.t-b4 { border-left-color:#FFB766; }
+.pf-tip.t-b1 { border-left-color:#3D63F0; }
+.pf-car { all:unset; cursor:pointer; color:var(--azul-mar); font-weight:700; border-bottom:1px dotted currentColor; }
+.pf-car:hover { color:#0027BD; border-bottom-style:solid; }
+.pf-car:focus-visible { outline:2px solid var(--azul-mar); outline-offset:2px; border-radius:3px; }
+.pf-car-s h3 { margin:16px 0 6px; font-size:13px; color:var(--azul-mar); }
+.pf-cks { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }
+.pf-ck { background:#F4F5F8; border-left:4px solid var(--azul-mar); border-radius:6px; padding:8px 11px; }
+.pf-ck span { display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--cinza-3); font-weight:700; }
+.pf-ck b { display:block; font-size:20px; color:#191B23; margin-top:2px; }
+.pf-ck small { display:block; font-size:11px; color:var(--cinza-3); margin-top:2px; }
+.pf-car-graf { position:relative; height:260px; }
+.pf-car-tab td:first-child, .pf-car-tab th:first-child { text-align:left; }
+.pf-car-tab .pf-cmp { color:var(--cinza-3); }
