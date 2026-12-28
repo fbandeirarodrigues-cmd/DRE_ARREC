@@ -71,7 +71,7 @@
     const quem = (x) => { const e = !x.fat && executivo ? executivo(x.l) : null; return e && e.txt ? " · 👤 " + esc(e.txt) : ""; };
     const pontos = (x) => `<span class="pf-pontos">${(FE.mesesPg || []).map((m) => `<i class="${x.meses.includes(m) ? "ok" : ""}" title="${mesAbr(m)}"></i>`).join("")}</span>`;
     const tratCel = (x, i, lista) => { if (!T) return ""; const inf = T.info(x.l, ymT);
-      return `<button type="button" class="pf-trat" data-lista="${lista}" data-i="${i}" title="Registrar ou ver as tratativas">${inf.chip || "Tratar"}</button>${inf.ultima ? `<small class="pf-ult">${esc(inf.ultima.em.slice(0, 10))}${inf.ultima.plano ? " · " + esc(inf.ultima.plano) : ""}: ${esc(inf.ultima.txt.slice(0, 90))}${inf.ultima.txt.length > 90 ? "…" : ""}</small>` : ""}`; };
+      return `<button type="button" class="pf-trat" data-lista="${lista}" data-i="${i}" title="Registrar ou ver as tratativas">${inf.chip || "Tratar"}</button>`; }; // só o chip; o texto fica no popup da tratativa
     const rec = listaF.filter((x) => !x.des), des = listaF.filter((x) => x.des);
     const somaV = (L) => L.reduce((a, x) => a + x.saldo, 0);
     const vRec = somaV(rec), vDes = somaV(des), vProt = protF.reduce((a, x) => a + x.v, 0);

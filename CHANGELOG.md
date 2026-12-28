@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.28.5 — 28/12/2026
+- Aba Forecast: a coluna Tratativa mostra só o chip (plano e situação); o texto da anotação fica no popup.
+
 ## 3.28.4 — 28/12/2026
 - Aba Forecast: cada lista (recuperáveis, desafiadores, proteger o forecast) mostra o top 10; "Ver todos" abre um popup com a lista inteira.
 - Botão Excel em cada lista (e no popup), com a aba das unidades dos faturões.
