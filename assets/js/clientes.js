@@ -358,7 +358,7 @@
     const soma = new Map(), nomes = new Map(), qtd = new Map(), pg = {}, extra = new Map(), dc = {};
     const dia = {}, cliDia = {};
     // perfil de pagamento (só nos meses recentes): atraso = crédito − vencimento, por superintendência e carteira
-    const perf = {}, virada = {}, esc = new Map();
+    const perf = {}, perfQ = {}, virada = {}, esc = new Map(); // perfQ: quantidade de faturas pagas por faixa
     const dias1 = new Map(); // ligação -> [1º dia, último dia] de crédito no mês (taxas de recuperação natural)
     await lerCsv(blob, h, (f) => {
       const va = num(f[iVa]);
@@ -378,7 +378,8 @@
         if (dv) {
           const at = dias(dv, dCred), kp = x.s + "|" + x.c;
           const hp = perf[kp] || (perf[kp] = new Array(73).fill(0));
-          hp[at < -10 ? 71 : at > 60 ? 72 : at + 10] += va;
+          const ih = at < -10 ? 71 : at > 60 ? 72 : at + 10;
+          hp[ih] += va; (perfQ[kp] || (perfQ[kp] = new Array(73).fill(0)))[ih]++;
           const vm = dv.slice(0, 7), vr = virada[kp] || (virada[kp] = [0, 0, 0]); // [vence no mês, vencida antes, vence depois]
           vr[vm === mes ? 0 : vm < mes ? 1 : 2] += va;
           if (vm <= mes) { const s = esc.get(l) || [0, 0, 0]; if (vm < mes) { s[0] += va; s[1]++; } else s[2] += va; esc.set(l, s); }
@@ -422,7 +423,7 @@
       e[0]++; e[1] += s[0];
       if (s[0] >= 1000) escorrega.push([l, Math.round(s[0] * 100) / 100, s[1], Math.round(s[2] * 100) / 100, nomes.get(l) || ""]);
     }
-    return { mes, top, pg, dc, dia, perf, virada, escStats, escorrega, pagos, nm };
+    return { mes, top, pg, dc, dia, perf, perfQ, virada, escStats, escorrega, pagos, nm };
   }
 
   // ---------------- Fatura de ciclo (uma referência, um arquivo) ----------------
@@ -557,7 +558,7 @@
     }
     // totais diários (atualização parcial da Diária) só do mês vigente e do anterior: os meses antigos seguem no cache como estão
     const agora = new Date(), mesVig = `${agora.getFullYear()}-${p2(agora.getMonth() + 1)}`, mesAntVig = mesAnt(mesVig), mesAnt2Vig = mesAnt(mesAntVig);
-    const perfil = {}, virada = {}, escStats = {}, escL = new Map(), perfilMeses = [];
+    const perfil = {}, perfilQ = {}, virada = {}, escStats = {}, escL = new Map(), perfilMeses = [];
     // lista para fechar a meta: quem pagou em cada um dos 4 meses mais recentes (o vigente e os 3 anteriores)
     const mesAnt3Vig = mesAnt(mesAnt2Vig), pagouMes = {}, nomeLig = {}, diasMes = {};
     for (const a of id.arr) {
@@ -565,7 +566,7 @@
       manter.add(k);
       const comDia = a.mes === mesVig || a.mes === mesAntVig || a.mes === mesAnt2Vig, comPagos = comDia || a.mes === mesAnt3Vig;
       let r = await ler(k);
-      if (r && comDia && (!r.dia || !r.perf)) r = null; // lido antes desta versão: relê só este arquivo (totais diários e perfil)
+      if (r && comDia && (!r.dia || !r.perf || !r.perfQ)) r = null; // lido antes desta versão: relê só este arquivo (totais diários e perfil)
       if (r && comPagos && !(r.pagos && r.pagos.d)) r = null; // idem: quem pagou no mês e em que dias (lista para fechar a meta)
       if (!r) {
         try { r = await lerArrecadacao(await a.it.abrir(), a.h, a.mes, busca, avanca(`Lendo a arrecadação por cliente de ${a.mes.slice(5)}/${a.mes.slice(0, 4)}...`, a.it.tamanho), comDia ? blocoDe(a.it.nome) : null, comPagos); await gravar(k, r); }
@@ -581,6 +582,7 @@
       if (comDia && r.perf) {
         if (!perfilMeses.includes(r.mes)) perfilMeses.push(r.mes);
         for (const [kp, h] of Object.entries(r.perf)) { const s = perfil[kp] || (perfil[kp] = new Array(73).fill(0)); h.forEach((v, i) => { s[i] += v; }); }
+        for (const [kp, h] of Object.entries(r.perfQ || {})) { const s = perfilQ[kp] || (perfilQ[kp] = new Array(73).fill(0)); h.forEach((v, i) => { s[i] += v; }); }
         const V = virada[r.mes] || (virada[r.mes] = {}), E = escStats[r.mes] || (escStats[r.mes] = {});
         for (const [kp, v] of Object.entries(r.virada)) { const s = V[kp] || (V[kp] = [0, 0, 0]); v.forEach((x, i) => { s[i] += x; }); }
         for (const [kp, v] of Object.entries(r.escStats)) { const s = E[kp] || (E[kp] = [0, 0]); s[0] += v[0]; s[1] += v[1]; }
@@ -749,7 +751,7 @@
         car: carLidos,
       },
       top, cand, avisos, mesesArr, ex, dia,
-      perfil: { meses: perfilMeses.sort(), porCarteira: perfil, virada, escStats, escorregam },
+      perfil: { meses: perfilMeses.sort(), porCarteira: perfil, qtdCarteira: perfilQ, virada, escStats, escorregam },
       fechar: { lista: fechar, proteger, regua: REGUA, taxas, mesesPg: ant3.filter((m) => pagouMes[m]), mes: mesVig, temMes: !!pagouMes[mesVig], hoje: hojeIso },
     };
   }
