@@ -865,3 +865,25 @@ body.so-aba #abas, body.so-aba #btnImprimir { display:none; } /* fica só o bot�
 .pf-fechar .pf-esc td:nth-child(2), .pf-fechar .pf-esc th:nth-child(2), .pf-fat-lista td:nth-child(3), .pf-fat-lista th:nth-child(3) { text-align:left; }
 #modoDiario { margin-left:auto; align-self:center; }
 #modoDiario button { padding:4px 12px; }
+/* cenários de fechamento em cards-botão (padrão do painel de cobrança) */
+.pf-cards { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin:8px 0 10px; }
+.pf-card { display:flex; flex-direction:column; align-items:flex-start; gap:3px; text-align:left; font:inherit; color:var(--cinza-3); background:#fff;
+  border:1px solid var(--cinza-1); border-left:6px solid var(--cor-c, var(--azul-mar)); border-radius:var(--raio); padding:11px 14px; cursor:pointer; transition:box-shadow .15s, transform .15s; }
+.pf-card:hover:not(:disabled) { box-shadow:0 4px 14px rgba(10,30,120,.12); transform:translateY(-1px); }
+.pf-card.ativo { background:var(--fundo-c, #F2F5FF); box-shadow:0 0 0 2px var(--cor-c) inset; }
+.pf-card:disabled { cursor:default; opacity:.75; }
+.pf-card.c-fc { --cor-c:#9AA0B4; --fundo-c:#F4F5F8; }
+.pf-card.c-rec { --cor-c:#17A398; --fundo-c:#EEFAF8; }
+.pf-card.c-des { --cor-c:#FF9F2E; --fundo-c:#FFF6EA; }
+.pf-card-t { font-weight:700; color:var(--azul-mar-sombra); font-size:13px; }
+.pf-card-v { display:flex; align-items:baseline; gap:8px; font-size:22px; font-weight:800; color:var(--azul-mar-sombra); font-variant-numeric:tabular-nums; }
+.pf-card-v i { font-style:normal; font-weight:400; color:var(--cinza-1); }
+.pf-card-d { font-size:11.5px; }
+.pf-card-g { margin-top:5px; padding-top:6px; border-top:1px dashed var(--cinza-1); width:100%; font-size:11.5px; }
+.pf-card-g em { display:block; font-style:normal; font-size:10px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:var(--cinza-3); margin-bottom:1px; }
+.pf-card-g b { color:var(--azul-mar-sombra); }
+.pf-lcen.pf-prot { border-left-color:#9AA0B4; }
+.pf-lcen.pf-fechar { border-left:5px solid #17A398; }
+.pf-lcen.pf-des { border-left-color:#FF9F2E; }
+@media (max-width: 900px) { .pf-cards { grid-template-columns:1fr; } }
+.pf-lcen[hidden] { display:none !important; }

@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.28.3 — 28/12/2026
+- Aba Forecast: cenários de fechamento viram cards-botão com marca de cor (forecast, recuperáveis, desafiadores); o clique mostra a lista de clientes do cenário.
+- "Garantir o forecast" (clientes pontuais com conta a vencer) passa para dentro do card do forecast.
+
 ## 3.28.2 — 28/12/2026
 - Aba Arrecadação: o gráfico do mês mostra, em cinza, o valor do último dia do forecast (diário e acumulado).
 - Visão acumulada soma também os créditos de fim de semana e feriado, e fecha com o total do mês.
