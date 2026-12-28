@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.27.0";
+  const VERSAO_PAINEL = "3.28.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -271,11 +271,13 @@
     let r = null;
     try {
       if (!fcMotor) fcMotor = window.Forecast.criar(baseModelo);
-      const p = fcMotor.prever(sup, ym, m.du);
+      // corte num fim de semana/feriado (crédito antecipado): o dia útil seguinte ainda não aconteceu
+      let k = m.du; const dBiz = fcMotor.primeiraData(ym, k); if (dBiz && c.data < dBiz && k > 1) k--;
+      const p = fcMotor.prever(sup, ym, k);
       if (p) {
-        const ac = fcMotor.acuracia(sup, ym), fx = fcMotor.faixaDe(ac, m.du) || {};
+        const ac = fcMotor.acuracia(sup, ym), fx = fcMotor.faixaDe(ac, k) || {};
         const total = m.arr + p.restante, e = fx.p80 || 0.05;
-        r = { sup, ym, du: m.du, n: p.n, realizado: m.arr, restante: p.restante, total, min: total * (1 - e), max: total * (1 + e),
+        r = { sup, ym, du: k, n: p.n, realizado: m.arr, restante: p.restante, total, min: total * (1 - e), max: total * (1 + e),
           mae: fx.mae, p80: fx.p80, faixa: fx.rot, acuracia: ac, dias: p.dias, porCarteira: p.porCarteira, data: c.data };
       }
     } catch (e) { console.warn("Forecast não calculado:", e); }
@@ -1112,14 +1114,17 @@
     const diasMes = datas.map((d) => ({ data: d, real: 0, orc: orcD[d] || 0 }));
     for (const [d, v] of Object.entries(dia)) { if (fc && d > fc.data) continue; const x = diasMes.find((y) => y.data >= d) || diasMes[diasMes.length - 1]; if (x) x.real += v.arr; }
     const hist = Object.entries(lerHistFc()).filter(([k]) => k.startsWith(sup + "|" + ym + "|")).map(([k, v]) => [k.split("|")[2], v]).sort();
-    const res = cli.res;
+    const res = cli.res, T = window.OnePage && window.OnePage.tratativa;
+    // tratativas gravadas na pasta: lidas uma vez; redesenha quando chegam
+    if (T && !window.__BASE_EMBUTIDA) T.carregar().then((novo) => { if (novo && F.aba === "forecast") renderForecast(); }).catch(() => {});
     window.AbaForecast.render($("#abaFc"), {
       sup, sups: modelo.diretorias(), ym, fc, meta, rfMeta, diasMes, hist,
       perfil: res && res.perfil && res.perfil.meses && res.perfil.meses.length ? res.perfil : null,
       fechar: res && res.fechar ? res.fechar : null, sdcData: res && res.arquivos && res.arquivos.sdc ? res.arquivos.sdc.data : null,
       clientesMsg: cli.estado === "lendo" ? "Lendo os arquivos \"Acomp. de Arrecadação\"…" : cli.estado === "erro" ? "Não foi possível ler os arquivos \"Acomp. de Arrecadação\"." : null,
       executivo: res && window.Clientes.executivo ? (l) => window.Clientes.executivo(res, l) : null,
-      aoMudar: (k, v) => { if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; } mudou(); },
+      trat: window.OnePage && window.OnePage.tratativa ? window.OnePage.tratativa : null,
+      aoMudar: (k, v) => { if (k === "redesenhar") { renderForecast(); return; } if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; } mudou(); },
     });
   }
 

@@ -739,5 +739,16 @@
     setTimeout(() => { if (document.body.classList.contains("op-multi") && !raiz.matchMedia("print").matches) desfazerImpressao(); }, 1500);
   }
 
-  raiz.OnePage = { render, ajustarImpressao , lerTratativas, usarTratativas };
+  // tratativas para outras abas (Forecast): resumo do cliente no mês e o mesmo popup de registro
+  const tratativa = {
+    carregar: carregarTrat,
+    info(l, ym) {
+      const h = histTrat(l), hm = h.filter((r) => !ym || mesLocal(r.em) === ym);
+      let plano = ""; for (let i = hm.length - 1; i >= 0; i--) if (hm[i].plano) { plano = hm[i].plano; break; }
+      const u = h[h.length - 1];
+      return { n: h.length, mes: hm.length, plano, ultima: u ? { em: dataHora(u.em), txt: u.txt, plano: u.plano || "" } : null, chip: (mesTrat = ym, chipTrat(l)) };
+    },
+    async abrir(dlg, x, sup, ym, aoSalvar) { await carregarTrat(); mesTrat = ym; abrirTratativa(dlg, x, sup, aoSalvar); },
+  };
+  raiz.OnePage = { render, ajustarImpressao , lerTratativas, usarTratativas, tratativa };
 })(window);

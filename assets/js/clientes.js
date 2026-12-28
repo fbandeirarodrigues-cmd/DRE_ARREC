@@ -623,33 +623,62 @@
     const escorregam = [...escL.values()].map((o) => { const x = busca(o.l) || {}; return Object.assign(o, { s: x.s, c: x.c, k: x.k, at: Math.round(o.at * 100) / 100 }); })
       .sort((a, b) => b.meses.length - a.meses.length || b.at - a.at).slice(0, 300);
     escorregam.forEach((o) => poe(o.l));
-    // Lista para fechar a meta: não pagou no mês vigente, pagou em pelo menos 1 dos 3 meses anteriores e tem saldo vencido.
-    // Cada ligação com 1 a 3 contas vencidas; saldo de R$ 3 mil ou mais por linha. Faturão (Pública): entra inteiro, somando
-    // o saldo de todas as ligações dele nessa condição. Guarda até 150 por diretoria (a tela mostra o que cobre o gap).
-    const fechar = { LESTE: [], INTERIOR: [] };
-    const ant3 = [mesAnt3Vig, mesAnt2Vig, mesAntVig];
+    // Lista para fechar a meta: não pagou no mês vigente (quem já pagou algo no mês deixa o resto para o mês seguinte),
+    // pagou em pelo menos 1 dos 3 meses anteriores e tem de 1 a 6 contas vencidas por ligação. Régua por linha: R$ 3 mil na
+    // Leste e R$ 1 mil no Interior. Faturão (Pública) entra inteiro, somando as ligações dele nessa condição.
+    // "Desafiador": jurídico (Projuris/Judicial), pagamento irregular (pagou em menos da metade dos meses anteriores) ou 4 a 6 contas vencidas.
+    const REGUA = { LESTE: 3000, INTERIOR: 1000 };
+    const fechar = { LESTE: [], INTERIOR: [] }, proteger = { LESTE: [], INTERIOR: [] };
+    const ant3 = [mesAnt3Vig, mesAnt2Vig, mesAntVig], nAnt = ant3.filter((m) => pagouMes[m]).length;
+    const hojeIso = `${agora.getFullYear()}-${p2(agora.getMonth() + 1)}-${p2(agora.getDate())}`;
     if (saldo && pagouMes[mesVig]) {
-      const grupos = new Map();
-      for (const [l, s, q] of saldo) {
-        if (pagouMes[mesVig].has(l) || !(q >= 1 && q <= 3)) continue; // dívida recente: 1 a 3 contas vencidas (vale para cada ligação do faturão)
+      const grupos = new Map(), sdL = {};
+      for (const [l, s, q, mu, ju] of saldo) {
+        if (pagouMes[mesVig].has(l) || !(q >= 1 && q <= 6)) continue;
         const x = busca(l); if (!x || !fechar[x.s]) continue;
         const fat = carteira[l] && carteira[l][2] ? carteira[l][2] : "";
         const chave = fat ? `F|${x.s}|${fat}` : `L|${l}`;
-        const g = grupos.get(chave) || { s: x.s, fat, l, c: x.c, k: x.k, saldo: 0, contas: 0, ligs: 0, meses: new Set(), jur: false };
-        g.saldo += s; g.contas += q; g.ligs++;
+        const g = grupos.get(chave) || { s: x.s, fat, l, c: x.c, k: x.k, saldo: 0, multa: 0, juros: 0, contas: 0, maxQ: 0, ligs: 0, meses: new Set(), jur: false };
+        g.saldo += s; g.multa += mu || 0; g.juros += ju || 0; g.contas += q; g.maxQ = Math.max(g.maxQ, q); g.ligs++;
         ant3.forEach((m) => { if (pagouMes[m] && pagouMes[m].has(l)) g.meses.add(m); });
         if (/projuris/i.test(x.c) || (carteira[l] && carteira[l][1])) g.jur = true;
         grupos.set(chave, g);
+        sdL[l] = 1;
       }
       for (const g of grupos.values()) {
-        if (!g.meses.size || g.saldo < 3000) continue;
-        const o = { l: g.l, fat: g.fat, n: g.fat || nomeLig[g.l] || (cand[g.l] && cand[g.l].n) || "", c: g.c, k: g.k, saldo: Math.round(g.saldo * 100) / 100,
-          contas: g.contas, ligs: g.ligs, meses: ant3.filter((m) => g.meses.has(m)), jur: g.jur };
-        fechar[g.s].push(o);
+        if (!g.meses.size || g.saldo < REGUA[g.s]) continue;
+        const motivos = [];
+        if (g.jur) motivos.push("jurídico");
+        if (g.meses.size * 2 < nAnt) motivos.push(`pagou em ${g.meses.size} de ${nAnt} meses`); // menos da metade dos meses anteriores
+        if (g.maxQ >= 4) motivos.push(`${g.maxQ} contas vencidas`);
+        const dp = !g.fat && cand[g.l] && cand[g.l].dp ? cand[g.l].dp[0] : null;
+        const r2 = (v) => Math.round(v * 100) / 100;
+        fechar[g.s].push({ l: g.l, fat: g.fat, n: g.fat || nomeLig[g.l] || (cand[g.l] && cand[g.l].n) || "", c: g.c, k: g.k, saldo: r2(g.saldo), multa: r2(g.multa), juros: r2(g.juros),
+          contas: g.contas, ligs: g.ligs, meses: ant3.filter((m) => g.meses.has(m)), jur: g.jur, des: motivos.length ? motivos : null, dp });
       }
       for (const s of Object.keys(fechar)) {
-        fechar[s] = fechar[s].sort((a, b) => b.saldo - a.saldo).slice(0, 150); // ranking pelo valor vencido
+        fechar[s] = fechar[s].sort((a, b) => b.saldo - a.saldo).slice(0, 200); // ranking pelo valor vencido
         fechar[s].forEach((o) => { if (!o.fat) poe(o.l); });
+      }
+    }
+    // Proteger o forecast: conta do mês vigente ainda a vencer (vencimento de hoje até o fim do mês), sem pagamento no mês,
+    // de cliente que costuma pagar em dia (média de até 3 dias de atraso em 2 ciclos ou mais). Faturão soma as ligações.
+    if (pagouMes[mesVig]) {
+      const grupos = new Map();
+      for (const [l, c] of Object.entries(cand)) {
+        const f = c.ft[mesVig]; if (!f || !f[1] || f[1] < hojeIso || f[1].slice(0, 7) !== mesVig) continue;
+        if (pagouMes[mesVig].has(+l) || !proteger[c.s]) continue;
+        if (!c.dp || c.dp[1].length < 2 || c.dp[0] > 3) continue;
+        const fat = carteira[l] && carteira[l][2] ? carteira[l][2] : "";
+        const chave = fat ? `F|${c.s}|${fat}` : `L|${l}`;
+        const g = grupos.get(chave) || { s: c.s, fat, l: +l, n: fat || c.n, c: c.c, k: c.k, v: 0, venc: f[1], ligs: 0, dp: c.dp[0] };
+        g.v += f[0]; g.ligs++; if (f[1] < g.venc) g.venc = f[1]; g.dp = Math.max(g.dp, c.dp[0]);
+        grupos.set(chave, g);
+      }
+      for (const g of grupos.values()) if (g.v >= REGUA[g.s]) proteger[g.s].push(Object.assign(g, { v: Math.round(g.v * 100) / 100 }));
+      for (const s of Object.keys(proteger)) {
+        proteger[s] = proteger[s].sort((a, b) => b.v - a.v).slice(0, 60);
+        proteger[s].forEach((o) => { if (!o.fat) poe(o.l); });
       }
     }
     for (const s of Object.keys(top)) for (const L of Object.values(top[s])) (L || []).forEach((x) => poe(x.l));
@@ -666,7 +695,7 @@
       },
       top, cand, avisos, mesesArr, ex, dia,
       perfil: { meses: perfilMeses.sort(), porCarteira: perfil, virada, escStats, escorregam },
-      fechar: { lista: fechar, mesesPg: ant3.filter((m) => pagouMes[m]), mes: mesVig, temMes: !!pagouMes[mesVig] },
+      fechar: { lista: fechar, proteger, regua: REGUA, mesesPg: ant3.filter((m) => pagouMes[m]), mes: mesVig, temMes: !!pagouMes[mesVig], hoje: hojeIso },
     };
   }
 

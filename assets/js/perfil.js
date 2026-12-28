@@ -60,26 +60,58 @@
       <div class="dica">Acumulado do mês por dia útil · azul = realizado · cinza tracejado = forecast · verde = ${esc(rfMeta || "meta")}</div></section>`;
     }
 
-    // ---------- 1b. Lista para fechar a meta ----------
-    const FE = ctx.fechar, listaF = FE && FE.lista ? (FE.lista[sup] || []) : [];
-    let selF = [];
+    // ---------- 1b. Cenários, lista para fechar a meta e proteger o forecast ----------
+    const FE = ctx.fechar, listaF = FE && FE.lista ? (FE.lista[sup] || []) : [], protF = FE && FE.proteger ? (FE.proteger[sup] || []) : [];
+    const T = ctx.trat, ymT = FE ? FE.mes : ym;
+    const nomeX = (x) => (x.fat ? "Faturão " + x.fat : x.n || "Ligação " + x.l);
+    const quem = (x) => { const e = !x.fat && executivo ? executivo(x.l) : null; return e && e.txt ? " · 👤 " + esc(e.txt) : ""; };
+    const pontos = (x) => `<span class="pf-pontos">${(FE.mesesPg || []).map((m) => `<i class="${x.meses.includes(m) ? "ok" : ""}" title="${mesAbr(m)}"></i>`).join("")}</span>`;
+    const tratCel = (x, i, lista) => { if (!T) return ""; const inf = T.info(x.l, ymT);
+      return `<button type="button" class="pf-trat" data-lista="${lista}" data-i="${i}" title="Registrar ou ver as tratativas">${inf.chip || "Tratar"}</button>${inf.ultima ? `<small class="pf-ult">${esc(inf.ultima.em.slice(0, 10))}${inf.ultima.plano ? " · " + esc(inf.ultima.plano) : ""}: ${esc(inf.ultima.txt.slice(0, 90))}${inf.ultima.txt.length > 90 ? "…" : ""}</small>` : ""}`; };
+    const rec = listaF.filter((x) => !x.des), des = listaF.filter((x) => x.des);
+    const somaV = (L) => L.reduce((a, x) => a + x.saldo, 0);
+    const vRec = somaV(rec), vDes = somaV(des), vProt = protF.reduce((a, x) => a + x.v, 0);
+    let selRec = [];
     if (fc && meta && FE) {
-      const gap = meta - fc.total;
+      const gap = meta - fc.total, regua = FE.regua ? FE.regua[sup] : 3000;
       let ac = 0;
-      for (const x of listaF) { if (selF.length >= 30 || (gap > 0 && ac >= gap)) break; selF.push(x); ac += x.saldo; }
-      if (gap <= 0) selF = listaF.slice(0, 15);
-      const cob = gap > 0 ? ac / gap : null;
-      const nM = (FE.mesesPg || []).length;
-      h += `<section class="pf-bloco pf-fechar"><div class="pf-h3"><h3>${gap > 0 ? "Para fechar a meta: clientes para negociar" : "Reforço: clientes para negociar"}</h3>${listaF.length ? `<button type="button" class="btn-op" id="pfFecharXls">⬇ Excel (${listaF.length})</button>` : ""}</div>
-        ${!FE.temMes ? `<p class="dica">Falta o "Acomp. de Arrecadação" do mês para saber quem ainda não pagou.</p>` : !listaF.length ? `<p class="dica">Nenhum cliente nos critérios${ctx.sdcData ? ` (Saldo de contas de ${esc(ctx.sdcData)})` : ""}.</p>` : `
-        <p class="pf-frase">${gap > 0 ? `O forecast fica <b class="vneg">${mi(-gap)}</b> abaixo do ${esc(rfMeta)}. Os <b>${selF.length}</b> clientes abaixo têm <b>${mi(ac)}</b> vencidos, <b>${pct(cob, 0)} do gap</b>.` : `O forecast já cobre o ${esc(rfMeta)}. Estes clientes ampliam a margem.`}
-        Critério: não pagaram em ${mesAbr(FE.mes)}, pagaram em pelo menos 1 dos ${nM} meses anteriores, têm de 1 a 3 contas vencidas por ligação e R$ 3 mil ou mais (faturão entra inteiro, com todas as ligações nessa condição).</p>
-        <table class="pf-tab pf-esc"><thead><tr><th>#</th><th>Cliente</th><th>Carteira</th><th>Pagou em</th><th>Contas vencidas</th><th>Saldo vencido${ctx.sdcData ? ` <small>${esc(ctx.sdcData)}</small>` : ""}</th>${gap > 0 ? "<th>% do gap (acum.)</th>" : ""}</tr></thead><tbody>
-        ${(() => { let s = 0; return selF.map((x, i) => { s += x.saldo; const e = !x.fat && executivo ? executivo(x.l) : null;
-          return `<tr><td>${i + 1}</td><td><b>${esc(x.fat ? "Faturão " + x.fat : x.n || "Ligação " + x.l)}</b>${x.jur ? ' <span class="pf-tag">jurídico</span>' : ""}<small>${x.fat ? `${x.ligs} ligações` : x.l}${e && e.txt ? " · 👤 " + esc(e.txt) : ""}</small></td>
-          <td>${esc(nomeCar(x.c))}</td><td><span class="pf-pontos">${(FE.mesesPg || []).map((m) => `<i class="${x.meses.includes(m) ? "ok" : ""}" title="${mesAbr(m)}"></i>`).join("")}</span></td>
-          <td>${N0.format(x.contas)}</td><td><span class="vneg">${reais(x.saldo)}</span></td>${gap > 0 ? `<td>${pct(s / gap, 0)}</td>` : ""}</tr>`; }).join(""); })()}
-        </tbody></table><p class="dica">Pontos: meses anteriores em que o cliente pagou (verde = pagou). Valores do Saldo de contas vencido, com multa e juros.</p>`}</section>`;
+      for (const x of rec) { if (selRec.length >= 30 || (gap > 0 && ac >= gap)) break; selRec.push(x); ac += x.saldo; }
+      const desV = des.slice(0, 30), nM = (FE.mesesPg || []).length;
+      const linhaCen = (rot, v, cls, nota) => `<tr class="${cls || ""}"><td>${rot}${nota ? `<small>${nota}</small>` : ""}</td><td>${mi(v)}</td><td>${pct(v / meta)}</td><td>${v >= meta ? '<span class="pf-ok">meta batida</span>' : mi(v - meta)}</td></tr>`;
+      h += `<section class="pf-bloco pf-cen"><h3>Cenários de fechamento</h3>
+        <table class="pf-tab"><thead><tr><th>Cenário</th><th>Fechamento</th><th>% da meta</th><th>Falta para a meta</th></tr></thead><tbody>
+        ${linhaCen("1. Forecast", fc.total, "", "realizado + projeção do modelo")}
+        ${linhaCen("2. Forecast + recuperáveis", fc.total + vRec, "", `negociar ${rec.length} clientes que pagam normalmente (${mi(vRec)})`)}
+        ${linhaCen("3. Forecast + recuperáveis + desafiadores", fc.total + vRec + vDes, "pf-cen-3", `inclui ${des.length} desafiadores: jurídicos, pagamento irregular ou 4 a 6 contas (${mi(vDes)})`)}
+        ${vProt ? linhaCen("Risco: se os pontuais escorregarem", fc.total - vProt, "pf-cen-r", `${protF.length} clientes pontuais com ${mi(vProt)} a vencer até o fim do mês`) : ""}
+        </tbody></table>
+        <p class="dica">Cenários 2 e 3 = potencial se o saldo vencido for recebido no mês (valor bruto do Saldo de contas${ctx.sdcData ? ` de ${esc(ctx.sdcData)}` : ""}). Cerca de 3 em cada 10 clientes nessa situação pagam sozinhos até o fim do mês, e o forecast já conta com eles.</p></section>`;
+
+      h += `<section class="pf-bloco pf-fechar"><div class="pf-h3"><h3>${gap > 0 ? "Para fechar a meta: clientes recuperáveis" : "Reforço: clientes recuperáveis"}</h3>${listaF.length ? `<button type="button" class="btn-op" id="pfFecharXls">⬇ Excel (${listaF.length})</button>` : ""}</div>
+        ${!FE.temMes ? `<p class="dica">Falta o "Acomp. de Arrecadação" do mês para saber quem ainda não pagou.</p>` : `
+        <p class="pf-frase">${gap > 0 ? `Gap de <b class="vneg">${mi(-gap)}</b> para o ${esc(rfMeta)}. Recuperáveis cobrem <b>${pct(vRec / gap, 0)}</b>; com os desafiadores, <b>${pct((vRec + vDes) / gap, 0)}</b>.` : `O forecast já cobre o ${esc(rfMeta)}; estes clientes ampliam a margem.`}
+        Critério: não pagaram nada em ${mesAbr(FE.mes)}, pagaram em pelo menos 1 dos ${nM} meses anteriores, têm de 1 a 6 contas vencidas por ligação e ${reais(regua)} ou mais (faturão entra inteiro).</p>
+        ${selRec.length ? `<table class="pf-tab pf-esc"><thead><tr><th>#</th><th>Cliente</th><th>Carteira</th><th>Pagou em</th><th>Contas</th><th>Saldo vencido</th>${gap > 0 ? "<th>% do gap</th>" : ""}${T ? "<th>Tratativa</th>" : ""}</tr></thead><tbody>
+        ${(() => { let s = 0; return selRec.map((x, i) => { s += x.saldo;
+          return `<tr><td>${i + 1}</td><td><b>${esc(nomeX(x))}</b><small>${x.fat ? `${x.ligs} ligações` : x.l}${quem(x)}</small></td><td>${esc(nomeCar(x.c))}</td><td>${pontos(x)}</td>
+          <td>${N0.format(x.contas)}</td><td><span class="vneg">${reais(x.saldo)}</span></td>${gap > 0 ? `<td>${pct(s / gap, 0)}</td>` : ""}${T ? `<td class="pf-tcel">${tratCel(x, i, "rec")}</td>` : ""}</tr>`; }).join(""); })()}
+        </tbody></table>` : `<p class="dica">Nenhum cliente recuperável nos critérios.</p>`}`}</section>`;
+
+      if (desV.length) h += `<section class="pf-bloco pf-des"><div class="pf-h3"><h3>Desafiadores: análise cliente a cliente</h3></div>
+        <p class="pf-frase">Débitos mais difíceis de recuperar: <b>${des.length}</b> clientes com <b>${mi(vDes)}</b> vencidos. Dependem de negociação dedicada e não entram no cenário 2.</p>
+        <table class="pf-tab pf-esc"><thead><tr><th>Cliente</th><th>Por que é desafiador</th><th>Pagou em</th><th>Contas</th><th>Saldo vencido</th>${T ? "<th>Tratativa</th>" : ""}</tr></thead><tbody>
+        ${desV.map((x, i) => `<tr><td><b>${esc(nomeX(x))}</b><small>${x.fat ? `${x.ligs} ligações` : x.l} · ${esc(nomeCar(x.c))}${quem(x)}</small></td>
+          <td>${x.des.map((m) => `<span class="pf-tag ${m === "jurídico" ? "jur" : ""}">${esc(m)}</span>`).join(" ")}${x.dp != null ? `<small>atraso médio ${x.dp} dias</small>` : ""}</td>
+          <td>${pontos(x)}</td><td>${N0.format(x.contas)}</td><td><span class="vneg">${reais(x.saldo)}</span>${x.multa + x.juros > 0 ? `<small>multa ${reais(x.multa)} · juros ${reais(x.juros)}</small>` : ""}</td>
+          ${T ? `<td class="pf-tcel">${tratCel(x, i, "des")}</td>` : ""}</tr>`).join("")}
+        </tbody></table></section>`;
+
+      if (protF.length) h += `<section class="pf-bloco pf-prot"><div class="pf-h3"><h3>Proteger o forecast: pontuais com conta a vencer</h3></div>
+        <p class="pf-frase">O forecast conta com estes <b>${protF.length}</b> clientes que costumam pagar em dia: <b>${mi(vProt)}</b> em contas que vencem até o fim do mês e ainda sem pagamento. Um lembrete antes do vencimento evita que escorreguem para o mês seguinte por causa das festas.</p>
+        <table class="pf-tab pf-esc"><thead><tr><th>Cliente</th><th>Carteira</th><th>Vencimento</th><th>Atraso médio</th><th>Conta do mês</th>${T ? "<th>Tratativa</th>" : ""}</tr></thead><tbody>
+        ${protF.slice(0, 20).map((x, i) => `<tr><td><b>${esc(x.fat ? "Faturão " + x.fat : x.n || "Ligação " + x.l)}</b><small>${x.fat ? `${x.ligs} ligações` : x.l}${quem(x)}</small></td><td>${esc(nomeCar(x.c))}</td>
+          <td>${dm(x.venc)}</td><td>${x.dp <= 0 ? "em dia" : `${x.dp} dia${x.dp > 1 ? "s" : ""}`}</td><td>${reais(x.v)}</td>${T ? `<td class="pf-tcel">${tratCel(x, i, "prot")}</td>` : ""}</tr>`).join("")}
+        </tbody></table></section>`;
     }
 
     // ---------- 2. Perfil de pagamento por carteira ----------
@@ -180,6 +212,16 @@
     if (bx) bx.addEventListener("click", () => baixarEscorregam(P, sup, executivo));
     const bf = el.querySelector("#pfFecharXls");
     if (bf) bf.addEventListener("click", () => baixarFechar(FE, sup, executivo, ctx.sdcData));
+    // tratativa: o mesmo popup do One Page (registrar plano de ação e anotação; histórico de todos os meses)
+    if (T) {
+      const dlg = document.createElement("dialog"); dlg.className = "op-dlg op-trat-dlg no-print"; dlg.id = "pfTratDlg"; el.querySelector(".pf").appendChild(dlg);
+      const fontes = { rec: selRec, des: des.slice(0, 30), prot: protF.slice(0, 20) };
+      el.querySelectorAll(".pf-trat").forEach((b) => b.addEventListener("click", () => {
+        const x = fontes[b.dataset.lista][+b.dataset.i]; if (!x) return;
+        const it = { l: x.l, n: nomeX(x), c: nomeCar(x.c), v: x.saldo != null ? x.saldo : x.v };
+        T.abrir(dlg, it, sup, ymT, () => ctx.aoMudar("redesenhar"));
+      }));
+    }
     if (fc) grafico(fc, ctx);
   }
 
@@ -223,12 +265,17 @@
     const X = raiz.XlsxGravar; if (!X || !FE) return;
     const lista = FE.lista[sup] || [], ms = FE.mesesPg || [];
     const colunas = [{ t: "#", w: 5, tipo: "inteiro" }, { t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente / Faturão", w: 46 }, { t: "Ligações", w: 9, tipo: "inteiro" }, { t: "Carteira", w: 15 }, { t: "Curva", w: 13 },
-      { t: "Executivo de contas", w: 34 }, { t: "Jurídico", w: 9 }].concat(ms.map((m) => ({ t: `Pagou em ${mesAbr(m)}`, w: 11 })),
-      [{ t: "Contas vencidas", w: 10, tipo: "inteiro" }, { t: `Saldo vencido${sdcData ? " em " + sdcData : ""}`, w: 18, tipo: "moeda" }]);
+      { t: "Executivo de contas", w: 34 }, { t: "Classificação", w: 14 }, { t: "Por que é desafiador", w: 34 }].concat(ms.map((m) => ({ t: `Pagou em ${mesAbr(m)}`, w: 11 })),
+      [{ t: "Contas vencidas", w: 10, tipo: "inteiro" }, { t: `Saldo vencido${sdcData ? " em " + sdcData : ""}`, w: 18, tipo: "moeda" }, { t: "Multa", w: 12, tipo: "moeda" }, { t: "Juros", w: 12, tipo: "moeda" }]);
     const linhas = lista.map((x, i) => { const e = !x.fat && executivo ? executivo(x.l) : null;
-      return [i + 1, x.fat ? null : x.l, x.fat ? "Faturão " + x.fat : x.n, x.ligs, nomeCar(x.c), x.k || "", e ? e.longo || e.txt : "", x.jur ? "sim" : ""]
-        .concat(ms.map((m) => (x.meses.includes(m) ? "sim" : "não")), [x.contas, x.saldo]); });
-    X.baixar(`Fechar_meta_${sup}_${FE.mes}.xlsx`, [{ nome: "Fechar a meta", colunas, linhas }]);
+      return [i + 1, x.fat ? null : x.l, x.fat ? "Faturão " + x.fat : x.n || "Ligação " + x.l, x.ligs, nomeCar(x.c), x.k || "", e ? e.longo || e.txt : "", x.des ? "Desafiador" : "Recuperável", x.des ? x.des.join(", ") : ""]
+        .concat(ms.map((m) => (x.meses.includes(m) ? "sim" : "não")), [x.contas, x.saldo, x.multa || 0, x.juros || 0]); });
+    const prot = (FE.proteger && FE.proteger[sup]) || [];
+    const abas = [{ nome: "Fechar a meta", colunas, linhas }];
+    if (prot.length) abas.push({ nome: "Proteger o forecast", colunas: [{ t: "Nº Ligação", w: 13, tipo: "inteiro" }, { t: "Cliente / Faturão", w: 46 }, { t: "Ligações", w: 9, tipo: "inteiro" }, { t: "Carteira", w: 15 },
+      { t: "Executivo de contas", w: 34 }, { t: "Vencimento", w: 12 }, { t: "Atraso médio (dias)", w: 12, tipo: "inteiro" }, { t: "Conta do mês", w: 16, tipo: "moeda" }],
+      linhas: prot.map((x) => { const e = !x.fat && executivo ? executivo(x.l) : null; return [x.fat ? null : x.l, x.fat ? "Faturão " + x.fat : x.n, x.ligs, nomeCar(x.c), e ? e.longo || e.txt : "", dm(x.venc), x.dp, x.v]; }) });
+    X.baixar(`Fechar_meta_${sup}_${FE.mes}.xlsx`, abas);
   }
 
   raiz.AbaForecast = { render, _resumoAtraso: resumoAtraso };

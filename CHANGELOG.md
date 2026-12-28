@@ -11,6 +11,14 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.28.0 — 28/12/2026
+- Aba Forecast: cenários de fechamento (forecast; + clientes recuperáveis; + desafiadores) e o risco se os clientes pontuais escorregarem para o mês seguinte.
+- Lista para fechar a meta recalibrada: até 6 contas vencidas por ligação; régua de R$ 3 mil na Leste e R$ 1 mil no Interior; quem já pagou algo no mês fica de fora (deixa o resto para o mês seguinte).
+- Clientes desafiadores em bloco próprio, com o motivo (jurídico, pagamento irregular, 4 a 6 contas), multa e juros, atraso médio e a tratativa (mesmo registro do One Page).
+- Nova lista "Proteger o forecast": clientes que costumam pagar em dia, com conta do mês a vencer e ainda sem pagamento.
+- Forecast: corte num fim de semana ou feriado (crédito antecipado no Acomp) não conta o dia útil seguinte como já realizado.
+- Excel da lista com a classificação (recuperável ou desafiador) e uma aba "Proteger o forecast".
+
 ## 3.27.0 — 24/12/2026
 - Forecast do fechamento do mês (Leste e Interior), calculado no navegador a partir da Arrecadação Diária: vencimento arrecadável × % de pagamento por carteira, combinado com a curva de participação do mês. No teste com jan/25 a nov/26 errou em média 2,5% (Leste) e 3,0% (Interior), contra 5,2% e 8,6% de "realizado + RF restante".
 - One Page: cards de orçamento passam a ser o RF3 vigente (meta), o ajuste mais recente e o RF3 anterior; o 4º card é o Forecast do mês, com a faixa de erro.
