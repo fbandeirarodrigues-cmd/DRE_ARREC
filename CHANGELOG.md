@@ -17,6 +17,10 @@ ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia 
 - Clientes desafiadores em bloco próprio, com o motivo (jurídico, pagamento irregular, 4 a 6 contas), multa e juros, atraso médio e a tratativa (mesmo registro do One Page).
 - Nova lista "Proteger o forecast": clientes que costumam pagar em dia, com conta do mês a vencer e ainda sem pagamento.
 - Forecast: corte num fim de semana ou feriado (crédito antecipado no Acomp) não conta o dia útil seguinte como já realizado.
+- Cenários com quantidade de clientes e valor; faturão conta como 1 cliente e, se qualquer unidade pagou no mês, sai inteiro da lista.
+- Clique no faturão abre as unidades (ligação, contas e saldo); o Excel ganha a aba "Unidades dos faturões".
+- Métricas calculadas a cada atualização: quantos clientes pagam sozinhos até o fim do mês e quantos pagam de novo (mês anterior, mesmo dia de corte) e o erro do "realizado + RF restante".
+- Proteger o forecast usa a conta que vence no mês de qualquer referência (o grupo 65, de grandes clientes, é faturado no fim do mês anterior).
 - Excel da lista com a classificação (recuperável ou desafiador) e uma aba "Proteger o forecast".
 
 ## 3.27.0 — 24/12/2026

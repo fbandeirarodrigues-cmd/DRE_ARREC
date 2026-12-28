@@ -859,3 +859,7 @@ body.so-aba #abas, body.so-aba #btnImprimir { display:none; } /* fica s√≥ o bot√
 .pf-trat { border:0; background:none; padding:0; cursor:pointer; }
 .pf-trat:not(:has(span)) { color:var(--azul-mar); font-weight:700; text-decoration:underline; font-size:11px; }
 .pf-ult { display:block; color:var(--cinza-2); font-size:10.5px; margin-top:2px; }
+.pf-cen td small { display:block; }
+.pf-fat { border:0; background:none; padding:0; font:inherit; font-weight:700; color:var(--azul-mar); cursor:pointer; text-align:left; text-decoration:underline dotted; }
+.pf-fat-lista { max-height:60vh; overflow:auto; }
+.pf-fechar .pf-esc td:nth-child(2), .pf-fechar .pf-esc th:nth-child(2), .pf-fat-lista td:nth-child(3), .pf-fat-lista th:nth-child(3) { text-align:left; }

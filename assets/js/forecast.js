@@ -180,15 +180,21 @@
     // ---------- acurácia: últimos meses fechados, simulando cada dia útil ----------
     const FAIXAS = [[1, 5, "1º a 5º DU"], [6, 10, "6º a 10º DU"], [11, 15, "11º a 15º DU"], [16, 99, "16º DU em diante"]];
     const acc = {};
-    function acuracia(sup, ymAtual, nMeses = 12) {
+    // orcDu(ym) (opcional): orçado por dia útil do RF vigente do mês, para comparar com "realizado + RF restante"
+    function acuracia(sup, ymAtual, nMeses = 12, orcDu) {
       const kk = sup + "|" + ymAtual;
       if (acc[kk]) return acc[kk];
-      const meses = [], erros = [];
+      const meses = [], erros = [], errosRF = [];
       for (let i = nMeses; i >= 1; i--) {
         const ym = somaMes(ymAtual, -i), n = duMes[ym], T = TOT[sup + "|" + ym];
         if (!n || !T) continue;
         const pts = [];
         for (let k = 1; k < n; k++) { const p = prever(sup, ym, k, { semPiso: true }); if (p) { const e = p.total / T - 1; pts.push({ k, e }); erros.push({ ym, k, e }); } }
+        const o = orcDu ? orcDu(ym) : null;
+        if (o && o.length) {
+          const tot = o.reduce((a, b) => a + b, 0); let real = 0, ate = 0;
+          if (tot > 0) for (let k = 1; k < n; k++) { real += realDu(sup, ym, k); ate += o[k - 1] || 0; errosRF.push({ k, e: (real + tot - ate) / T - 1 }); }
+        }
         if (pts.length) meses.push({ ym, total: T, pts });
       }
       const faixas = FAIXAS.map(([a, b, rot]) => {
@@ -197,8 +203,10 @@
         return { rot, de: a, ate: b, n: es.length, mae: es.length ? abs.reduce((s, v) => s + v, 0) / es.length : null,
           p80: abs.length ? abs[Math.floor(0.8 * (abs.length - 1))] : null, vies: es.length ? es.reduce((s, v) => s + v, 0) / es.length : null };
       });
-      const abs = erros.map((x) => Math.abs(x.e));
-      return (acc[kk] = { meses, faixas, mae: abs.length ? abs.reduce((s, v) => s + v, 0) / abs.length : null });
+      const abs = erros.map((x) => Math.abs(x.e)), absRF = errosRF.map((x) => Math.abs(x.e));
+      faixas.forEach((f) => { const es = errosRF.filter((x) => x.k >= f.de && x.k <= f.ate); f.maeRF = es.length ? es.reduce((s, x) => s + Math.abs(x.e), 0) / es.length : null; });
+      return (acc[kk] = { meses, faixas, mae: abs.length ? abs.reduce((s, v) => s + v, 0) / abs.length : null,
+        maeRF: absRF.length ? absRF.reduce((s, v) => s + v, 0) / absRF.length : null });
     }
     const faixaDe = (ac, k) => ac && ac.faixas.find((f) => k >= f.de && k <= f.ate);
 

@@ -357,6 +357,7 @@
     const dia = {}, cliDia = {};
     // perfil de pagamento (só nos meses recentes): atraso = crédito − vencimento, por superintendência e carteira
     const perf = {}, virada = {}, esc = new Map();
+    const dias1 = new Map(); // ligação -> [1º dia, último dia] de crédito no mês (taxas de recuperação natural)
     await lerCsv(blob, h, (f) => {
       const va = num(f[iVa]);
       if (!(va > 0)) return;
@@ -383,6 +384,7 @@
       }
       if (data(f[iDc]).slice(0, 7) === mes) {
         soma.set(l, (soma.get(l) || 0) + va); qtd.set(l, (qtd.get(l) || 0) + 1);
+        if (comPagos) { const dd = +dCred.slice(8, 10), e = dias1.get(l); if (!e) dias1.set(l, [dd, dd]); else { if (dd < e[0]) e[0] = dd; if (dd > e[1]) e[1] = dd; } }
         if (!nomes.has(l) && iCli >= 0) nomes.set(l, consertaNome(f[iCli]));
         if (!extra.has(l)) extra.set(l, [semCodigo(f[iZ]), semCodigo(f[iU])]);
       }
@@ -405,6 +407,8 @@
     let pagos = null, nm = null;
     if (comPagos) {
       const ls = [...soma.keys()].sort((a, b) => a - b); pagos = ls.map((l, i) => (i ? l - ls[i - 1] : l));
+      // dias do 1º e do último crédito, alinhados com "pagos" (2 números pequenos por ligação)
+      pagos = { d: pagos, p: ls.map((l) => (dias1.get(l) || [0])[0]), u: ls.map((l) => (dias1.get(l) || [0, 0])[1]) };
       nm = {}; for (const [l, v] of soma) if (v >= 200 && nomes.get(l)) nm[l] = nomes.get(l).slice(0, 48);
     }
     if (!bloco) return { mes, top, pg, dc, dia, pagos, nm };
@@ -548,14 +552,14 @@
     const agora = new Date(), mesVig = `${agora.getFullYear()}-${p2(agora.getMonth() + 1)}`, mesAntVig = mesAnt(mesVig), mesAnt2Vig = mesAnt(mesAntVig);
     const perfil = {}, virada = {}, escStats = {}, escL = new Map(), perfilMeses = [];
     // lista para fechar a meta: quem pagou em cada um dos 4 meses mais recentes (o vigente e os 3 anteriores)
-    const mesAnt3Vig = mesAnt(mesAnt2Vig), pagouMes = {}, nomeLig = {};
+    const mesAnt3Vig = mesAnt(mesAnt2Vig), pagouMes = {}, nomeLig = {}, diasMes = {};
     for (const a of id.arr) {
       const k = `arr|${assinatura(a.it)}|${kMat}`;
       manter.add(k);
       const comDia = a.mes === mesVig || a.mes === mesAntVig || a.mes === mesAnt2Vig, comPagos = comDia || a.mes === mesAnt3Vig;
       let r = await ler(k);
       if (r && comDia && (!r.dia || !r.perf)) r = null; // lido antes desta versão: relê só este arquivo (totais diários e perfil)
-      if (r && comPagos && !r.pagos) r = null; // idem: quem pagou no mês (lista para fechar a meta)
+      if (r && comPagos && !(r.pagos && r.pagos.d)) r = null; // idem: quem pagou no mês e em que dias (lista para fechar a meta)
       if (!r) {
         try { r = await lerArrecadacao(await a.it.abrir(), a.h, a.mes, busca, avanca(`Lendo a arrecadação por cliente de ${a.mes.slice(5)}/${a.mes.slice(0, 4)}...`, a.it.tamanho), comDia ? blocoDe(a.it.nome) : null, comPagos); await gravar(k, r); }
         catch (e) { avisos.push(`${nomeArq(a.it.nome)}: ${e.message || e}`); feito += a.it.tamanho || 1; continue; }
@@ -580,8 +584,9 @@
         }
       }
       if (comPagos && r.pagos) {
-        const S = pagouMes[r.mes] || (pagouMes[r.mes] = new Set()); let l = 0;
-        for (const d of r.pagos) { l += d; S.add(l); }
+        const S = pagouMes[r.mes] || (pagouMes[r.mes] = new Set()), Dm = diasMes[r.mes] || (diasMes[r.mes] = new Map()); let l = 0;
+        r.pagos.d.forEach((d, i) => { l += d; S.add(l); const p = r.pagos.p[i], u = r.pagos.u[i], e = Dm.get(l);
+          if (!e) Dm.set(l, [p, u]); else { if (p < e[0]) e[0] = p; if (u > e[1]) e[1] = u; } });
         for (const [x, n] of Object.entries(r.nm || {})) if (!nomeLig[x]) nomeLig[x] = n;
       }
       if (comDia) for (const [kd, v] of Object.entries(r.dia || {})) { const s = dia[kd] || (dia[kd] = [0, 0, 0, 0]); for (let i = 0; i < 4; i++) s[i] += v[i]; }
@@ -633,13 +638,17 @@
     const hojeIso = `${agora.getFullYear()}-${p2(agora.getMonth() + 1)}-${p2(agora.getDate())}`;
     if (saldo && pagouMes[mesVig]) {
       const grupos = new Map(), sdL = {};
+      // faturão = 1 cliente: se qualquer unidade pagou no mês, o faturão já pagou e fica de fora inteiro
+      const fatPagou = new Set(); for (const l of pagouMes[mesVig]) if (carteira[l] && carteira[l][2]) fatPagou.add(carteira[l][2]);
       for (const [l, s, q, mu, ju] of saldo) {
         if (pagouMes[mesVig].has(l) || !(q >= 1 && q <= 6)) continue;
+        if (carteira[l] && carteira[l][2] && fatPagou.has(carteira[l][2])) continue;
         const x = busca(l); if (!x || !fechar[x.s]) continue;
         const fat = carteira[l] && carteira[l][2] ? carteira[l][2] : "";
         const chave = fat ? `F|${x.s}|${fat}` : `L|${l}`;
-        const g = grupos.get(chave) || { s: x.s, fat, l, c: x.c, k: x.k, saldo: 0, multa: 0, juros: 0, contas: 0, maxQ: 0, ligs: 0, meses: new Set(), jur: false };
+        const g = grupos.get(chave) || { s: x.s, fat, l, c: x.c, k: x.k, saldo: 0, multa: 0, juros: 0, contas: 0, maxQ: 0, ligs: 0, meses: new Set(), jur: false, mb: [] };
         g.saldo += s; g.multa += mu || 0; g.juros += ju || 0; g.contas += q; g.maxQ = Math.max(g.maxQ, q); g.ligs++;
+        if (fat) g.mb.push([l, Math.round(s * 100) / 100, q]);
         ant3.forEach((m) => { if (pagouMes[m] && pagouMes[m].has(l)) g.meses.add(m); });
         if (/projuris/i.test(x.c) || (carteira[l] && carteira[l][1])) g.jur = true;
         grupos.set(chave, g);
@@ -654,11 +663,29 @@
         const dp = !g.fat && cand[g.l] && cand[g.l].dp ? cand[g.l].dp[0] : null;
         const r2 = (v) => Math.round(v * 100) / 100;
         fechar[g.s].push({ l: g.l, fat: g.fat, n: g.fat || nomeLig[g.l] || (cand[g.l] && cand[g.l].n) || "", c: g.c, k: g.k, saldo: r2(g.saldo), multa: r2(g.multa), juros: r2(g.juros),
-          contas: g.contas, ligs: g.ligs, meses: ant3.filter((m) => g.meses.has(m)), jur: g.jur, des: motivos.length ? motivos : null, dp });
+          contas: g.contas, ligs: g.ligs, meses: ant3.filter((m) => g.meses.has(m)), jur: g.jur, des: motivos.length ? motivos : null, dp,
+          mb: g.fat ? g.mb.sort((a, b) => b[1] - a[1]).map(([l, s, q]) => [l, nomeLig[l] || (cand[l] && cand[l].n) || "", s, q]) : null });
       }
       for (const s of Object.keys(fechar)) {
         fechar[s] = fechar[s].sort((a, b) => b.saldo - a.saldo).slice(0, 200); // ranking pelo valor vencido
         fechar[s].forEach((o) => { if (!o.fat) poe(o.l); });
+      }
+    }
+    // Taxas de recuperação natural, medidas no mês anterior até o mesmo dia do mês de hoje (acompanham cada atualização):
+    // natural = de quem pagou no mês retrasado e nada até o dia D do mês anterior, quantos pagaram depois de D;
+    // repete = de quem já tinha pago algo até D, quantos pagaram de novo depois de D.
+    const taxas = {};
+    {
+      const Dm = diasMes[mesAntVig], Sant = pagouMes[mesAnt2Vig];
+      // dia de corte = último dia com crédito no Acomp do mês vigente (até hoje)
+      let D = 0; for (const e of (diasMes[mesVig] || new Map()).values()) if (e[1] > D && e[1] <= agora.getDate()) D = e[1];
+      if (!D) D = agora.getDate();
+      if (Dm && Sant) for (const s of ["LESTE", "INTERIOR"]) {
+        let base = 0, rec = 0, baseR = 0, rep = 0;
+        for (const l of Sant) { const x = busca(l); if (!x || x.s !== s) continue; const e = Dm.get(l);
+          if (!e || e[0] > D) { base++; if (e) rec++; } }
+        for (const [l, e] of Dm) { if (e[0] > D) continue; const x = busca(l); if (!x || x.s !== s) continue; baseR++; if (e[1] > D) rep++; }
+        taxas[s] = { natural: base ? rec / base : null, repete: baseR ? rep / baseR : null, base, baseR, dia: D, mes: mesAntVig };
       }
     }
     // Proteger o forecast: conta do mês vigente ainda a vencer (vencimento de hoje até o fim do mês), sem pagamento no mês,
@@ -666,16 +693,21 @@
     if (pagouMes[mesVig]) {
       const grupos = new Map();
       for (const [l, c] of Object.entries(cand)) {
-        const f = c.ft[mesVig]; if (!f || !f[1] || f[1] < hojeIso || f[1].slice(0, 7) !== mesVig) continue;
+        // conta que vence no mês, de qualquer referência: o grupo 65 (GC) é faturado no fim do mês,
+        // então a conta que vence em dezembro vem da "Fatura de ciclo" de novembro
+        let f = null;
+        for (const o of Object.values(c.ft)) if (o && o[1] && o[1] >= hojeIso && o[1].slice(0, 7) === mesVig && o[0] > 0.5) f = f ? [f[0] + o[0], o[1] < f[1] ? o[1] : f[1]] : [o[0], o[1]];
+        if (!f) continue;
         if (pagouMes[mesVig].has(+l) || !proteger[c.s]) continue;
         if (!c.dp || c.dp[1].length < 2 || c.dp[0] > 3) continue;
         const fat = carteira[l] && carteira[l][2] ? carteira[l][2] : "";
         const chave = fat ? `F|${c.s}|${fat}` : `L|${l}`;
-        const g = grupos.get(chave) || { s: c.s, fat, l: +l, n: fat || c.n, c: c.c, k: c.k, v: 0, venc: f[1], ligs: 0, dp: c.dp[0] };
+        const g = grupos.get(chave) || { s: c.s, fat, l: +l, n: fat || c.n, c: c.c, k: c.k, v: 0, venc: f[1], ligs: 0, dp: c.dp[0], mb: [] };
         g.v += f[0]; g.ligs++; if (f[1] < g.venc) g.venc = f[1]; g.dp = Math.max(g.dp, c.dp[0]);
+        if (fat) g.mb.push([+l, c.n || "", Math.round(f[0] * 100) / 100, f[1]]);
         grupos.set(chave, g);
       }
-      for (const g of grupos.values()) if (g.v >= REGUA[g.s]) proteger[g.s].push(Object.assign(g, { v: Math.round(g.v * 100) / 100 }));
+      for (const g of grupos.values()) if (g.v >= REGUA[g.s]) proteger[g.s].push(Object.assign(g, { v: Math.round(g.v * 100) / 100, mb: g.fat ? g.mb.sort((a, b) => b[2] - a[2]) : null }));
       for (const s of Object.keys(proteger)) {
         proteger[s] = proteger[s].sort((a, b) => b.v - a.v).slice(0, 60);
         proteger[s].forEach((o) => { if (!o.fat) poe(o.l); });
@@ -695,7 +727,7 @@
       },
       top, cand, avisos, mesesArr, ex, dia,
       perfil: { meses: perfilMeses.sort(), porCarteira: perfil, virada, escStats, escorregam },
-      fechar: { lista: fechar, proteger, regua: REGUA, mesesPg: ant3.filter((m) => pagouMes[m]), mes: mesVig, temMes: !!pagouMes[mesVig], hoje: hojeIso },
+      fechar: { lista: fechar, proteger, regua: REGUA, taxas, mesesPg: ant3.filter((m) => pagouMes[m]), mes: mesVig, temMes: !!pagouMes[mesVig], hoje: hojeIso },
     };
   }
 

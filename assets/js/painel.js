@@ -275,7 +275,16 @@
       let k = m.du; const dBiz = fcMotor.primeiraData(ym, k); if (dBiz && c.data < dBiz && k > 1) k--;
       const p = fcMotor.prever(sup, ym, k);
       if (p) {
-        const ac = fcMotor.acuracia(sup, ym), fx = fcMotor.faixaDe(ac, k) || {};
+        // comparação: "realizado + orçado restante" do RF mais recente de cada mês (calculado com os mesmos dados)
+        const ordRF = (r) => { const x = /RF(\d)T(\d\d)/.exec(r); return x ? +x[2] * 10 + +x[1] : 0; };
+        const orcDu = (y) => {
+          const rfs = modelo.rfsDoAno(sup, y.slice(0, 4)).map((x) => x.rf).filter((r) => orcRef(f, r, y).total != null).sort((a, b) => ordRF(b) - ordRF(a));
+          if (!rfs.length) return null;
+          const od = modelo.orcamentoDiario(f, rfs[0], y), n = fcMotor.diasUteis(y), out = new Array(n).fill(0);
+          for (const [d, v] of Object.entries(od)) { let j = 1; while (j < n && fcMotor.primeiraData(y, j) && fcMotor.primeiraData(y, j) < d) j++; out[j - 1] += v; }
+          return out;
+        };
+        const ac = fcMotor.acuracia(sup, ym, 12, orcDu), fx = fcMotor.faixaDe(ac, k) || {};
         const total = m.arr + p.restante, e = fx.p80 || 0.05;
         r = { sup, ym, du: k, n: p.n, realizado: m.arr, restante: p.restante, total, min: total * (1 - e), max: total * (1 + e),
           mae: fx.mae, p80: fx.p80, faixa: fx.rot, acuracia: ac, dias: p.dias, porCarteira: p.porCarteira, data: c.data };
