@@ -14,6 +14,7 @@ ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia 
 ## 3.28.4 — 28/12/2026
 - Aba Forecast: cada lista (recuperáveis, desafiadores, proteger o forecast) mostra o top 10; "Ver todos" abre um popup com a lista inteira.
 - Botão Excel em cada lista (e no popup), com a aba das unidades dos faturões.
+- Clique no número da ligação copia (listas, popup e unidades do faturão), como no One Page.
 - Nome do cliente vem da Base_Mat (NOM_CLIENTE) quando falta no Acomp e na fatura; a Base_Mat é relida uma vez para guardar os nomes.
 
 ## 3.28.3 — 28/12/2026

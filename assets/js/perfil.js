@@ -67,6 +67,7 @@
     const nomeX = (x) => (x.fat ? "Faturão " + x.fat : x.n || "Ligação " + x.l);
     const nomeCel = (x, lista, i) => x.fat && x.mb && x.mb.length ? `<button type="button" class="pf-fat" data-lista="${lista}" data-i="${i}" title="Ver as unidades do faturão">${esc(nomeX(x))} ›</button>` : `<b>${esc(nomeX(x))}</b>`;
     const tx = FE && FE.taxas ? FE.taxas[sup] : null;
+    const ligB = (l) => `<button type="button" class="op-lig pf-lig" data-lig="${l}" title="Clique para copiar o número da ligação">${l}</button>`;
     const quem = (x) => { const e = !x.fat && executivo ? executivo(x.l) : null; return e && e.txt ? " · 👤 " + esc(e.txt) : ""; };
     const pontos = (x) => `<span class="pf-pontos">${(FE.mesesPg || []).map((m) => `<i class="${x.meses.includes(m) ? "ok" : ""}" title="${mesAbr(m)}"></i>`).join("")}</span>`;
     const tratCel = (x, i, lista) => { if (!T) return ""; const inf = T.info(x.l, ymT);
@@ -87,7 +88,7 @@
       const ligs = (L) => `${nFat(L) ? `${nFat(L)} ${nFat(L) > 1 ? "faturões" : "faturão"} · ` : ""}${N0.format(nUni(L))} ligaç${nUni(L) > 1 ? "ões" : "ão"}`;
       const atv = (k) => (abaCen[sup] === k ? " ativo" : "");
       if (!abaCen[sup] || (abaCen[sup] === "prot" && !protF.length)) abaCen[sup] = "rec";
-      h += `<section class="pf-bloco pf-cen"><div class="pf-h3"><h3>Cenários de fechamento</h3><span class="dica">clique no cenário para ver os clientes</span></div>
+      h += `<section class="pf-bloco pf-cen"><div class="pf-h3"><h3>Cenários de fechamento</h3><span class="dica">clique no cenário para ver os clientes · clique no número da ligação para copiar</span></div>
         <div class="pf-cards">
           <button type="button" class="pf-card c-fc${atv("prot")}" data-cen="prot" ${protF.length ? "" : "disabled"}>
             <span class="pf-card-t">1. Forecast</span>
@@ -112,13 +113,13 @@
 
       // listas: top 10 na tela; "ver todos" abre o popup com a lista inteira; Excel em cada lista
       const topN = 10;
-      const linhaRec = (x, i, s) => `<tr><td>${i + 1}</td><td>${nomeCel(x, "rec", i)}<small>${x.fat ? `${x.ligs} ligações` : x.l}${quem(x)}</small></td><td>${esc(nomeCar(x.c))}</td><td>${pontos(x)}</td>
+      const linhaRec = (x, i, s) => `<tr><td>${i + 1}</td><td>${nomeCel(x, "rec", i)}<small>${x.fat ? `${x.ligs} ligações` : ligB(x.l)}${quem(x)}</small></td><td>${esc(nomeCar(x.c))}</td><td>${pontos(x)}</td>
           <td>${N0.format(x.contas)}</td><td><span class="vneg">${reais(x.saldo)}</span></td>${gap > 0 ? `<td>${pct(s / gap, 0)}</td>` : ""}${T ? `<td class="pf-tcel">${tratCel(x, i, "rec")}</td>` : ""}</tr>`;
-      const linhaDes = (x, i) => `<tr><td>${i + 1}</td><td>${nomeCel(x, "des", i)}<small>${x.fat ? `${x.ligs} ligações` : x.l} · ${esc(nomeCar(x.c))}${quem(x)}</small></td>
+      const linhaDes = (x, i) => `<tr><td>${i + 1}</td><td>${nomeCel(x, "des", i)}<small>${x.fat ? `${x.ligs} ligações` : ligB(x.l)} · ${esc(nomeCar(x.c))}${quem(x)}</small></td>
           <td>${x.des.map((m) => `<span class="pf-tag ${m === "jurídico" ? "jur" : ""}">${esc(m)}</span>`).join(" ")}${x.dp != null ? `<small>atraso médio ${x.dp} dias</small>` : ""}</td>
           <td>${pontos(x)}</td><td>${N0.format(x.contas)}</td><td><span class="vneg">${reais(x.saldo)}</span>${x.multa + x.juros > 0 ? `<small>multa ${reais(x.multa)} · juros ${reais(x.juros)}</small>` : ""}</td>
           ${T ? `<td class="pf-tcel">${tratCel(x, i, "des")}</td>` : ""}</tr>`;
-      const linhaProt = (x, i) => `<tr><td>${i + 1}</td><td>${nomeCel(x, "prot", i)}<small>${x.fat ? `${x.ligs} ligações` : x.l}${quem(x)}</small></td><td>${esc(nomeCar(x.c))}</td>
+      const linhaProt = (x, i) => `<tr><td>${i + 1}</td><td>${nomeCel(x, "prot", i)}<small>${x.fat ? `${x.ligs} ligações` : ligB(x.l)}${quem(x)}</small></td><td>${esc(nomeCar(x.c))}</td>
           <td>${dm(x.venc)}</td><td>${x.dp <= 0 ? "em dia" : `${x.dp} dia${x.dp > 1 ? "s" : ""}`}</td><td>${reais(x.v)}</td>${T ? `<td class="pf-tcel">${tratCel(x, i, "prot")}</td>` : ""}</tr>`;
       const cabs = {
         rec: `<th>#</th><th>Cliente</th><th>Carteira</th><th>Pagou em</th><th>Contas</th><th>Saldo vencido</th>${gap > 0 ? "<th>% do gap</th>" : ""}${T ? "<th>Tratativa</th>" : ""}`,
@@ -257,10 +258,11 @@
     const titulos = { rec: "Clientes recuperáveis", des: "Desafiadores", prot: "Proteger o forecast: pontuais com conta a vencer" };
     pfEl.addEventListener("click", (ev) => {
       const b = ev.target.closest("button"); if (!b || !pfEl.contains(b)) return;
+      if (b.dataset.lig) { copiarLig(b); return; }
       if (b.dataset.xls) return baixarLista(b.dataset.xls, fontes[b.dataset.xls], FE, sup, executivo, ctx.sdcData);
       if (b.dataset.todos && tabelaCen) {
         const tipo = b.dataset.todos, L = fontes[tipo];
-        dlgL.innerHTML = `<div class="op-dlg-c"><div class="op-dlg-t"><div><h2>${esc(titulos[tipo])}</h2><p>${nomeSup(sup)} · ${N0.format(L.length)} clientes · ${tipo === "prot" ? "conta do mês" : "saldo vencido"} <b>${reais(L.reduce((a, x) => a + (tipo === "prot" ? x.v : x.saldo), 0))}</b></p></div>
+        dlgL.innerHTML = `<div class="op-dlg-c"><div class="op-dlg-t"><div><h2>${esc(titulos[tipo])}</h2><p>${nomeSup(sup)} · ${N0.format(L.length)} clientes · ${tipo === "prot" ? "conta do mês" : "saldo vencido"} <b>${reais(L.reduce((a, x) => a + (tipo === "prot" ? x.v : x.saldo), 0))}</b> · clique no número da ligação para copiar</p></div>
           <div class="op-dlg-b"><button type="button" class="btn-op pf-xls" data-xls="${tipo}">⬇ Excel</button><button type="button" class="op-fechar" aria-label="Fechar">✕</button></div></div>
           <div class="op-dlg-s pf-lista-s">${tabelaCen(tipo, L.length)}</div></div>`;
         dlgL.querySelector(".op-fechar").addEventListener("click", () => dlgL.close());
@@ -343,12 +345,21 @@
       <div class="op-dlg-t"><div><h2>Faturão ${esc(x.fat)}</h2>
         <p>${x.mb.length} unidade${x.mb.length > 1 ? "s" : ""} · ${esc(nomeCar(x.c))} · ${prot ? "conta do mês" : "saldo vencido"} <b>${prot ? reais(tot) : `<span class="vneg">${reais(tot)}</span>`}</b></p></div>
         <div class="op-dlg-b"><button type="button" class="op-fechar" aria-label="Fechar">✕</button></div></div>
-      <div class="op-dlg-s"><p class="dica">Se a secretaria pagar o faturão, recebemos a referência paga de todas as unidades abaixo.</p>
+      <div class="op-dlg-s"><p class="dica">Se a secretaria pagar o faturão, recebemos a referência paga de todas as unidades abaixo. Clique no número da ligação para copiar.</p>
       <div class="pf-fat-lista"><table class="pf-tab pf-esc"><thead><tr><th>#</th><th>Ligação</th><th>Unidade</th><th>${prot ? "Vencimento" : "Contas"}</th><th>${prot ? "Conta do mês" : "Saldo vencido"}</th></tr></thead><tbody>
-      ${x.mb.map((m, i) => `<tr><td>${i + 1}</td><td>${m[0]}</td><td>${esc(m[1] || "—")}</td><td>${prot ? dm(m[3]) : N0.format(m[3])}</td><td>${prot ? reais(m[2]) : `<span class="vneg">${reais(m[2])}</span>`}</td></tr>`).join("")}
+      ${x.mb.map((m, i) => `<tr><td>${i + 1}</td><td><button type="button" class="op-lig pf-lig" data-lig="${m[0]}" title="Clique para copiar o número da ligação">${m[0]}</button></td><td>${esc(m[1] || "—")}</td><td>${prot ? dm(m[3]) : N0.format(m[3])}</td><td>${prot ? reais(m[2]) : `<span class="vneg">${reais(m[2])}</span>`}</td></tr>`).join("")}
       </tbody></table></div></div></div>`;
     dlg.querySelector(".op-fechar").addEventListener("click", () => dlg.close());
     dlg.showModal();
+  }
+  async function copiarLig(b) {
+    const txt = b.dataset.lig; let ok = false;
+    try { await navigator.clipboard.writeText(txt); ok = true; } catch (e) {
+      const ta = document.createElement("textarea"); ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch (e2) { ok = false; } ta.remove();
+    }
+    const t0 = b.textContent; b.classList.add(ok ? "copiado" : "erro"); b.textContent = ok ? "✓ copiado" : "não copiou";
+    setTimeout(() => { b.textContent = t0; b.classList.remove("copiado", "erro"); }, 1200);
   }
   const abaCen = {}; // cenário aberto por diretoria (prot | rec | des)
   // Excel de cada lista (recuperáveis, desafiadores, proteger o forecast), com as unidades dos faturões
