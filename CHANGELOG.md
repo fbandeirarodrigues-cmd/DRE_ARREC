@@ -13,6 +13,7 @@ ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia 
 
 ## 3.28.5 — 28/12/2026
 - Aba Forecast: a coluna Tratativa mostra só o chip (plano e situação); o texto da anotação fica no popup.
+- Listas do forecast no formato do One Page: nome e curva na 1ª linha, carteira e executivo embaixo, Nº ligação em coluna própria.
 
 ## 3.28.4 — 28/12/2026
 - Aba Forecast: cada lista (recuperáveis, desafiadores, proteger o forecast) mostra o top 10; "Ver todos" abre um popup com a lista inteira.

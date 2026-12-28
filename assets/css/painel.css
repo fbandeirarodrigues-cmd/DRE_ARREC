@@ -896,3 +896,11 @@ body.so-aba #abas, body.so-aba #btnImprimir { display:none; } /* fica s√≥ o bot√
 .op-dlg-b .pf-xls { margin-right:8px; }
 .pf-lig { font-size:11px; padding:1px 6px; min-width:84px; margin-right:2px; }
 .pf-lista-s .pf-lig, .pf-fat-lista .pf-lig { font-size:12px; }
+/* listas do forecast: coluna Cliente no formato do One Page */
+.pf-esc td:nth-child(2) b, .pf-esc td:nth-child(2) .pf-fat { font-weight:700; color:var(--cinza-4, #2F3444); }
+.pf-esc td:nth-child(2) .pf-fat { color:var(--azul-mar); }
+.pf-esc td:nth-child(2) small { display:block; font-size:10.5px; color:var(--cinza-3); margin-top:2px; }
+.pf-esc td:nth-child(2) small .op-exe { color:var(--azul-mar); font-weight:700; }
+.pf-esc td.pf-ligc, .pf-esc th:nth-child(3) { text-align:center; }
+.pf-esc .op-tag { margin-left:4px; }
+.pf-esc td small { display:block; font-size:10.5px; color:var(--cinza-2); }

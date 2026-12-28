@@ -67,8 +67,11 @@
     const nomeX = (x) => (x.fat ? "Faturão " + x.fat : x.n || "Ligação " + x.l);
     const nomeCel = (x, lista, i) => x.fat && x.mb && x.mb.length ? `<button type="button" class="pf-fat" data-lista="${lista}" data-i="${i}" title="Ver as unidades do faturão">${esc(nomeX(x))} ›</button>` : `<b>${esc(nomeX(x))}</b>`;
     const tx = FE && FE.taxas ? FE.taxas[sup] : null;
-    const ligB = (l) => `<button type="button" class="op-lig pf-lig" data-lig="${l}" title="Clique para copiar o número da ligação">${l}</button>`;
-    const quem = (x) => { const e = !x.fat && executivo ? executivo(x.l) : null; return e && e.txt ? " · 👤 " + esc(e.txt) : ""; };
+    const ligB = (l) => `<button type="button" class="op-lig" data-lig="${l}" title="Clique para copiar o número da ligação">${l}</button>`;
+    const quem = (x) => { const e = !x.fat && executivo ? executivo(x.l) : null; return e && e.txt ? ` · <span class="op-exe" title="${esc("Responsável na Carteira Executiva: " + (e.longo || e.txt))}">👤 ${esc(e.txt)}</span>` : ""; };
+    // coluna Cliente no formato do One Page: nome + curva na 1ª linha; carteira (ou ligações do faturão) e executivo embaixo
+    const cliCel = (x, lista, i) => `${nomeCel(x, lista, i)}${x.k && x.k !== "-" ? ` <span class="op-tag">${esc(x.k)}</span>` : ""}<small>${esc([x.c && x.c !== "-" ? x.c : "sem carteira", x.fat ? `${x.ligs} ligações` : ""].filter(Boolean).join(" · "))}${quem(x)}</small>`;
+    const ligCel = (x) => `<td class="pf-ligc">${x.fat ? "—" : ligB(x.l)}</td>`;
     const pontos = (x) => `<span class="pf-pontos">${(FE.mesesPg || []).map((m) => `<i class="${x.meses.includes(m) ? "ok" : ""}" title="${mesAbr(m)}"></i>`).join("")}</span>`;
     const tratCel = (x, i, lista) => { if (!T) return ""; const inf = T.info(x.l, ymT);
       return `<button type="button" class="pf-trat" data-lista="${lista}" data-i="${i}" title="Registrar ou ver as tratativas">${inf.chip || "Tratar"}</button>`; }; // só o chip; o texto fica no popup da tratativa
@@ -113,18 +116,18 @@
 
       // listas: top 10 na tela; "ver todos" abre o popup com a lista inteira; Excel em cada lista
       const topN = 10;
-      const linhaRec = (x, i, s) => `<tr><td>${i + 1}</td><td>${nomeCel(x, "rec", i)}<small>${x.fat ? `${x.ligs} ligações` : ligB(x.l)}${quem(x)}</small></td><td>${esc(nomeCar(x.c))}</td><td>${pontos(x)}</td>
+      const linhaRec = (x, i, s) => `<tr><td>${i + 1}</td><td>${cliCel(x, "rec", i)}</td>${ligCel(x)}<td>${pontos(x)}</td>
           <td>${N0.format(x.contas)}</td><td><span class="vneg">${reais(x.saldo)}</span></td>${gap > 0 ? `<td>${pct(s / gap, 0)}</td>` : ""}${T ? `<td class="pf-tcel">${tratCel(x, i, "rec")}</td>` : ""}</tr>`;
-      const linhaDes = (x, i) => `<tr><td>${i + 1}</td><td>${nomeCel(x, "des", i)}<small>${x.fat ? `${x.ligs} ligações` : ligB(x.l)} · ${esc(nomeCar(x.c))}${quem(x)}</small></td>
+      const linhaDes = (x, i) => `<tr><td>${i + 1}</td><td>${cliCel(x, "des", i)}</td>${ligCel(x)}
           <td>${x.des.map((m) => `<span class="pf-tag ${m === "jurídico" ? "jur" : ""}">${esc(m)}</span>`).join(" ")}${x.dp != null ? `<small>atraso médio ${x.dp} dias</small>` : ""}</td>
           <td>${pontos(x)}</td><td>${N0.format(x.contas)}</td><td><span class="vneg">${reais(x.saldo)}</span>${x.multa + x.juros > 0 ? `<small>multa ${reais(x.multa)} · juros ${reais(x.juros)}</small>` : ""}</td>
           ${T ? `<td class="pf-tcel">${tratCel(x, i, "des")}</td>` : ""}</tr>`;
-      const linhaProt = (x, i) => `<tr><td>${i + 1}</td><td>${nomeCel(x, "prot", i)}<small>${x.fat ? `${x.ligs} ligações` : ligB(x.l)}${quem(x)}</small></td><td>${esc(nomeCar(x.c))}</td>
+      const linhaProt = (x, i) => `<tr><td>${i + 1}</td><td>${cliCel(x, "prot", i)}</td>${ligCel(x)}
           <td>${dm(x.venc)}</td><td>${x.dp <= 0 ? "em dia" : `${x.dp} dia${x.dp > 1 ? "s" : ""}`}</td><td>${reais(x.v)}</td>${T ? `<td class="pf-tcel">${tratCel(x, i, "prot")}</td>` : ""}</tr>`;
       const cabs = {
-        rec: `<th>#</th><th>Cliente</th><th>Carteira</th><th>Pagou em</th><th>Contas</th><th>Saldo vencido</th>${gap > 0 ? "<th>% do gap</th>" : ""}${T ? "<th>Tratativa</th>" : ""}`,
-        des: `<th>#</th><th>Cliente</th><th>Por que é desafiador</th><th>Pagou em</th><th>Contas</th><th>Saldo vencido</th>${T ? "<th>Tratativa</th>" : ""}`,
-        prot: `<th>#</th><th>Cliente</th><th>Carteira</th><th>Vencimento</th><th>Atraso médio</th><th>Conta do mês</th>${T ? "<th>Tratativa</th>" : ""}`,
+        rec: `<th>#</th><th>Cliente</th><th>Nº ligação</th><th>Pagou em</th><th>Contas</th><th>Saldo vencido</th>${gap > 0 ? "<th>% do gap</th>" : ""}${T ? "<th>Tratativa</th>" : ""}`,
+        des: `<th>#</th><th>Cliente</th><th>Nº ligação</th><th>Por que é desafiador</th><th>Pagou em</th><th>Contas</th><th>Saldo vencido</th>${T ? "<th>Tratativa</th>" : ""}`,
+        prot: `<th>#</th><th>Cliente</th><th>Nº ligação</th><th>Vencimento</th><th>Atraso médio</th><th>Conta do mês</th>${T ? "<th>Tratativa</th>" : ""}`,
       };
       tabelaCen = (tipo, n) => {
         const L = tipo === "rec" ? rec : tipo === "des" ? des : protF; let s = 0;
