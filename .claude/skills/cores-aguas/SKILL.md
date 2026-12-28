@@ -1,12 +1,22 @@
 ---
 name: "cores-aguas"
-description: Paleta de cores oficial dos painéis e relatórios da Águas do Rio, tirada do guia institucional Aegea ("Padrão Águas do Rio", paleta institucional com Azul Mar e Turquesa Rio). Use esta skill sempre que for criar ou ajustar qualquer painel HTML, relatório, planilha Excel, apresentação PowerPoint, documento Word ou gráfico para a Águas do Rio, mesmo que o usuário não peça as cores de forma explícita. Use também quando o usuário mencionar "cores águas", "paleta Águas do Rio", "paleta Aegea", "padrão visual", "cores do painel", "cores do relatório" ou pedir que algo fique "com a cara da marca".
+description: Padrão visual oficial dos painéis e relatórios da Águas do Rio, pelo Guia de Marca Aegea v14 (19/12/2023) e pela apresentação "Padrão Águas do Rio": paleta institucional (Azul Mar e Turquesa Rio), proporção de cores, contraste, logo em vetor e cor do logo por fundo, tipografia, ícones, texturas (com a textura Lençóis pronta), grafismos e fotos. Use esta skill sempre que for criar ou ajustar qualquer painel HTML, relatório, planilha Excel, apresentação PowerPoint, documento Word ou gráfico para a Águas do Rio, mesmo que o usuário não peça as cores de forma explícita. Use também quando o usuário mencionar "cores águas", "paleta Águas do Rio", "paleta Aegea", "padrão visual", "cores do painel", "cores do relatório" ou pedir que algo fique "com a cara da marca".
 ---
 
-# Cores Águas (paleta institucional Aegea)
+# Cores Águas (padrão visual Águas do Rio / Aegea)
 
-Fonte: apresentação "Padrão Águas do Rio" (slides "Paleta Institucional", "Outros grafismos" e "Ícones"). Ela substitui a
-paleta antiga dos painéis (marinho `#1A2740` com laranja `#E8710A`), que **não deve mais ser usada** neste projeto.
+Fontes:
+- **Guia de Marca Aegea v14** (19/12/2023, 229 páginas; "231109_GUIA_DE_MARCA_AEGEA - Atual.pdf"). Em conflito, vale o guia.
+- Apresentação "Padrão Águas do Rio" (slides "Paleta Institucional", "Outros grafismos" e "Ícones").
+
+A paleta antiga dos painéis (marinho `#1A2740` com laranja `#E8710A`) **não deve mais ser usada**.
+
+Arquivos de marca nesta skill (tirados do PDF na maior resolução que ele tem):
+
+| Arquivo | O que é | Página do guia |
+|---|---|---|
+| `assets/logo-aguas-do-rio.svg` | Logo da concessionária "ÁGUAS DO / ae RIO" em vetor, cor = `currentColor` | p. 52 |
+| `assets/textura-lencois.jpg` | Textura "Lençóis" (marinho → Azul Mar → Turquesa), 924×515 px | p. 85-86 |
 
 Use as cores **exatamente** como estão aqui. Não invente tons novos; se faltar uma cor para algum uso, escolha a mais
 próxima destas tabelas e diga ao usuário qual foi usada.
@@ -17,6 +27,14 @@ próxima destas tabelas e diga ao usuário qual foi usada.
    faixas, caixas e outros elementos de grande área.
 2. **Paleta secundária**: **só em pequenos detalhes**, como ícones, elementos, números de destaque e gráficos.
 3. **Paleta neutra**: complementa a principal (fundos, bordas, textos).
+
+### Proporção nas peças (guia p. 69)
+
+As cores institucionais dominam. Combinações sugeridas pelo guia, sempre somando 100%:
+- 50% Azul Mar · 20% Turquesa Rio · 10% secundária · 20% neutra;
+- 50% neutra (branco/cinza) · 20% Azul Mar · 10% Turquesa · 20% secundária, para peças claras, como os painéis.
+
+Mesmo em pouca quantidade, o Turquesa Rio se destaca: não precisa de muita área.
 
 ## Paleta principal
 
@@ -78,15 +96,70 @@ Regra de significado: **Azul Mar = principal · Turquesa = destaque/positivo · 
 - Número negativo em texto: Vermelho Pitanga só em tamanho grande/negrito; em texto pequeno use `#D93A3F`
   (Pitanga escurecido, contraste 4,5) e avise o usuário que é a variação de contraste.
 
-## Grafismos do guia
+## Logo (guia p. 44-52)
 
-- **Tags**: retângulos com cantos totalmente arredondados (pílulas), preenchidos com qualquer cor da paleta. Use para
-  situação ("Acima da meta", "Abaixo", "Em análise").
+- Use sempre o arquivo original (`assets/logo-aguas-do-rio.svg`). Não redesenhe, não distorça, não gire, não aplique sombra,
+  gradiente, efeito ou contorno (outline), não troque a fonte nem a posição dos elementos.
+- **Cor do logo pelo fundo:**
+
+| Fundo | Logo |
+|---|---|
+| Azul Mar ou Azul Mar – Sombra | Turquesa Rio `#17E3CB` (versão negativa) |
+| Branco, Cinza 1 ou Turquesa | Azul Mar `#0027BD` |
+| Pitaia, Açaí, Cacau ou Café | Branco |
+
+- Área de proteção: em volta do logo, no mínimo a altura do "a" do símbolo.
+- Tamanho mínimo em tela: 35 px de altura (logo completo) e 24 px (só o símbolo "ae").
+- Em HTML, embuta o SVG no código (não use `<img src>`), para a cor vir do CSS (`color:`) e o logo ir junto no HTML
+  independente.
+
+## Tipografia (guia p. 71-79)
+
+- Aegea Sans (títulos) e Aegea Move (destaques) são fontes proprietárias: não existem na web nem no Office comum.
+- **DM Sans** (Google Fonts) é a fonte do guia para web e textos longos: Medium nos subtítulos, Regular no texto corrido.
+- **Arial** (e Georgia) é a alternativa oficial quando não dá para usar as fontes institucionais, inclusive em e-mails e
+  documentos do Office. **Painéis, Excel, Word e PowerPoint ficam em Arial**: não depende de internet nem muda a impressão.
+- Números de destaque: negrito, maiores, na cor principal.
+
+## Ícones (guia p. 80-84)
+
+- Estilo de linha, leve, com pequenas aberturas e cantos curvos (inspirado no logo). Grade de 24×24 px; tamanhos 12, 24, 32
+  e 64 px.
+- **Uma cor só por ícone**, da paleta. Ícone Azul Mar só sobre Branco, Cinza 1 ou Turquesa Sombra.
+- Não use gradiente, efeito, contorno extra nem rotação; não distorça e não mude a espessura da linha.
+
+## Texturas (guia p. 85-92)
+
+- São desenhos próprios da marca, inspirados em lençóis, praias, rios e lagos. Use sempre o original (`assets/textura-lencois.jpg`).
+- Podem ser **fundo de capa ou de cabeçalho**. Não distorça (em CSS: `background-size: cover`, nunca esticar), não aplique
+  efeitos e não use cores fora da paleta.
+- Texto por cima precisa de contraste: ponha um véu Azul Mar – Sombra translúcido do lado do texto e use texto branco.
+- Nas texturas da marca, o Turquesa Rio é a cor de destaque, com o Azul Mar fazendo a transição.
+
+```css
+.topo { color:#fff; background-color:#111799;
+  background-image:linear-gradient(90deg, rgba(17,23,153,.78) 0%, rgba(17,23,153,.45) 40%, rgba(17,23,153,0) 70%),
+    url("data:image/jpeg;base64,COLE_AQUI"); /* base64 -w0 assets/textura-lencois.jpg */
+  background-size:cover, cover; background-position:center, center 64%; background-repeat:no-repeat; }
+```
+Embutir em base64 (≈ 22 KB) faz a textura valer no GitHub Pages, no HTML independente e sem internet.
+
+## Grafismos e tags (guia p. 98-101 e "Padrão Águas do Rio")
+
+- **Grafismos** (formas orgânicas que dão movimento e protegem textos e fotos): podem ser redimensionados, girados e
+  espelhados. Não distorça, não aplique efeitos, não use cores fora da paleta e não sangre o grafismo em só um lado da peça.
+- **Tags**: pílulas (cantos totalmente arredondados) preenchidas com uma cor da paleta, para situação ("Acima da meta",
+  "Abaixo", "Em análise"). Texto em cor com contraste (ver Contraste).
 - **Setas `›`** (chevrons) nas cores da paleta como marcadores de lista e navegação.
 - **Linhas finas** em Azul Mar e Cinza 1 como divisórias.
-- **Fundos com textura orgânica** azul e turquesa (manchas fluidas, ondas) para capa ou cabeçalho. Em HTML, aproxime com
-  degradê `linear-gradient(120deg, #111799 0%, #0027BD 55%, #17E3CB 130%)` ou SVG de ondas nas mesmas cores.
-- **Ícones** podem ir em qualquer cor da paleta; ícones em Azul Mar só sobre Branco, Cinza 1 ou Turquesa Sombra.
+- **No máximo 3 tipos de elemento complementar na mesma peça** (ícones, texturas, grafismos, fotos). Num painel com textura
+  no cabeçalho e ícones no menu, não acrescente grafismo.
+
+## Fotos (guia p. 102 em diante)
+
+- Naturais, realistas e leves, com pessoas reais, diversidade e luz natural; foco no tema da mensagem.
+- Evite: baixa qualidade, fotos superproduzidas ou com excesso de efeitos, imagens fantasiosas ou muito abstratas, fotos
+  poluídas e **água suja ou poluída**.
 
 ## Bloco CSS pronto (HTML)
 
@@ -110,9 +183,10 @@ Fonte: **Arial** (fonte do tema do guia), com reserva `Helvetica, sans-serif`.
 
 ## Aplicar fora do HTML
 
-- **Excel (openpyxl):** código sem `#`. Cabeçalho de tabela fundo `0027BD`, fonte branca; sub-cabeçalho `111799`;
+- **Excel (openpyxl):** fonte Arial; código sem `#`. Cabeçalho de tabela fundo `0027BD`, fonte branca; sub-cabeçalho `111799`;
   linha de total `E2E5F0` em negrito; zebra `F4F5FA`; bordas `E2E5F0`; negativo fonte `D93A3F`.
-- **PowerPoint:** títulos `0027BD`; faixas em Azul Mar ou Turquesa; detalhes com a paleta secundária.
+- **PowerPoint:** fonte Arial; títulos `0027BD`; faixas em Azul Mar ou Turquesa; capa com a textura Lençóis e o logo em
+  Turquesa (sobre fundo azul) ou Azul Mar (sobre branco); detalhes com a paleta secundária.
 - **Word:** títulos `0027BD`, subtítulos `111799`, notas `8C91A4`; tabelas como no Excel.
 - **Gráficos em Python (matplotlib):** atual `#0027BD`, anterior `#9DEEE7`, destaque `#17E3CB`, negativo `#FF5C60`,
   grade `#E2E5F0`, texto `#44495C`.
