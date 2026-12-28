@@ -166,16 +166,24 @@
       linhasCar.sort((a, b) => b.peso - a.peso);
     }
     if (linhasCar.length) {
-      const lenta = linhasCar.filter((x) => x.peso >= 0.03).sort((a, b) => b.p80 - a.p80)[0], rapida = linhasCar.filter((x) => x.peso >= 0.03).sort((a, b) => a.p80 - b.p80)[0];
       const barra = (x) => { const a = x.venc, b = x.d5 - x.venc, c = x.d30 - x.d5, d = 1 - x.d30;
         return `<div class="pf-barra" title="até o vencimento ${pct(a)} · 1 a 5 dias ${pct(b)} · 6 a 30 dias ${pct(c)} · mais de 30 dias ${pct(d)}"><i class="b1" style="width:${a * 100}%"></i><i class="b2" style="width:${b * 100}%"></i><i class="b3" style="width:${c * 100}%"></i><i class="b4" style="width:${d * 100}%"></i></div>`; };
+      // quadro enxuto (3.29.4): barra + em dia + atraso típico + quanto ainda entra; "Sem carteira" vai para a nota
+      const semCar = linhasCar.filter((x) => nomeCar(x.car) === "Sem carteira"), visiveis = linhasCar.filter((x) => nomeCar(x.car) !== "Sem carteira");
+      const princ = visiveis[0], relevantes = visiveis.filter((x) => x.peso >= 0.03);
+      const rapidas = relevantes.filter((x) => x !== princ && x.p80 <= 5).map((x) => esc(nomeCar(x.car)));
+      const maisLenta = relevantes.slice().sort((a, b) => b.p80 - a.p80)[0];
+      const lista = (a) => a.length > 1 ? a.slice(0, -1).join(", ") + " e " + a[a.length - 1] : a[0];
+      const frase = princ ? `<b>${esc(nomeCar(princ.car))}</b> é ${pct(princ.peso, 0)} da arrecadação: paga ${pct(princ.venc, 0)} até o vencimento e leva <b>${prazo(princ.p80)}</b> para chegar a 80% do valor.`
+        + (rapidas.length ? ` Pagam rápido (80% em até 5 dias): ${lista(rapidas)}.` : "")
+        + (maisLenta && maisLenta !== princ && maisLenta.p80 > princ.p80 ? ` A mais lenta é <b>${esc(nomeCar(maisLenta.car))}</b> (${pct(maisLenta.peso, 0)} da arrecadação): <b>${prazo(maisLenta.p80)}</b>.` : "") : "";
       h += `<section class="pf-bloco"><h3>Perfil de pagamento por carteira</h3>
-        ${lenta && rapida && lenta !== rapida ? `<p class="pf-frase"><b>${esc(nomeCar(lenta.car))}</b> (${pct(lenta.peso, 0)} da arrecadação) paga ${pct(lenta.venc, 0)} até o vencimento e leva <b>${prazo(lenta.p80)}</b> para chegar a 80% do valor: é a carteira que mais empurra arrecadação para o mês seguinte. ${esc(nomeCar(rapida.car))} chega a 80% em ${prazo(rapida.p80)}.</p>` : ""}
-        <table class="pf-tab"><thead><tr><th>Carteira</th><th>Peso</th><th class="pf-col-barra">Quando paga (pelo valor)</th><th>Até o venc.</th><th>Até 5 dias</th><th>Até 30 dias</th><th>80% pago em</th>${fc ? "<th>Forecast restante</th>" : ""}</tr></thead><tbody>
-        ${linhasCar.map((x) => `<tr><td>${esc(nomeCar(x.car))}</td><td>${pct(x.peso)}</td><td class="pf-col-barra">${barra(x)}</td><td>${pct(x.venc, 0)}</td><td>${pct(x.d5, 0)}</td><td>${pct(x.d30, 0)}</td><td>${prazo(x.p80)}</td>${fc ? `<td>${x.restante != null ? mi(x.restante) : "—"}</td>` : ""}</tr>`).join("")}
+        <p class="pf-frase">${frase}</p>
+        <table class="pf-tab pf-perfil"><thead><tr><th>Carteira</th><th>Peso</th><th class="pf-col-barra">Quando paga (de cada R$ 100 pagos)</th><th title="Parte do valor paga até o dia do vencimento">Paga em dia</th><th title="Dias depois do vencimento até a carteira chegar a 80% do valor pago">Atraso típico</th>${fc ? `<th title="Quanto o forecast ainda espera receber desta carteira até o fim do mês">Ainda entra em ${mesAbr(ym)}</th>` : ""}</tr></thead><tbody>
+        ${visiveis.map((x) => `<tr><td>${esc(nomeCar(x.car))}</td><td>${pct(x.peso)}</td><td class="pf-col-barra">${barra(x)}</td><td>${pct(x.venc, 0)}</td><td>${prazo(x.p80)}</td>${fc ? `<td>${x.restante != null ? mi(x.restante) : "—"}</td>` : ""}</tr>`).join("")}
         </tbody></table>
         <div class="pf-leg"><span><i class="b1"></i>até o vencimento</span><span><i class="b2"></i>1 a 5 dias</span><span><i class="b3"></i>6 a 30 dias</span><span><i class="b4"></i>mais de 30 dias</span>
-        <span class="dica">pagamentos com crédito em ${P.meses.map(mesAbr).join(", ")} · atraso = data do crédito − vencimento</span></div></section>`;
+        <span class="dica">Atraso típico = dias até chegar a 80% do valor. Pagamentos com crédito em ${P.meses.map(mesAbr).join(", ")}${semCar.length ? ` · Sem carteira (${pct(semCar[0].peso)} da arrecadação) fora do quadro` : ""} · passe o mouse na barra para ver os %</span></div></section>`;
     } else {
       h += `<section class="pf-bloco"><h3>Perfil de pagamento por carteira</h3><p class="dica">${ctx.clientesMsg || "Conecte a pasta com os arquivos \"Acomp. de Arrecadação\" dos últimos meses para ver o perfil de pagamento."}</p></section>`;
     }
