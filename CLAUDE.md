@@ -31,5 +31,6 @@ Painel HTML estático (GitHub Pages) de acompanhamento da arrecadação (SCAE) e
 - Proteger o forecast: cliente pontual (média de até 3 dias de atraso, 2 ciclos ou mais) com conta do mês a vencer e sem pagamento no mês.
 - Grupo 65 (grandes clientes) é faturado no fim do mês: a conta que vence no mês vem da Fatura de ciclo do mês anterior.
 - Métricas de texto (pagam sozinhos, erro do RF) são calculadas a cada atualização, nunca fixas.
+- Nome do cliente: Acomp ou Fatura de ciclo; se faltar, NOM_CLIENTE da Base_Mat (guardado à parte e lido só para os clientes das listas).
 - Números negativos sempre em vermelho.
 - Cores: skill `cores-aguas`.

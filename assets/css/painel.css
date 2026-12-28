@@ -887,3 +887,10 @@ body.so-aba #abas, body.so-aba #btnImprimir { display:none; } /* fica s√≥ o bot√
 .pf-lcen.pf-des { border-left-color:#FF9F2E; }
 @media (max-width: 900px) { .pf-cards { grid-template-columns:1fr; } }
 .pf-lcen[hidden] { display:none !important; }
+.pf-todos { margin:8px 0 0; border:1px solid var(--cinza-1); background:#fff; color:var(--azul-mar); font-weight:700; font-size:12px; padding:6px 14px; border-radius:999px; cursor:pointer; }
+.pf-todos:hover { background:var(--zebra); }
+.pf-lista-dlg { width:min(1200px, 94vw); }
+.pf-lista-s { max-height:72vh; overflow:auto; }
+.pf-lista-s thead th { position:sticky; top:0; background:#fff; z-index:1; }
+.pf-esc td:nth-child(2), .pf-esc th:nth-child(2) { text-align:left; }
+.op-dlg-b .pf-xls { margin-right:8px; }

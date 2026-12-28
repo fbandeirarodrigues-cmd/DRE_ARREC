@@ -220,25 +220,27 @@
     const zip = await X.abrir(blob), sst = await X.lerTextosCompartilhados(zip), abas = await X.mapaAbas(zip);
     const aba = [...abas.keys()][0];
     const cl = ["-"], cu = ["-"], idx = (L, v) => { v = String(v == null || v === "" ? "-" : v).trim(); let i = L.indexOf(v); if (i < 0) { L.push(v); i = L.length - 1; } return i; };
-    const ligs = [], cods = [], ecos = [];
+    const ligs = [], cods = [], ecos = [], nomes = [];
     let col = null;
     await X.lerAba(zip, aba, sst, (c) => {
       if (!col) {
         const m = {}; c.forEach((v, i) => { if (v != null) m[norm(v)] = i; });
         if (m.numligacao == null || m.superintendencia == null) return;
-        col = { l: m.numligacao, s: m.superintendencia, c: m.macroclustermacrocluster, k: m.macroclustercurvacliente, e: m.ecototal };
+        col = { l: m.numligacao, s: m.superintendencia, c: m.macroclustermacrocluster, k: m.macroclustercurvacliente, e: m.ecototal, n: m.nomcliente };
         return;
       }
       const l = Math.round(num(c[col.l])), s = supDe(c[col.s]);
       if (!l || !s) return;
       ligs.push(l); ecos.push(col.e != null ? Math.max(0, Math.round(num(c[col.e]))) : 0);
+      nomes.push(col.n != null && c[col.n] != null ? String(c[col.n]).replace(/\s+/g, " ").trim().slice(0, 48) : "");
       cods.push((s === "LESTE" ? 1 : 2) | (idx(cl, col.c != null ? c[col.c] : "-") << 2) | (idx(cu, col.k != null ? c[col.k] : "-") << 8));
     }, aoProg, 20);
     if (!col) throw new Error('a base de matrículas não tem as colunas NUM_LIGACAO e SUPERINTENDENCIA');
     const ord = ligs.map((_, i) => i).sort((a, b) => ligs[a] - ligs[b]);
     const L = new Float64Array(ord.length), C = new Uint16Array(ord.length), E = new Uint32Array(ord.length);
     ord.forEach((o, i) => { L[i] = ligs[o]; C[i] = cods[o]; E[i] = ecos[o]; });
-    return { ligs: L, cods: C, ecos: E, carteiras: cl, curvas: cu };
+    // nomes numa string só (uma linha por ligação, na mesma ordem): lidos só para os clientes das listas
+    return { ligs: L, cods: C, ecos: E, carteiras: cl, curvas: cu, nomes: ord.map((o) => nomes[o].replace(/\n/g, " ")).join("\n") };
   }
   function consulta(mat) {
     const { ligs, cods, ecos, carteiras, curvas } = mat;
@@ -513,11 +515,16 @@
 
     const kMat = "mat|" + assinatura(id.mat.it);
     manter.add(kMat);
+    const kNm = "matnm|" + assinatura(id.mat.it);
+    manter.add(kNm);
     let mat = await ler(kMat);
-    if (!mat) {
+    // os nomes ficam numa chave à parte (pesada): base antiga sem nomes é relida uma vez
+    if (!mat || !(await ler(kNm + "|ok"))) {
       mat = await lerBaseMat(await id.mat.it.abrir(), avanca("Lendo a base de matrículas (só na primeira vez ou quando ela mudar)...", id.mat.it.tamanho));
-      await gravar(kMat, mat);
+      const nm = mat.nomes; delete mat.nomes;
+      await gravar(kMat, mat); await gravar(kNm, nm); await gravar(kNm + "|ok", 1);
     }
+    manter.add(kNm + "|ok");
     feito += id.mat.it.tamanho || 1;
     const busca = consulta(mat);
 
@@ -711,6 +718,22 @@
       for (const s of Object.keys(proteger)) {
         proteger[s] = proteger[s].sort((a, b) => b.v - a.v).slice(0, 60);
         proteger[s].forEach((o) => { if (!o.fat) poe(o.l); });
+      }
+    }
+    // nome do cliente pela Base_Mat (NOM_CLIENTE) para quem ficou sem nome nas listas de fechar a meta e proteger o forecast
+    {
+      const falta = [];
+      for (const s of Object.keys(fechar)) for (const o of fechar[s].concat(proteger[s])) {
+        if (!o.fat && !o.n) falta.push([o, "n", o.l]);
+        (o.mb || []).forEach((m) => { if (!m[1]) falta.push([m, 1, m[0]]); });
+      }
+      if (falta.length) {
+        const txt = await ler(kNm);
+        if (txt) {
+          const nomesM = txt.split("\n"), L = mat.ligs;
+          const idxDe = (lig) => { let lo = 0, hi = L.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m] === lig) return m; if (L[m] < lig) lo = m + 1; else hi = m - 1; } return -1; };
+          for (const [o, k, l] of falta) { const i = idxDe(+l); if (i >= 0 && nomesM[i]) o[k] = nomesM[i]; }
+        }
       }
     }
     for (const s of Object.keys(top)) for (const L of Object.values(top[s])) (L || []).forEach((x) => poe(x.l));
