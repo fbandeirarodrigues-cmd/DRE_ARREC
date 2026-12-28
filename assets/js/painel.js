@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.29.6";
+  const VERSAO_PAINEL = "3.29.7";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -344,7 +344,7 @@
   const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   function duEntreSemCal(a, b) {
     let n = 0;
-    for (let d = new Date(a + "T12:00:00"); ; ) { d.setDate(d.getDate() + 1); const iso = isoLocal(d); if (iso > b) break; if (d.getDay() % 6) n++; }
+    for (let d = new Date(a + "T12:00:00"); ; ) { d.setDate(d.getDate() + 1); const iso = isoLocal(d); if (iso > b) break; if (window.Feriados.diaUtil(iso)) n++; }
     return n;
   }
   /* Exceções pontuais da barra de atualização: no dia "dia", se a planilha de arrecadação tiver dados só até "dadosAte",
@@ -859,7 +859,7 @@
     const dia = modelo.diario(f, ym), orc = temOrc ? modelo.orcamentoDiario(f, rf, ym) : {};
     const fc = fcFiltro(f, ym), fcDia = {};
     if (fc) for (const d of fc.dias) if (d.data) fcDia[d.data] = d.v;
-    const util = (d) => { const w = new Date(d + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6; };
+    const util = (d) => window.Feriados.diaUtil(d);
     const datas = [...new Set([...Object.keys(dia).filter((d) => dia[d].arr > 0.01 && !(d in fcDia)), ...Object.keys(orc), ...Object.keys(fcDia)])].filter(util).sort()
       .filter((d) => !F.duMax || (dia[d] ? dia[d].du : Infinity) <= F.duMax || (!dia[d] && Object.keys(orc).sort().indexOf(d) < F.duMax));
     const mil = m.arr < 2e6, div = mil ? 1e3 : 1e6, un = mil ? "mil" : "Mi", dec = mil ? 0 : 2;
@@ -1146,7 +1146,7 @@
     const rfMeta = rfs[0] || null, meta = rfMeta ? orcRef(f, rfMeta, ym).total : null;
     const fc = forecast(sup, ym);
     const dia = modelo.diario(f, ym), orcD = rfMeta ? modelo.orcamentoDiario(f, rfMeta, ym) : {};
-    const util = (d) => { const w = new Date(d + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6; };
+    const util = (d) => window.Feriados.diaUtil(d);
     const datas = [...new Set([...Object.keys(dia).filter((d) => dia[d].arr > 0.01 && (!fc || d <= fc.data)), ...Object.keys(orcD), ...(fc ? fc.dias.map((x) => x.data).filter(Boolean) : [])])].filter(util).sort();
     // créditos de fim de semana/feriado entram no dia útil seguinte do acumulado
     const diasMes = datas.map((d) => ({ data: d, real: 0, orc: orcD[d] || 0 }));

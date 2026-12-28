@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.29.7 — 28/12/2026
+- Feriados bancários saem dos dias úteis (semanas do One Page e da Arrecadação, gráficos diários e contagem de dias úteis fora do calendário da planilha): nacionais fixos, Carnaval, Sexta-feira Santa, Corpus Christi e São Jorge (RJ). Ex.: 25/12 não aparece mais.
+
 ## 3.29.6 — 28/12/2026
 - Perfil de pagamento por carteira: quantidade de faturas pagas e de ligações por faixa de atraso, ao lado do valor (balão da barra, indicadores e tabela do detalhe da carteira, com o total da superintendência). Ligações são contadas uma vez por faixa e por mês.
 - Na primeira abertura, relê uma vez os 3 arquivos "Acomp. de Arrecadação" mais recentes para contar faturas e ligações.

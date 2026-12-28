@@ -11,6 +11,23 @@
 (function (raiz) {
   "use strict";
 
+  // ---------- feriados bancários (nacionais + São Jorge no RJ): não são dia útil ----------
+  // Fixos e os móveis pela Páscoa (Carnaval seg e ter, Sexta-feira Santa, Corpus Christi).
+  const FIXOS = ["01-01", "04-21", "04-23", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "12-25"];
+  const movCache = {};
+  function moveis(ano) {
+    if (movCache[ano]) return movCache[ano];
+    const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+    const pascoa = Date.UTC(ano, mes - 1, dia), iso = (n) => new Date(pascoa + n * 864e5).toISOString().slice(0, 10);
+    return (movCache[ano] = new Set([iso(-48), iso(-47), iso(-2), iso(60)]));
+  }
+  const feriado = (d) => FIXOS.includes(d.slice(5, 10)) || moveis(+d.slice(0, 4)).has(d.slice(0, 10));
+  // dia útil bancário: seg a sex e não feriado (d = "AAAA-MM-DD")
+  const diaUtil = (d) => { const w = new Date(d.slice(0, 10) + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6 && !feriado(d); };
+  raiz.Feriados = { feriado, diaUtil };
+
   const TODOS = "TODOS";
   const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
   const rotuloMes = (ym) => MESES[+ym.slice(5, 7) - 1] + "/" + ym.slice(2, 4);
@@ -75,7 +92,7 @@
         if (iso > b) break;
         const seg = new Date(d); seg.setDate(seg.getDate() + 1);
         const isoSeg = seg.toISOString().slice(0, 10);
-        const util = CAL[iso] != null && CAL[isoSeg] != null && iso.slice(0, 7) === isoSeg.slice(0, 7) ? CAL[isoSeg] > CAL[iso] : d.getDay() % 6 !== 0;
+        const util = CAL[iso] != null && CAL[isoSeg] != null && iso.slice(0, 7) === isoSeg.slice(0, 7) ? CAL[isoSeg] > CAL[iso] : diaUtil(iso);
         if (util) n++;
       }
       return n;
@@ -285,7 +302,7 @@
     function semanas(f, rf, ym) {
       const dia = diario(f, ym), orc = orcamentoDiario(f, rf, ym), c = corte(f.sup);
       const datas = [...new Set([...Object.keys(dia).filter((d) => dia[d].arr > 0), ...Object.keys(orc)])]
-        .filter((d) => { const w = new Date(d + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6; }).sort();
+        .filter(diaUtil).sort();
       const out = [];
       for (const d of datas) {
         const dt = new Date(d + "T12:00:00Z"), seg = new Date(dt); seg.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7));
