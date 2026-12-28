@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.29.1";
+  const VERSAO_PAINEL = "3.29.2";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -1140,7 +1140,7 @@
     if (!cli.res && cli.estado !== "lendo" && cli.estado !== "erro") carregarClientes();
     const sup = F.sup, c = modelo.corte(sup), ym = c ? c.ym : F.ym;
     const f = { sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null };
-    $("#titulo").textContent = `${sup} · Forecast e Perfil de Pagamento`;
+    $("#titulo").textContent = `${sup} · Forecast`;
     const ordRF = (r) => { const x = /RF(\d)T(\d\d)/.exec(r); return x ? +x[2] * 10 + +x[1] : 0; };
     const rfs = [...new Set(modelo.rfsDoAno(sup, ym.slice(0, 4)).map((x) => x.rf).concat(modelo.rfsDoAno(sup, String(+ym.slice(0, 4) - 1)).map((x) => x.rf)))]
       .filter((r) => /^RF3/.test(r) && orcRef(f, r, ym).total != null).sort((a, b) => ordRF(b) - ordRF(a));

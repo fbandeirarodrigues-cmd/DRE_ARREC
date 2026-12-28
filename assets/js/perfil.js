@@ -41,7 +41,7 @@
     const P = perfil && perfil.porCarteira ? perfil : null;
     const ym = ctx.ym, mesNome = `${MESES_L[+ym.slice(5, 7) - 1]}/${ym.slice(2, 4)}`;
     const pills = ctx.sups.map((s) => `<button type="button" data-sup="${s}" class="${s === sup ? "ativo" : ""}">${nomeSup(s)}</button>`).join("");
-    let h = `<div class="pf-cab"><div><h2>Forecast e Perfil de Pagamento</h2>
+    let h = `<div class="pf-cab"><div><h2>Forecast</h2>
       <div class="dica">${fc ? `${esc(mesNome)} em andamento · dados até ${dm(fc.data)} (${fc.du}º de ${fc.n} dias úteis)` : `${esc(mesNome)} · sem mês em andamento para projetar`}</div></div>
       <div class="pilulas pf-sup" role="group" aria-label="Diretoria">${pills}</div></div>`;
 

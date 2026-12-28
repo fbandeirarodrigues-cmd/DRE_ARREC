@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.29.2 — 28/12/2026
+- Menu: grupo Arrecadação na ordem One Page, Arrecadação, Forecast, Fechamento.
+- A aba "Forecast e Perfil de Pagamento" passa a se chamar só "Forecast" (menu e títulos).
+
 ## 3.29.1 — 28/12/2026
 - Aba Forecast: as listas fixas mostram o top 5 (o "Ver todos" continua abrindo a lista inteira).
 
