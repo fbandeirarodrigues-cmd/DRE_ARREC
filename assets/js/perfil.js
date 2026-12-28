@@ -115,7 +115,7 @@
         <p class="dica">Faturão conta como 1 cliente: se a secretaria paga o faturão, recebemos a referência de todas as unidades. Cenários 2 e 3 = potencial se o saldo vencido for recebido no mês (Saldo de contas${ctx.sdcData ? ` de ${esc(ctx.sdcData)}` : ""}). ${natural}</p></section>`;
 
       // listas: top 10 na tela; "ver todos" abre o popup com a lista inteira; Excel em cada lista
-      const topN = 10;
+      const topN = 5;
       const linhaRec = (x, i, s) => `<tr><td>${i + 1}</td><td>${cliCel(x, "rec", i)}</td>${ligCel(x)}<td>${pontos(x)}</td>
           <td>${N0.format(x.contas)}</td><td><span class="vneg">${reais(x.saldo)}</span></td>${gap > 0 ? `<td>${pct(s / gap, 0)}</td>` : ""}${T ? `<td class="pf-tcel">${tratCel(x, i, "rec")}</td>` : ""}</tr>`;
       const linhaDes = (x, i) => `<tr><td>${i + 1}</td><td>${cliCel(x, "des", i)}</td>${ligCel(x)}
