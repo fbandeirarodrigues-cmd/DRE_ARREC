@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.29.2";
+  const VERSAO_PAINEL = "3.29.3";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -488,8 +488,7 @@
     const titulo = pior === "ok" ? "Bases em dia ✓" : [acoes.length ? `Atualizar: ${acoes.join(", ")}` : "", faltam.length ? `Não carregada: ${faltam.join(", ")}` : ""].filter(Boolean).join(" · ");
     // linha compacta: título + bolinhas por base; o clique abre o detalhe de cada uma
     el.className = "frescor " + pior + (frescorAberto ? " aberto" : "");
-    el.innerHTML = `<button type="button" class="fr-resumo" aria-expanded="${frescorAberto}" title="Clique para ${frescorAberto ? "fechar" : "ver"} o detalhe das bases">
-        <b class="fr-tit">${esc(titulo)}</b>
+    el.innerHTML = `<button type="button" class="fr-resumo" aria-expanded="${frescorAberto}" title="${esc(titulo)} · clique para ${frescorAberto ? "fechar" : "ver"} o detalhe das bases">
         <span class="fr-pontos">${itens.map((x) => `<span class="fr-p ${x.estado}" title="${esc(dicaBase(x))}"><i></i>${esc(x.nome)}</span>`).join("")}</span>
         <span class="fr-seta">${frescorAberto ? "▴ fechar" : "▾ detalhes"}</span></button>`
       + (frescorAberto ? `<div class="fr-det">${itens.map((x) =>

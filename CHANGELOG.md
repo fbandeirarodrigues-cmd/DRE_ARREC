@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.29.3 — 28/12/2026
+- Barra de atualização sem o texto "Atualizar: …" / "Não carregada: …": ficam só as bolinhas por base e o "▾ detalhes" (o resumo vai para a dica do mouse). Mesmo ajuste no Anl_Pagantes (v37) e no Anl_Condominos (0.11.3).
+
 ## 3.29.2 — 28/12/2026
 - Menu: grupo Arrecadação na ordem One Page, Arrecadação, Forecast, Fechamento.
 - A aba "Forecast e Perfil de Pagamento" passa a se chamar só "Forecast" (menu e títulos).
