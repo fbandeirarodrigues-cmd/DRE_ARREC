@@ -247,11 +247,35 @@
     const fmt = (v) => N2.format(v);
     const ds = [g.linha("Realizado", real, g.COR.real, { order: 1, pointRadius: 2 }), g.linha("Forecast", prev, "#9AA0B4", { order: 2, borderDash: [6, 4], pointRadius: 2, pointBorderColor: "#9AA0B4", pointBackgroundColor: "#FFFFFF" })];
     if (ctx.meta) ds.push(g.linha(ctx.rfMeta, metaA, g.COR.orcBorda, { order: 3, pointRadius: 0, borderWidth: 2 }));
-    const ult = rot.length - 1;
+    // rótulos no dia da atualização, no dia seguinte e no fim do mês, em todas as linhas;
+    // no mesmo dia, a linha mais alta leva o rótulo acima do ponto e a mais baixa abaixo (não se sobrepõem)
+    const ult = rot.length - 1, iHoje = dias.findIndex((d) => d.data === fc.data);
+    const marcas = new Set([iHoje, iHoje + 1, ult].filter((i) => i >= 0 && i <= ult));
+    const corRot = ["#0A2A9E", "#6B7186", "#0E7F76"];
+    const rotulos = { id: "pfRotulos", afterDatasetsDraw(ch) {
+      const c = ch.ctx;
+      for (const i of marcas) {
+        const pts = [];
+        ch.data.datasets.forEach((d, k) => { const m = ch.getDatasetMeta(k), v = d.data[i];
+          if (m.hidden || v == null || !m.data[i]) return;
+          if (k === 1 && i === iHoje) return; // forecast = realizado no dia da atualização
+          pts.push({ k, v, x: m.data[i].x, y: m.data[i].y }); });
+        pts.sort((a, b) => a.y - b.y);
+        pts.forEach((p, j) => {
+          // mais alta: acima do ponto; mais baixa: abaixo; do meio: à esquerda do ponto
+          const topo = j === 0, base = j === pts.length - 1 && j > 0, meio = !topo && !base;
+          const tx = fmt(p.v), y = topo ? p.y - 7 : base ? p.y + 7 : p.y, x = meio ? p.x - 8 : i === ult ? p.x + 4 : p.x;
+          c.save(); c.font = "700 10px Arial";
+          c.textAlign = meio || i === ult ? "right" : "center"; c.textBaseline = topo ? "bottom" : base ? "top" : "middle";
+          c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.95)"; c.strokeText(tx, x, y);
+          c.fillStyle = corRot[p.k] || "#2F3444"; c.fillText(tx, x, y); c.restore();
+        });
+      }
+    } };
     g.desenhar("pfGraf", {
       data: { labels: rot, datasets: ds },
-      plugins: [g.pluginRotulos(1, (i, v) => (i === ult ? fmt(v) : null), "#6B7186")],
-      options: { maintainAspectRatio: false, layout: { padding: { top: 14, right: 30 } }, interaction: { mode: "index", intersect: false },
+      plugins: [rotulos],
+      options: { maintainAspectRatio: false, layout: { padding: { top: 16, right: 30, bottom: 4 } }, interaction: { mode: "index", intersect: false },
         plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: R$ ${fmt(c.parsed.y)} Mi` } } },
         scales: { y: { beginAtZero: true, title: { display: true, text: "R$ milhões (acumulado)" }, grid: { color: g.COR.grade }, border: { display: false } }, x: { grid: { display: false } } } },
     });

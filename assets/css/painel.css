@@ -863,3 +863,5 @@ body.so-aba #abas, body.so-aba #btnImprimir { display:none; } /* fica s√≥ o bot√
 .pf-fat { border:0; background:none; padding:0; font:inherit; font-weight:700; color:var(--azul-mar); cursor:pointer; text-align:left; text-decoration:underline dotted; }
 .pf-fat-lista { max-height:60vh; overflow:auto; }
 .pf-fechar .pf-esc td:nth-child(2), .pf-fechar .pf-esc th:nth-child(2), .pf-fat-lista td:nth-child(3), .pf-fat-lista th:nth-child(3) { text-align:left; }
+#modoDiario { margin-left:auto; align-self:center; }
+#modoDiario button { padding:4px 12px; }

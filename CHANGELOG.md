@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.28.1 — 28/12/2026
+- Aba Arrecadação: botão Diário/Acumulado no gráfico do mês, com o mesmo layout (barras do orçamento, linha do realizado, diferenças e forecast tracejado); a escolha fica lembrada no navegador.
+- Aba Forecast: rótulos de valor no dia da atualização, no dia seguinte e no fim do mês, em todas as linhas.
+
 ## 3.28.0 — 28/12/2026
 - Aba Forecast: cenários de fechamento (forecast; + clientes recuperáveis; + desafiadores) e o risco se os clientes pontuais escorregarem para o mês seguinte.
 - Lista para fechar a meta recalibrada: até 6 contas vencidas por ligação; régua de R$ 3 mil na Leste e R$ 1 mil no Interior; quem já pagou algo no mês fica de fora (deixa o resto para o mês seguinte).

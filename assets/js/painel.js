@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.28.0";
+  const VERSAO_PAINEL = "3.28.1";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -836,7 +836,15 @@
       <div class="bm-trilho"><div class="bm-barra clara" style="width:${Math.min(100, p2 * 100)}%"></div>${pf ? `<div class="bm-fc" style="left:${Math.min(99.5, pf * 100)}%" title="Forecast do mês: ${moeda(fc.total)}"></div>` : ""}</div></div>`;
   }
 
+  // visão do gráfico diário: "dia" (valor de cada dia) ou "acum" (acumulado do mês), lembrada no navegador
+  let modoDiario = (() => { try { return localStorage.getItem("dre_arrec:modoDiario") === "acum" ? "acum" : "dia"; } catch (e) { return "dia"; } })();
   function renderDiario(f, ym, rf, m, temOrc) {
+    const acum = modoDiario === "acum";
+    document.querySelectorAll("#modoDiario button").forEach((b) => {
+      b.classList.toggle("ativo", b.dataset.modo === modoDiario);
+      b.onclick = () => { if (modoDiario === b.dataset.modo) return; modoDiario = b.dataset.modo; try { localStorage.setItem("dre_arrec:modoDiario", modoDiario); } catch (e) {} renderDiario(f, ym, rf, m, temOrc); };
+    });
+    $("#tituloDiario").textContent = acum ? "Arrecadação acumulada no mês × orçamento" : "Arrecadação diária × orçamento";
     const dia = modelo.diario(f, ym), orc = temOrc ? modelo.orcamentoDiario(f, rf, ym) : {};
     const fc = fcFiltro(f, ym), fcDia = {};
     if (fc) for (const d of fc.dias) if (d.data) fcDia[d.data] = d.v;
@@ -844,13 +852,18 @@
     const datas = [...new Set([...Object.keys(dia).filter((d) => dia[d].arr > 0.01 && !(d in fcDia)), ...Object.keys(orc), ...Object.keys(fcDia)])].filter(util).sort()
       .filter((d) => !F.duMax || (dia[d] ? dia[d].du : Infinity) <= F.duMax || (!dia[d] && Object.keys(orc).sort().indexOf(d) < F.duMax));
     const mil = m.arr < 2e6, div = mil ? 1e3 : 1e6, un = mil ? "mil" : "Mi", dec = mil ? 0 : 2;
-    const real = datas.map((d) => (dia[d] && !(d in fcDia) ? dia[d].arr / div : null));
-    const prevF = datas.map((d) => (d in fcDia ? fcDia[d] / div : null));
+    let real = datas.map((d) => (dia[d] && !(d in fcDia) ? dia[d].arr / div : null));
+    let prevF = datas.map((d) => (d in fcDia ? fcDia[d] / div : null));
+    if (acum) { // soma corrida: realizado até o último dia realizado e, depois dele, o forecast
+      let s = 0; real = real.map((v) => (v == null ? null : (s += v)));
+      prevF = prevF.map((v) => (v == null ? null : (s += v)));
+    }
     // a linha do forecast sai do último dia realizado
     const iUlt = real.map((v, i) => (v != null ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
     if (fc && iUlt >= 0 && prevF.some((v) => v != null)) prevF[iUlt] = real[iUlt];
-    const plan = datas.map((d) => (orc[d] != null ? orc[d] / div : null));
-    $("#dicaDiario").textContent = (temOrc ? `Barras = ${rf} do dia · linha = realizado · ▲▼ = diferença (R$ ${un})` : "Linha = realizado do dia · orçamento não existe neste recorte")
+    let plan = datas.map((d) => (orc[d] != null ? orc[d] / div : null));
+    if (acum) { let s = 0; plan = plan.map((v) => (v == null ? null : (s += v))); }
+    $("#dicaDiario").textContent = (temOrc ? `Barras = ${rf} ${acum ? "acumulado" : "do dia"} · linha = realizado${acum ? " acumulado" : ""} · ▲▼ = diferença ${acum ? "acumulada " : ""}(R$ ${un})` : `Linha = realizado ${acum ? "acumulado" : "do dia"} · orçamento não existe neste recorte`)
       + (fc ? ` · tracejado cinza = forecast dos dias em aberto (mês: ${moeda(fc.total)})` : "");
     const fmt = (v) => nf(dec).format(v);
     const ds = [G.linha("Realizado", real, COR.real, { order: 1 })];
