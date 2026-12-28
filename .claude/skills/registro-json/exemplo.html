@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Exemplo: registro em JSON na pasta conectada</title>
+<link rel="stylesheet" href="registro-json.css">
+<style>
+  body { font-family: Arial, sans-serif; margin: 24px; color: #191B23; }
+  table { border-collapse: collapse; margin-top: 12px; }
+  td, th { padding: 6px 10px; border-bottom: 1px solid #E2E5F0; text-align: left; font-size: 13px; }
+  button.lin { border: 0; background: none; padding: 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<button id="btnPasta">📁 Conectar pasta</button> <span id="aviso"></span>
+<table>
+  <thead><tr><th>Ligação</th><th>Cliente</th><th>Débito</th><th>Tratativa</th></tr></thead>
+  <tbody id="lista"></tbody>
+</table>
+<dialog class="rj-dlg" id="dlg"></dialog>
+
+<!-- pasta-conectada.js vem da skill conectar-pasta -->
+<script src="../conectar-pasta/pasta-conectada.js"></script>
+<script src="registro-json.js"></script>
+<script>
+  const pasta = criaPastaConectada({ escopo: "exemplo_registro", extensoes: [".json"] });
+  pasta.aoAvisar = (t, erro) => { const a = document.getElementById("aviso"); a.textContent = t; a.style.color = erro ? "#D93A3F" : ""; };
+
+  const reg = criaRegistro({
+    pasta: () => pasta,
+    arquivo: "Registros JSON/tratativas_exemplo.json",
+    categorias: ["Contato", "Visita", "Corte", "Acordo", "Previsão"],
+  });
+
+  // mês em análise (o status "Em andamento" só conta registros deste mês)
+  const hoje = new Date(), MES = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+  const CLIENTES = [
+    { id: "100651256", nome: "CLIENTE EXEMPLO A", carteira: "3. Público", deb: 272500 },
+    { id: "100700001", nome: "CLIENTE EXEMPLO B", carteira: "1. Comercial", deb: 48200.5 },
+  ];
+  const brl = (v) => "R$ " + v.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+
+  function desenhar() {
+    document.getElementById("lista").innerHTML = CLIENTES.map((c) => `<tr>
+      <td>${c.id}</td><td>${c.nome}</td><td>${brl(c.deb)}</td>
+      <td><button class="lin" data-id="${c.id}">${reg.chip(c.id, MES)}</button></td></tr>`).join("");
+  }
+  document.getElementById("lista").onclick = (e) => {
+    const b = e.target.closest("button[data-id]"); if (!b) return;
+    const c = CLIENTES.find((x) => x.id === b.dataset.id);
+    reg.abrir(document.getElementById("dlg"),
+      { id: c.id, titulo: c.nome, grupo: "LESTE", valor: c.deb,
+        subtitulo: `Ligação <b>${c.id}</b> · ${c.carteira} · débito vencido <b>${brl(c.deb)}</b>` },
+      MES, desenhar);
+  };
+
+  async function aoConectar() { await reg.carregar(); desenhar(); }
+  document.getElementById("btnPasta").onclick = async () => { if (await pasta.escolher()) aoConectar(); };
+  pasta.reconectarAoAbrir(aoConectar, "#btnPasta");
+  desenhar();
+</script>
+</body>
+</html>
