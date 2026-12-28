@@ -495,7 +495,7 @@
     const pil = (lista, atual, k) => lista.map((v) => `<button data-k="${k}" data-v="${esc(v)}" class="${v === atual ? "ativo" : ""}">${esc(v)}</button>`).join("");
     alvo.innerHTML = `
       <div class="fc-barra no-print">
-        <div class="fc-grp"><span>Diretoria</span><div class="fc-pil">${pil(ctx.sups, ctx.f.sup, "sup")}</div></div>
+        <div class="fc-grp sup-local" role="group" aria-label="Diretoria"><span>Diretoria</span><div class="fc-pil">${pil(ctx.sups, ctx.f.sup, "sup")}</div></div>
         <label class="fc-grp"><span>Mês de fechamento</span><select id="fcMes">${ctx.meses.map((m) => `<option value="${m}"${m === ctx.ym ? " selected" : ""}>${cap(nomeMes(m))}/${m.slice(0, 4)}</option>`).join("")}</select></label>
         <div class="fc-grp"><span>RF master</span><div class="fc-pil">${pil(D.rfsSel, D.rfAnual, "rf")}</div></div>
         <div class="fc-grp destaque"><span>Eq.: Reajustes</span><div class="fc-pil">${pil(["SIM", "NÃO"], ctx.f.reaj ? "SIM" : "NÃO", "reaj")}</div></div>

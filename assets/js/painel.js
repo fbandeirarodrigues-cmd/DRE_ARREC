@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.28.5";
+  const VERSAO_PAINEL = "3.29.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -669,7 +669,7 @@
     // aba salva que não existe mais (ex.: "drivers", retirada na 3.7.0) volta para Arrecadação
     if (F.aba && !document.querySelector(`#abas button[data-aba="${F.aba}"]`)) F.aba = "arrecadacao";
     const aba = F.aba || "arrecadacao", pend = PENDENTES[aba];
-    document.querySelectorAll("#abas button").forEach((b) => { b.classList.toggle("ativo", b.dataset.aba === aba); b.setAttribute("aria-selected", b.dataset.aba === aba); });
+    document.querySelectorAll("#abas button[data-aba]").forEach((b) => { b.classList.toggle("ativo", b.dataset.aba === aba); b.setAttribute("aria-selected", b.dataset.aba === aba); });
     $("#abaArrec").hidden = aba !== "arrecadacao";
     $("#abaCaixa").hidden = aba !== "caixa";
     $("#abaOne").hidden = aba !== "onepage";
@@ -732,9 +732,21 @@
     el.querySelector(".ap-resumo").onclick = () => { parcialAberto = !parcialAberto; renderParcial(abaParcial); };
     el.hidden = false;
   }
+  // seletor de superintendência no menu lateral: vale para todas as abas
+  function pintarSup() {
+    const s = F.sup || "LESTE";
+    document.querySelectorAll("#navSup button").forEach((b) => b.classList.toggle("ativo", b.dataset.v === s));
+    $("#sobretitulo").textContent = `Águas do Rio · Superintendência ${s === "INTERIOR" ? "Interior" : "Leste"}`;
+  }
+  $("#navSup").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b || b.dataset.v === F.sup) return;
+    F.sup = b.dataset.v; F.car = F.cur = "TODOS";
+    if (modelo) mudou(); else { salvaFiltros(); render(); }
+  });
   function render() {
-    if (!modelo && !dre) return;
+    if (!modelo && !dre) { pintarSup(); return; }
     const aba = aplicarAba();
+    pintarSup();
     renderParcial(aba);
     if (ABAS_DRE.includes(aba) && dre) { renderFrescor(); renderDREAba(aba); return; }
     if (!modelo || !F.ym) { renderFrescor(); return; }

@@ -11,6 +11,12 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.29.0 — 28/12/2026
+- Seletor LESTE | INTERIOR único no menu lateral, abaixo do logo: vale para todas as abas (no celular, fica no começo da barra de abas).
+- Saem os seletores de diretoria de cada aba (DRE, Caixa, Arrecadação, One Page, Fechamento e Forecast); o HTML independente da One Page mantém o dele.
+- Filtros da aba Arrecadação renumerados (1 · Ano a 7 · Dias úteis).
+- O subtítulo do topo acompanha a superintendência escolhida; sai o rodapé "Superintendência Leste / Comercial" do menu.
+
 ## 3.28.5 — 28/12/2026
 - Aba Forecast: a coluna Tratativa mostra só o chip (plano e situação); o texto da anotação fica no popup.
 - Listas do forecast no formato do One Page: nome e curva na 1ª linha, carteira e executivo embaixo, Nº ligação em coluna própria.
