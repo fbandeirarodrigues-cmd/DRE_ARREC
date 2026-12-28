@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.28.2 — 28/12/2026
+- Aba Arrecadação: o gráfico do mês mostra, em cinza, o valor do último dia do forecast (diário e acumulado).
+- Visão acumulada soma também os créditos de fim de semana e feriado, e fecha com o total do mês.
+
 ## 3.28.1 — 28/12/2026
 - Aba Arrecadação: botão Diário/Acumulado no gráfico do mês, com o mesmo layout (barras do orçamento, linha do realizado, diferenças e forecast tracejado); a escolha fica lembrada no navegador.
 - Aba Forecast: rótulos de valor no dia da atualização, no dia seguinte e no fim do mês, em todas as linhas.

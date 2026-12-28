@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.28.1";
+  const VERSAO_PAINEL = "3.28.2";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -855,7 +855,10 @@
     let real = datas.map((d) => (dia[d] && !(d in fcDia) ? dia[d].arr / div : null));
     let prevF = datas.map((d) => (d in fcDia ? fcDia[d] / div : null));
     if (acum) { // soma corrida: realizado até o último dia realizado e, depois dele, o forecast
-      let s = 0; real = real.map((v) => (v == null ? null : (s += v)));
+      // créditos de fim de semana e feriado não viram ponto no gráfico, mas entram no acumulado
+      const credAte = (d) => Object.keys(dia).reduce((a, x) => (x <= d && !(x in fcDia) ? a + dia[x].arr / div : a), 0);
+      real = real.map((v, i) => (v == null ? null : credAte(datas[i])));
+      let s = real.reduce((a, v) => (v == null ? a : v), 0);
       prevF = prevF.map((v) => (v == null ? null : (s += v)));
     }
     // a linha do forecast sai do último dia realizado
@@ -873,6 +876,8 @@
       data: { labels: datas.map((d) => d.slice(8, 10)), datasets: ds },
       plugins: [
         G.pluginRotulos(0, (i, v) => fmt(v)),
+        // valor do último dia do forecast, em cinza
+        fc ? G.pluginRotulos(1, (i, v) => (i === prevF.length - 1 && i !== iUlt ? fmt(v) : null), "#6B7186") : { id: "nadaFc" },
         temOrc ? G.pluginDeltas((i) => real[i] != null && plan[i] != null ? { texto: fmt(Math.abs(real[i] - plan[i])), positivo: real[i] >= plan[i] } : null, { alto: 6 }) : { id: "nada" },
       ],
       options: {
