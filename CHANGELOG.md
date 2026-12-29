@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.34.1 — 29/12/2026
+- Aba Forecast: com a meta já batida, a frase abaixo dos cards passa a dizer "Meta do mês já batida", quanto o realizado passou da meta, quanto o forecast ainda projeta nos dias restantes e o fechamento (% da meta). Antes mostrava "faltam" com valor negativo.
+
 ## 3.34.0 — 29/12/2026
 - Forecast inicial: a mesma conta do forecast feita só com os dados do 1º dia útil do mês (sem os créditos dos dias seguintes como piso). Fica fixo no mês; o forecast "vivo" continua se recalibrando com o realizado.
 - Aba Forecast: 5º card "Forecast inicial (1º DU)" com a acurácia dele (1 − erro médio nos meses fechados), o % da meta e o desvio "Atual vs inicial" (R$ e %); sanfona "Forecast inicial × vivo nos meses fechados" com o erro de cada um contra o realizado (últimos 12 meses).
