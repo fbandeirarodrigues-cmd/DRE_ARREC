@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.29.8";
+  const VERSAO_PAINEL = "3.29.9";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -408,23 +408,32 @@
       const mod = new Date(Math.max(...L.map((a) => a.modificado || 0)));
       const atraso = mod.getTime() ? modelo ? modelo.duEntre(isoLocal(mod), hojeIso) : (isoLocal(mod) === hojeIso ? 0 : 1) : null;
       const ruins = ((cli.res && cli.res.avisos) || []).filter((x) => g.re.test(semAcento(x)));
-      // Acomp: dois arquivos do mesmo mês e da mesma região (R1, R4…) somam em dobro; quase sempre é cópia esquecida
-      let copias = [];
+      // Acomp: dois arquivos do mesmo mês, da mesma região (R1, R4…) e da mesma parte somam em dobro; quase sempre é cópia esquecida
+      let copias = [], resumoArq = "";
       if (g.nome === "Acomp. de Arrecadação") {
-        const grupo = {};
+        const grupo = {}, porMes = {};
         for (const a of L) {
           const n = a.nome.split("/").pop(), m = /(\d{2})\.(\d{2})\s*-\s*Acomp/i.exec(semAcento(n)); if (!m) continue;
-          const r = /\bR\s*(\d)\b[^/]*$/i.exec(n), k = `${m[1]}.${m[2]} R${r ? r[1] : "1"}`;
+          // arquivo dividido por tamanho ("… R4 1", "… R4 2", "… R4 3"): cada parte é um arquivo próprio, não cópia
+          const r = /\bR\s*(\d)\b[^/]*$/i.exec(n), parte = /\bR\s*\d\s+(\d{1,2})\s*\.(csv|txt)$/i.exec(n);
+          const k = `${m[1]}.${m[2]} R${r ? r[1] : "1"}${parte ? " parte " + parte[1] : ""}`;
           (grupo[k] = grupo[k] || []).push(n);
+          // resumo para o detalhe: mês -> região -> nº de partes
+          const mk = `${m[2]}/${m[1]}`, rk = r ? "R" + r[1] : "";
+          ((porMes[mk] = porMes[mk] || {})[rk] = porMes[mk][rk] || new Set()).add(parte ? parte[1] : "");
         }
         copias = Object.entries(grupo).filter(([, v]) => v.length > 1);
+        resumoArq = Object.keys(porMes).sort((a, b) => b.slice(3) + b.slice(0, 2) < a.slice(3) + a.slice(0, 2) ? -1 : 1).map((mk) => {
+          const regs = Object.entries(porMes[mk]).sort().map(([rk, s]) => { const q = [...s].filter(Boolean).length; return rk + (q > 1 ? ` em ${q} partes` : ""); }).filter(Boolean);
+          return mk + (regs.length ? ": " + regs.join(", ") : "");
+        }).join("; ");
       }
       const cmp = g.nome === "Acomp. de Arrecadação" ? conferirEstimativas(F.sup) : null;
       const estado = atraso == null || ruins.length || copias.length ? "atencao" : atraso === 0 ? "ok" : atraso === 1 ? "atencao" : "velha";
       itens.push({ nome: g.nome, freq: "diária", estado,
         alerta: copias.length ? `possível cópia (soma em dobro): ${copias.map(([, v]) => v.join(" e ")).join("; ")}`
           : ruins.length ? `${ruins.length} arquivo(s) com problema` : atraso >= 2 ? `${atraso} dias úteis sem atualizar` : atraso === 1 ? "atualizar hoje" : "",
-        texto: `${L.length} arquivo${L.length > 1 ? "s" : ""} · ${!mod.getTime() ? "data desconhecida" : isoLocal(mod) === hojeIso ? "salvo hoje " + hora(mod) : "salvo em " + dia(mod)}`
+        texto: `${L.length} arquivo${L.length > 1 ? "s" : ""}${resumoArq ? ` (${resumoArq})` : ""} · ${!mod.getTime() ? "data desconhecida" : isoLocal(mod) === hojeIso ? "salvo hoje " + hora(mod) : "salvo em " + dia(mod)}`
           + (cmp ? ` · estimativa × Diária: ${(cmp.pct * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "always" })}% (${cmp.dias} dia${cmp.dias > 1 ? "s" : ""})` : ""),
         arq: L.slice().sort((a, b) => (b.modificado || 0) - (a.modificado || 0)).map((a) => `${a.nome}${a.modificado ? " (salvo em " + dia(new Date(a.modificado)) + ")" : ""}`),
         dica: `${g.dica}${ruins.length ? "\nCom problema: " + ruins.join("; ") : ""}` });

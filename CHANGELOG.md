@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.29.9 — 29/12/2026
+- Acomp. de Arrecadação dividido por tamanho ("… R4 1", "… R4 2", "… R4 3"): as partes são somadas e não disparam mais o aviso de possível cópia. O detalhe da barra de atualização resume os arquivos por mês e região (ex.: "R4 em 3 partes").
+- Arquivo "Acomp" sem a linha de cabeçalho (ex.: parte dividida sem cabeçalho) passa a aparecer como arquivo com problema, em vez de ficar de fora sem aviso.
+
 ## 3.29.8 — 28/12/2026
 - Barra de atualização: o aviso de abas incompletas que só alimentam o Fechamento (Notas pagas e Cluster_Pag, agora chamada "Cluster de pagamento") só aparece quando o mês já fechou na planilha, que é quando o Fechamento é gerado.
 

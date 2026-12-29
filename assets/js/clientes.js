@@ -139,7 +139,7 @@
     return [...m.values()].sort((p, q) => q.v - p.v).slice(0, TOP_GUARDA);
   }
   async function identificar(itens) {
-    const mat = [], arr = [], fat = [], sdc = [], car = [];
+    const mat = [], arr = [], fat = [], sdc = [], car = [], sem = [];
     for (const it of itens) {
       const nome = nomeArq(it.nome);
       if (nome.startsWith("~$")) continue;
@@ -165,6 +165,9 @@
         const mn = /(\d{1,2})-(\d{4})/.exec(nome);
         const ref = r0 || (mn ? `${mn[2]}-${p2(mn[1])}` : null);
         if (ref) fat.push({ it, h, ref });
+      } else if (/acomp/i.test(norm(nome))) {
+        // ex.: parte de um arquivo dividido sem a linha de cabeçalho: não dá para ler e o valor ficaria de fora
+        sem.push(`${nome}: sem o cabeçalho do Acomp (VAL_AUTENTICADO, DATA_CREDITO…), não foi lido`);
       }
     }
     const maisRecente = (L, k) => { const m = new Map(); L.forEach((x) => { const o = m.get(k(x)); if (!o || (x.it.modificado || 0) > (o.it.modificado || 0)) m.set(k(x), x); }); return [...m.values()]; };
@@ -182,6 +185,7 @@
       arr: arrs, fat: fats.filter((x) => refs.includes(x.ref)).sort((a, b) => a.ref.localeCompare(b.ref)),
       // carteira executiva: o arquivo mais recente de cada tipo
       car: maisRecente(car, (x) => x.tipo),
+      sem,
     };
   }
 
@@ -534,7 +538,7 @@
     feito += id.mat.it.tamanho || 1;
     const busca = consulta(mat);
 
-    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, dc = {}, avisos = [], falhou = new Set(), mesesArr = [], dia = {};
+    const top = { LESTE: {}, INTERIOR: {} }, pg = {}, dc = {}, avisos = [...(id.sem || [])], falhou = new Set(), mesesArr = [], dia = {};
     let saldo = null;
     if (id.sdc) {
       const k = `sdc|${assinatura(id.sdc.it)}|${kMat}`;
