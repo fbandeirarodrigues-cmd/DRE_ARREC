@@ -12,7 +12,7 @@ ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia 
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
 ## 3.33.0 — 29/12/2026
-- Inadimplentes, Radar e Excel: a conta sem pagamento cujo saldo foi levado para a conta seguinte (linha "Crédito/Débito de arrecadação" positiva na Fatura de ciclo da referência seguinte) deixa de contar como vencida. No SCAE ela fica "Quitada a Menor" e o débito vence junto com a nova conta. Aparece como "transferida p/ MM/AA" no detalhe das faturas. Antes, o mesmo débito era contado duas vezes (vencido na conta antiga e a vencer na nova).
+- Inadimplentes, Radar e Excel: conta "Quitada a Menor" (o cliente pagou parte e a diferença foi cobrada na conta seguinte, linha "Crédito/Débito de arrecadação" na Fatura de ciclo da referência seguinte) deixa de contar como vencida: a diferença vence junto com a nova conta. Aparece como "quitada a menor · dif. na MM/AA", com o valor da diferença ao passar o mouse. Antes, a diferença era contada duas vezes (vencida na conta antiga e a vencer na nova).
 - A Fatura de ciclo é relida uma vez para guardar esse valor.
 
 ## 3.32.0 — 29/12/2026

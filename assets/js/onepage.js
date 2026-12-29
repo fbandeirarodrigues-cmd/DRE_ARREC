@@ -274,10 +274,11 @@
       det.map(([r, v, p, d]) => `Ref. ${r.slice(5)}/${r.slice(2, 4)}: venceu ${dm(v)}, pagou ${dm(p)} (${fmtDias(d)} dia${Math.abs(d) === 1 ? "" : "s"})`).join("\n");
     return `<td class="n op-dpg${m > 0 ? " atraso" : ""}" title="${esc(dica)}">${fmtDias(m)}<small>${det.length} ciclo${det.length === 1 ? "" : "s"}</small></td>`;
   };
-  const ST = { vencida: "vencida", avencer: "a vencer", paga: "paga", sem: "sem fatura", transf: "transferida" };
-  // situação da fatura; a "transferida" diz para qual conta o saldo foi levado
-  const stTxt = (f) => (f.st === "transf" && f.para ? `transferida p/ ${f.para.slice(5)}/${f.para.slice(2, 4)}` : ST[f.st]);
-  const DICA_TRANSF = "Saldo levado para a conta seguinte (\"Crédito/Débito de arrecadação\" na Fatura de ciclo): no SCAE fica \"Quitada a Menor\" e vence com a nova conta.";
+  const ST = { vencida: "vencida", avencer: "a vencer", paga: "paga", sem: "sem fatura", menor: "quitada a menor" };
+  // situação da fatura; na "quitada a menor" diz em qual conta foi cobrada a diferença
+  const refC = (r) => `${r.slice(5)}/${r.slice(2, 4)}`;
+  const stTxt = (f) => (f.st === "menor" && f.para ? `quitada a menor · dif. na ${refC(f.para)}` : ST[f.st]);
+  const dicaMenor = (f) => `Quitada a Menor: o cliente pagou parte desta conta e a diferença (R$ ${N2.format(f.dif || 0)}) foi cobrada na conta ${refC(f.para)} ("Crédito/Débito de arrecadação" na Fatura de ciclo). A diferença vence com a nova conta, então esta não conta como vencida.`;
   // responsável da Carteira Executiva, na linha de baixo do nome do cliente
   const exe = (e) => (e && e.txt ? ` · <span class="op-exe" title="${esc("Responsável na Carteira Executiva: " + (e.longo || e.txt))}">👤 ${esc(e.txt)}</span>` : "");
 
@@ -303,7 +304,7 @@
       return l.pagou(m) ? `<span class="op-mchip ok" title="Teve pagamento com crédito em ${rot}">${rot}</span>` : `<span class="op-mchip nao" title="Nenhum pagamento com crédito em ${rot}">${rot}</span>`;
     };
     const fat = (f) => f.st === "sem" ? `<span class="op-f-v">—</span><small>sem fatura</small>`
-      : `<span class="op-f-v" title="${esc("R$ " + N2.format(f.v))}">${esc(ab(f.v))}</span><small class="op-st-${f.st}"${f.st === "transf" ? ` title="${esc(DICA_TRANSF)}"` : ""}>${f.st === "transf" ? stTxt(f) : ST[f.st] + (f.venc ? " · " + dm(f.venc) : "")}</small>`;
+      : `<span class="op-f-v" title="${esc("R$ " + N2.format(f.v))}">${esc(ab(f.v))}</span><small class="op-st-${f.st}"${f.st === "menor" ? ` title="${esc(dicaMenor(f))}"` : ""}>${f.st === "menor" ? stTxt(f) : ST[f.st] + (f.venc ? " · " + dm(f.venc) : "")}</small>`;
     const saldo = (s) => !s ? `<span class="op-f-v">—</span><small>sem saldo</small>`
       : `<span class="op-f-v op-sdc" title="${esc(`Saldo vencido: R$ ${N2.format(s[0])}\nMulta: R$ ${N2.format(s[2])} · Juros: R$ ${N2.format(s[3])}`)}">${esc(ab(s[0]))}</span><small>${N0.format(s[1])} conta${s[1] === 1 ? "" : "s"}</small>`;
     const lig = (l) => `<button type="button" class="op-lig" data-lig="${l}" title="Clique para copiar o número da ligação">${l}</button>`;
@@ -534,7 +535,7 @@
     const lig = (l) => `<button type="button" class="op-lig" data-lig="${l}" title="Clique para copiar o número da ligação">${l}</button>`;
     const meses = [raiz.Clientes.mesAnt(raiz.Clientes.mesAnt(o.ym)), raiz.Clientes.mesAnt(o.ym), o.ym], lidos = o.C.res.mesesArr || [];
     const chip = (m, x) => { const rot = MESES[+m.slice(5, 7) - 1]; return !lidos.includes(m) ? `<span class="op-mchip sem">${rot}</span>` : x.pagou(m) ? `<span class="op-mchip ok">${rot}</span>` : `<span class="op-mchip nao">${rot}</span>`; };
-    const fats = (x) => (x.det || []).filter((f) => f.st !== "sem").map((f) => `<span class="op-rf-f op-st-${f.st}"${f.st === "transf" ? ` title="${esc(DICA_TRANSF)}"` : ""}>${f.ref.slice(5)}/${f.ref.slice(2, 4)} ${esc(ab(f.v))} · ${stTxt(f)}</span>`).join("") || "—";
+    const fats = (x) => (x.det || []).filter((f) => f.st !== "sem").map((f) => `<span class="op-rf-f op-st-${f.st}"${f.st === "menor" ? ` title="${esc(dicaMenor(f))}"` : ""}>${f.ref.slice(5)}/${f.ref.slice(2, 4)} ${esc(ab(f.v))} · ${stTxt(f)}</span>`).join("") || "—";
     const ultima = (l) => { const u = ultTrat(l); return u ? `<small class="op-rad-u"><b>${dataHora(u.em)}</b> ${esc(u.txt.length > 90 ? u.txt.slice(0, 90) + "…" : u.txt)}</small>` : "—"; };
     const recCel = (x) => {
       const d = debRec(x, o.ym); if (d.v == null) return "—";

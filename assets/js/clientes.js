@@ -782,15 +782,16 @@
     if (!c) return null;
     const refs = [mesAnt(mes), mes];
     const pago = (r) => c.pg.some((k) => k.startsWith(r + "@") && k.slice(-7) <= hoje.slice(0, 7));
-    // conta sem pagamento cujo saldo foi levado para a conta seguinte (linha "Crédito/Débito de arrecadação" positiva):
-    // no SCAE ela fica "Quitada a Menor" e o débito passa a vencer com a nova conta, então não conta como vencida
+    // conta "Quitada a Menor" no SCAE: o cliente pagou parte e a diferença foi cobrada na conta seguinte (linha
+    // "Crédito/Débito de arrecadação" positiva na Fatura de ciclo seguinte). A diferença vence com a nova conta, então
+    // a conta antiga não conta como vencida. (O pagamento parcial nem sempre aparece no Acomp com a referência da conta.)
     const transf = (r) => { const s = c.ft[mesSeg(r)]; return !!(s && s[2] > 0.5); };
     const venc = refs.filter((r) => c.ft[r] && c.ft[r][0] > 0.5 && c.ft[r][1] && c.ft[r][1] < hoje && !pago(r) && !transf(r));
     // detalhe por referência (lista do popup): valor, vencimento e situação
     const det = refs.map((r) => {
       const x = c.ft[r];
       if (!x || !(x[0] > 0.5)) return { ref: r, st: "sem" };
-      return { ref: r, v: x[0], venc: x[1], st: pago(r) ? "paga" : transf(r) ? "transf" : x[1] && x[1] < hoje ? "vencida" : "avencer", para: transf(r) ? mesSeg(r) : "" };
+      return { ref: r, v: x[0], venc: x[1], st: pago(r) ? "paga" : transf(r) ? "menor" : x[1] && x[1] < hoje ? "vencida" : "avencer", para: transf(r) ? mesSeg(r) : "", dif: transf(r) ? c.ft[mesSeg(r)][2] : 0 };
     });
     const pagouEm = (m) => c.pg.some((k) => k.endsWith("@" + m));
     const pagouRefEm = (r, m) => c.pg.includes(r + "@" + m); // referência r paga com crédito no mês m
