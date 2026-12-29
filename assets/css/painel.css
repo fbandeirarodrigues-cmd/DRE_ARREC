@@ -935,3 +935,7 @@ body:not(.so-aba) [role="group"][aria-label="Diretoria"] { display:none !importa
 .pf-car-graf { position:relative; height:260px; }
 .pf-car-tab td:first-child, .pf-car-tab th:first-child { text-align:left; }
 .pf-car-tab .pf-cmp { color:var(--cinza-3); }
+/* meta ajustada num mês (ex.: RF3T26 de dez/26 sem o reajuste tarifário) */
+.kpi .rot .kpi-aj { margin-left:6px; font-size:9.5px; font-weight:700; padding:1px 6px; border-radius:6px; background:#FFEBD2; color:#A85400; text-transform:none; letter-spacing:0; vertical-align:1px; }
+.kpi-aj-orig { font-size:10.5px; color:var(--cinza-3); margin-top:-2px; }
+.op-aj-nota { margin:4px 2px 0; font-size:10.5px; color:var(--cinza-3); }

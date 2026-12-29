@@ -72,6 +72,19 @@
         rfFonte[`${ex.rf}|${sup}|${ym}`] = ex.arquivo;
       }
     }
+    // Meta ajustada só num mês: em dez/26 o RF3T26 trazia um reajuste tarifário que não deveria. A gerência revisou a meta,
+    // que é o RF3T25 da aba ARQUIVO (igual à coluna "RF3_26_Reajustado" da planilha). O RF3T26 passa a usar esses valores
+    // dia a dia e o original (com o reajuste, já com o total da planilha do RF, se carregada) fica guardado para citação.
+    const AJUSTES_META = [{ ym: "2026-12", rf: "RF3T26", de: "RF3T25", motivo: "sem o reajuste tarifário" }];
+    const metaAjustada = {}; // "RF|SUP|ym" -> { original, ajustada, de, motivo }
+    for (const a of AJUSTES_META) for (const sup of [...new Set(ORC.map((o) => o.sup))]) {
+      const orig = ORC.filter((o) => o.sup === sup && o.rf === a.rf && o.ym === a.ym), nova = ORC.filter((o) => o.sup === sup && o.rf === a.de && o.ym === a.ym);
+      const tO = orig.reduce((s, o) => s + o.v, 0), tN = nova.reduce((s, o) => s + o.v, 0);
+      if (!orig.length || !tN) continue;
+      for (let i = ORC.length - 1; i >= 0; i--) if (ORC[i].sup === sup && ORC[i].rf === a.rf && ORC[i].ym === a.ym) ORC.splice(i, 1);
+      for (const o of nova) ORC.push({ sup, data: o.data, ym: a.ym, rf: a.rf, v: o.v });
+      metaAjustada[`${a.rf}|${sup}|${a.ym}`] = { original: tO, ajustada: tN, de: a.de, motivo: a.motivo };
+    }
     const nomes = Object.assign({}, base.VENC.nomes, base.CLUSTER.nomes, base.NOTA.nomes, base.ARREC.nomes);
 
     const passa = (r, f) => r.sup === f.sup && (f.car === TODOS || r.car === f.car) && (f.cur === TODOS || r.cur === f.cur);
@@ -333,6 +346,8 @@
       meses, corte, frescor, diasUteis, diario, mensal, comparavel, acumuladoAno, projecao, semanas,
       orcamentoDisponivel, rfsDoAno, rfPadrao, orcamentoDiario, orcamentoMes,
       fonteOrcamento: (rf, sup, ym) => rfFonte[`${rf}|${sup}|${ym}`] || null,
+      // meta revisada num mês (ex.: RF3T26 de dez/26 sem o reajuste tarifário): { original, ajustada, de, motivo } ou null
+      metaAjustada: (rf, sup, ym) => metaAjustada[`${rf}|${sup}|${ym}`] || null,
       meta: base.meta,
     };
   }

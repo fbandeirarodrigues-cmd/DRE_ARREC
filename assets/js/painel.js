@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.29.9";
+  const VERSAO_PAINEL = "3.30.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -726,18 +726,30 @@
   function renderParcial(aba) {
     const el = $("#avisoParcial"); if (!el) return;
     abaParcial = aba;
-    const pc = parcial && parcial[F.sup];
-    if (!pc || !modelo || !["arrecadacao", "caixa", "onepage", "fechamento", "forecast"].includes(aba)) { el.hidden = true; return; }
+    const abaOk = modelo && ["arrecadacao", "caixa", "onepage", "fechamento", "forecast"].includes(aba);
+    const pc = abaOk && parcial && parcial[F.sup];
+    // meta ajustada (ex.: RF3T26 de dez/26 sem o reajuste): no mês escolhido; Caixa e Fechamento mostram o ano todo
+    const ajs = !abaOk ? [] : (["caixa", "fechamento"].includes(aba) ? Array.from({ length: 12 }, (_, i) => `${F.ym.slice(0, 4)}-${String(i + 1).padStart(2, "0")}`) : [F.ym])
+      .map((ym) => ({ ym, x: modelo.metaAjustada("RF3T26", F.sup, ym) })).filter((a) => a.x);
+    if (!pc && !ajs.length) { el.hidden = true; return; }
     const br = (d) => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "—"), c = modelo.corte(F.sup);
-    const arqs = (parcial.arquivos || []).map((a) => String(a.nome).split("/").pop());
+    const arqs = pc ? (parcial.arquivos || []).map((a) => String(a.nome).split("/").pop()) : [];
     const sup = F.sup === "LESTE" ? "Leste" : "Interior";
+    const miAj = (v) => "R$ " + N2.format(v / 1e6) + " Mi", mesAj = (ym) => modelo.rotuloMes(ym).slice(0, 3).toLowerCase() + "/" + ym.slice(2, 4);
     el.className = "aviso-parcial" + (parcialAberto ? " aberto" : "");
     el.innerHTML = `<button type="button" class="ap-resumo" aria-expanded="${parcialAberto}" title="Clique para ${parcialAberto ? "fechar" : "ver"} os detalhes">`
-      + `<span class="ap-chip forte">⚠ Atualização parcial</span><span class="ap-chip">Acomp. ${br(pc.de)} a ${br(c.data)}</span>`
-      + `<span class="ap-chip">Diária até ${br(pc.diariaAte)}</span><span class="ap-seta">${parcialAberto ? "▴ fechar" : "▾ detalhes"}</span></button>`
-      + (parcialAberto ? `<div class="ap-det">${esc(sup)}: os dias ${br(pc.de)} a ${br(c.data)} vêm do Acomp. de Arrecadação, porque a Arrecadação Diária só está completa até ${br(pc.diariaAte)}.`
-        + ` Valores estimados: a diferença para a Diária costuma ficar abaixo de 1%.<br>Repasse, Desconto SAC, notas pagas e perfil de pagamento seguem até ${br(pc.diariaAte)}.`
-        + ` O aviso some quando entrar a Arrecadação Diária atualizada.${arqs.length ? `<br><em>Arquivos: ${esc(arqs.join(", "))}</em>` : ""}</div>` : "");
+      + (pc ? `<span class="ap-chip forte">⚠ Atualização parcial</span><span class="ap-chip">Acomp. ${br(pc.de)} a ${br(c.data)}</span>`
+        + `<span class="ap-chip">Diária até ${br(pc.diariaAte)}</span>` : "")
+      + ajs.map((a) => `<span class="ap-chip forte">⚠ Meta ${mesAj(a.ym)} ajustada</span><span class="ap-chip">RF3T26 ${esc(a.x.motivo)}: ${miAj(a.x.ajustada)}</span>`).join("")
+      + `<span class="ap-seta">${parcialAberto ? "▴ fechar" : "▾ detalhes"}</span></button>`
+      + (parcialAberto ? `<div class="ap-det">`
+        + (pc ? `${esc(sup)}: os dias ${br(pc.de)} a ${br(c.data)} vêm do Acomp. de Arrecadação, porque a Arrecadação Diária só está completa até ${br(pc.diariaAte)}.`
+          + ` Valores estimados: a diferença para a Diária costuma ficar abaixo de 1%.<br>Repasse, Desconto SAC, notas pagas e perfil de pagamento seguem até ${br(pc.diariaAte)}.`
+          + ` O aviso some quando entrar a Arrecadação Diária atualizada.${arqs.length ? `<br><em>Arquivos: ${esc(arqs.join(", "))}</em>` : ""}` : "")
+        + ajs.map((a) => `${pc ? "<br><br>" : ""}${esc(sup)}: a meta RF3T26 de ${mesAj(a.ym)} usa a meta revisada ${esc(a.x.motivo)} (<b>${miAj(a.x.ajustada)}</b>, mesmos valores do ${esc(a.x.de)}`
+          + ` e da coluna "RF3_26_Reajustado" da Arrecadação Diária). Pela planilha de orçamento, com o reajuste, a meta seria <b>${miAj(a.x.original)}</b>`
+          + ` (${a.x.ajustada - a.x.original < 0 ? "−" : "+"}${miAj(Math.abs(a.x.ajustada - a.x.original))}). Vale só para ${mesAj(a.ym)}.`).join("")
+        + `</div>` : "");
     el.querySelector(".ap-resumo").onclick = () => { parcialAberto = !parcialAberto; renderParcial(abaParcial); };
     el.hidden = false;
   }
@@ -810,6 +822,7 @@
     const varios = (a, b, c) => `${sinal(var_(a, b))} M-1 · ${sinal(var_(a, c))} ano ant.`;
     const negMoeda = (v) => !ok(v) || Math.abs(v) < 1 ? `<span class="sem">—</span>` : `<span class="${v < 0 ? "vneg" : ""}">${v < 0 ? "−" : ""}${moeda(Math.abs(v))}</span>`;
     const ateData = m.parcial ? " até a data" : "";
+    const aj = temOrc && F.rf && f.car === "TODOS" && f.cur === "TODOS" ? modelo.metaAjustada(F.rf, f.sup, ym) : null;
     const liq = m.arr + (m.desc || 0) + (m.rep || 0);
     const html = [
       // 1. realizado: comercial em destaque, líquida embaixo, % vs RF (números alinhados à esquerda, como nos outros cards)
@@ -825,8 +838,8 @@
         <div class="kpi-sub"><span>Desconto SAC</span><b>${negMoeda(m.desc)}</b>
         <small>Total: ${negMoeda((m.rep || 0) + (m.desc || 0))}${ateData}${m.temRep === false ? ` <span class="sem" title="A planilha de arrecadação ainda não tem a aba Repasse">· sem repasse na base</span>` : ""}</small></div></div>`,
       // 3. RF com o atingimento embaixo
-      `<div class="kpi ${temOrc ? (at >= 1 ? "bom" : "ruim") : ""}"><div class="rot">${F.rf || "Orçamento"}</div>
-        <div class="val">${temOrc ? moeda(orc.total) : "—"}</div>
+      `<div class="kpi ${temOrc ? (at >= 1 ? "bom" : "ruim") : ""}"><div class="rot">${F.rf || "Orçamento"}${aj ? `<span class="kpi-aj" title="${esc(`Meta revisada ${aj.motivo} (valores do ${aj.de}). Pela planilha de orçamento, com o reajuste: ${moeda(aj.original)}.`)}">ajustado*</span>` : ""}</div>
+        <div class="val">${temOrc ? moeda(orc.total) : "—"}</div>${aj ? `<div class="kpi-aj-orig">* com reajuste: ${moeda(aj.original)}</div>` : ""}
         <div class="det">${temOrc ? (m.parcial ? `Até a data: <b>${moeda(orc.ateHoje)}</b>` : "Orçamento do mês") : semOrc}</div>
         ${temOrc ? `<div class="kpi-sub"><span>Atingimento</span><b>${pct(at)}</b><small>${m.parcial ? `mês inteiro: ${pct(m.arr / orc.total)}` : "realizado ÷ orçamento"}</small></div>` : ""}
         ${fc ? `<div class="kpi-fc" title="Forecast do fechamento do mês (vencimento por carteira + curva de pagamento). Acurácia = 100% − erro médio neste ponto do mês nos últimos 12 meses.">Forecast do mês: <b>${moeda(fc.total)}</b>${fc.mae != null ? ` <small>(acurácia ${pct(1 - fc.mae)})</small>` : ""}${temOrc ? ` · <span class="${fc.total >= orc.total ? "" : "vneg"}">${pct(fc.total / orc.total)} do ${F.rf}</span>` : ""}</div>` : ""}</div>`,

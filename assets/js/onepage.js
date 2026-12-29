@@ -53,10 +53,12 @@
     if (rf && !rfs.includes(rf) && comOrcMes.includes(rf)) rfs = [rf].concat(rfs).slice(0, 3); // o RF escolhido sempre aparece
     rfs = rfs.slice(0, 3);
     const cardsRf = rfs.map((r) => {
-      const x = ctx.orcRef(f, r, ym), d = m.arr / x.ateHoje - 1;
-      return `<div class="op-rf ${r === rf ? "sel" : ""}"><div class="op-rot">${esc(r)} – ${parcial ? "até " + dm(dataRef) : "mês"}</div>
+      const x = ctx.orcRef(f, r, ym), d = m.arr / x.ateHoje - 1, aj = M.metaAjustada ? M.metaAjustada(r, sup, ym) : null;
+      return `<div class="op-rf ${r === rf ? "sel" : ""}"${aj ? ` title="${esc(`Meta revisada ${aj.motivo} (valores do ${aj.de}). Pela planilha de orçamento, com o reajuste: ${mi(aj.original)}.`)}"` : ""}><div class="op-rot">${esc(r)}${aj ? "*" : ""} – ${parcial ? "até " + dm(dataRef) : "mês"}</div>
         <div class="op-rf-v">${mi(x.ateHoje)}</div><div class="op-rf-d">${seta(d)} realizado vs orçado</div><div class="op-rf-t">Total: ${mi(x.total)}</div></div>`;
     }).join("") + cardForecast();
+    const ajNota = rfs.map((r) => ({ r, aj: M.metaAjustada ? M.metaAjustada(r, sup, ym) : null })).filter((x) => x.aj)
+      .map((x) => `<p class="op-aj-nota">* ${esc(x.r)} ajustado: meta revisada ${esc(x.aj.motivo)} (valores do ${esc(x.aj.de)}). Pela planilha de orçamento, com o reajuste, seria ${mi(x.aj.original)}.</p>`).join("");
     function cardForecast() {
       const fc = ctx.forecast ? ctx.forecast(sup, ym) : null;
       if (!fc) return "";
@@ -143,7 +145,7 @@
             <div class="op-b"><div class="op-b-c"><span>Meta final do mês (${esc(rf)})</span><span>${miC(m.arr)} de ${miC(o.total)} · ${N1.format((m.arr / o.total) * 100)}%</span></div><div class="op-trilho clara"><i style="width:${Math.min(100, (m.arr / o.total) * 100)}%"></i></div></div>
           </div>` : ""}
         </section>
-        <div class="op-rfs" style="grid-template-columns:repeat(${Math.max(1, (cardsRf.match(/class="op-rf /g) || []).length)}, minmax(0,1fr))">${cardsRf}</div>
+        <div class="op-rfs" style="grid-template-columns:repeat(${Math.max(1, (cardsRf.match(/class="op-rf /g) || []).length)}, minmax(0,1fr))">${cardsRf}</div>${ajNota}
         <div class="op-sec2"><b>Acompanhamento semanal e diário – ${esc(rf || "")} x realizado</b><small>${dicaSem}</small></div>
         <table class="op-tab">${linhasSem}</table>
         <div class="op-graf"><span class="op-delta-rot">Delta</span><canvas id="gOnePage" role="img" aria-label="Arrecadação diária: orçado e realizado"></canvas></div>
