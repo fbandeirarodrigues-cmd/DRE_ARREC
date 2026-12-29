@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.34.2 — 29/12/2026
+- Faturões estaduais (Bloco 1 da Pública) com a sigla do órgão em vez do nome longo: 52 · SEEDUC UE, 57 · PMERJ, 66 · SEAP, 69 · TJRJ, 92 · CBMERJ etc. Os faturões municipais continuam como estavam.
+
 ## 3.34.1 — 29/12/2026
 - Aba Forecast: com a meta já batida, a frase abaixo dos cards passa a dizer "Meta do mês já batida", quanto o realizado passou da meta, quanto o forecast ainda projeta nos dias restantes e o fechamento (% da meta). Antes mostrava "faltam" com valor negativo.
 
