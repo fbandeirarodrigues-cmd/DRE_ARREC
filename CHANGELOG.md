@@ -13,7 +13,7 @@ ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia 
 
 ## 3.34.0 — 29/12/2026
 - Forecast inicial: a mesma conta do forecast feita só com os dados do 1º dia útil do mês (sem os créditos dos dias seguintes como piso). Fica fixo no mês; o forecast "vivo" continua se recalibrando com o realizado.
-- Aba Forecast: 5º card "Forecast inicial (1º DU)" com a acurácia dele (1 − erro médio nos meses fechados), o % da meta e o desvio "vivo × inicial" (R$ e %); sanfona "Forecast inicial × vivo nos meses fechados" com o erro de cada um contra o realizado (últimos 12 meses).
+- Aba Forecast: 5º card "Forecast inicial (1º DU)" com a acurácia dele (1 − erro médio nos meses fechados), o % da meta e o desvio "Atual vs inicial" (R$ e %); sanfona "Forecast inicial × vivo nos meses fechados" com o erro de cada um contra o realizado (últimos 12 meses).
 - Gráficos acumulados (aba Forecast e aba Arrecadação, também no diário): botão "Forecast inicial" liga ou desliga a linha pontilhada laranja, com o valor do fim do mês. Sempre começa desligado ao abrir o painel.
 
 ## 3.33.1 — 29/12/2026
