@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.30.0";
+  const VERSAO_PAINEL = "3.31.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -757,6 +757,8 @@
   function pintarSup() {
     const s = F.sup || "LESTE";
     document.querySelectorAll("#navSup button").forEach((b) => b.classList.toggle("ativo", b.dataset.v === s));
+    // identidade por cor: Leste em azul claro, Interior em turquesa claro (fundo, faixa do cabeçalho e seletor)
+    document.body.classList.toggle("sup-interior", s === "INTERIOR"); document.body.classList.toggle("sup-leste", s !== "INTERIOR");
     $("#sobretitulo").textContent = `Águas do Rio · Superintendência ${s === "INTERIOR" ? "Interior" : "Leste"}`;
   }
   $("#navSup").addEventListener("click", (e) => {

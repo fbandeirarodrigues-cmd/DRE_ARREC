@@ -939,3 +939,9 @@ body:not(.so-aba) [role="group"][aria-label="Diretoria"] { display:none !importa
 .kpi .rot .kpi-aj { margin-left:6px; font-size:9.5px; font-weight:700; padding:1px 6px; border-radius:6px; background:#FFEBD2; color:#A85400; text-transform:none; letter-spacing:0; vertical-align:1px; }
 .kpi-aj-orig { font-size:10.5px; color:var(--cinza-3); margin-top:-2px; }
 .op-aj-nota { margin:4px 2px 0; font-size:10.5px; color:var(--cinza-3); }
+/* identidade por superintendência: Leste = Azul Mar clareado, Interior = Turquesa Rio clareado (tons da paleta com branco) */
+body.sup-leste { --fundo:#E8ECFA; --cor-sup:var(--azul-mar); }
+body.sup-interior { --fundo:#E3F8F5; --cor-sup:var(--turquesa); }
+body.sup-leste .topo, body.sup-interior .topo { box-shadow:inset 0 -4px 0 var(--cor-sup); }
+body.sup-interior .abas .abas-sup button.ativo, body.sup-interior .abas .abas-sup button.ativo:hover { background:var(--turquesa); color:var(--azul-mar-sombra); }
+@media print { body.sup-leste, body.sup-interior { background:#fff; } body.sup-leste .topo, body.sup-interior .topo { box-shadow:none; } }

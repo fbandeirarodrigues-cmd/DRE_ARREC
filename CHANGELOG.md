@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.31.0 — 29/12/2026
+- Identidade por cor da superintendência: fundo azul claro (Azul Mar clareado) no Leste e turquesa claro (Turquesa Rio clareado) no Interior, faixa fina da mesma cor embaixo do cabeçalho e seletor do menu em Turquesa no Interior. Impressão e PDF continuam em fundo branco.
+
 ## 3.30.0 — 29/12/2026
 - Meta de dez/26 ajustada: o RF3T26 de dezembro/26 trazia um reajuste tarifário indevido; a meta revisada (mesmos valores do RF3T25 da aba ARQUIVO e da coluna "RF3_26_Reajustado" da Arrecadação Diária) passa a valer só nesse mês, em One Page, Arrecadação, Forecast, Caixa, Fechamento e HTML independente.
 - Aviso "Meta dez/26 ajustada" no topo das abas de arrecadação, com a citação de quanto seria a meta com o reajuste; card RF3T26 com a marca "ajustado*" e nota no One Page.
