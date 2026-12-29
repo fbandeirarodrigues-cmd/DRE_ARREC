@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.33.0 — 29/12/2026
+- Inadimplentes, Radar e Excel: a conta sem pagamento cujo saldo foi levado para a conta seguinte (linha "Crédito/Débito de arrecadação" positiva na Fatura de ciclo da referência seguinte) deixa de contar como vencida. No SCAE ela fica "Quitada a Menor" e o débito vence junto com a nova conta. Aparece como "transferida p/ MM/AA" no detalhe das faturas. Antes, o mesmo débito era contado duas vezes (vencido na conta antiga e a vencer na nova).
+- A Fatura de ciclo é relida uma vez para guardar esse valor.
+
 ## 3.32.0 — 29/12/2026
 - Tratativas: ao escolher o plano "Previsão" abre o campo "Data prevista de pagamento" (obrigatório para salvar). A data fica gravada no registro (`prev`) e o chip passa a mostrar "Previsão | 30/12" no lugar de "Em andamento" (One Page, Radar e listas do Forecast). O histórico mostra "pagamento em …" e o Excel leva a data junto com o plano.
 

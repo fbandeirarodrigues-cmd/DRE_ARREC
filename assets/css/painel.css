@@ -950,3 +950,5 @@ body.sup-interior .abas .abas-sup button.ativo, body.sup-interior .abas .abas-su
 .op-prev[hidden] { display:none; }
 .op-prev input { font:13px Arial, sans-serif; padding:5px 8px; border:1px solid #FE952B; border-radius:8px; color:var(--cinza-4); }
 .op-prev input:focus { outline:2px solid var(--azul-mar); border-color:transparent; }
+/* fatura cujo saldo foi levado para a conta seguinte */
+.op-st-transf { color:var(--cinza-3); font-style:italic; cursor:help; }

@@ -439,7 +439,7 @@
   async function lerFatura(blob, h, busca, aoBytes) {
     const c = h.cab, ix = (n) => { const i = c.indexOf(n); return i >= 0 ? i : c.findIndex((x) => x.endsWith(n)); };
     const iL = ix("ndaligacao") >= 0 ? ix("ndaligacao") : ix("ligacao"), iV = ix("valorparcela"), iVe = ix("datadevencimento"), iN = ix("nomecliente"), iSc = ix("situacaoconta"),
-      iLo = ix("nomedalocalidade"), iCa = ix("categoria");
+      iLo = ix("nomedalocalidade"), iCa = ix("categoria"), iRu = ix("rubrica");
     const falta = [["N. da Ligacao", iL], ["Valor Parcela", iV], ["Data de Vencimento", iVe]].filter((x) => x[1] < 0).map((x) => x[0]);
     if (falta.length) throw new Error(`sem a coluna ${falta.join(", ")}`);
     const ft = {};
@@ -452,8 +452,10 @@
       const l = Math.round(num(f[iL])), x = busca(l);
       if (!x || !CARTEIRAS_NP.test(x.c)) return;
       if (iSc >= 0 && f[iSc] && norm(f[iSc]) !== "liberada") return;
-      const o = ft[l] || (ft[l] = [0, "", iN >= 0 ? consertaNome(f[iN]) : "", semCodigo(f[iLo]), semCodigo(f[iCa])]);
+      const o = ft[l] || (ft[l] = [0, "", iN >= 0 ? consertaNome(f[iN]) : "", semCodigo(f[iLo]), semCodigo(f[iCa]), 0]);
       o[0] += num(f[iV]);
+      // "Crédito/Débito de arrecadação": saldo da conta anterior levado para esta (a anterior fica "Quitada a Menor")
+      if (iRu >= 0 && norm(f[iRu]).includes("debitodearrecadacao")) o[5] = (o[5] || 0) + num(f[iV]);
       const v = data(f[iVe]); if (v > o[1]) o[1] = v;
     }, aoBytes);
     return ft;
@@ -612,7 +614,7 @@
     }
     const ft = {}; // ref -> lig -> [valor, venc, nome]
     for (const f of id.fat) {
-      const k = `fat|${assinatura(f.it)}|${kMat}`;
+      const k = `fat2|${assinatura(f.it)}|${kMat}`; // fat2: guarda o débito levado da conta anterior
       manter.add(k);
       let r = await ler(k);
       if (!r) {
@@ -621,14 +623,14 @@
       }
       feito += f.it.tamanho || 1;
       const T = ft[f.ref] || (ft[f.ref] = {});
-      for (const [l, o] of Object.entries(r)) { const t = T[l] || (T[l] = [0, "", o[2], o[3], o[4]]); t[0] += o[0]; if (o[1] > t[1]) t[1] = o[1]; if (!t[2]) t[2] = o[2]; if (!t[3]) t[3] = o[3]; if (!t[4]) t[4] = o[4]; }
+      for (const [l, o] of Object.entries(r)) { const t = T[l] || (T[l] = [0, "", o[2], o[3], o[4], 0]); t[0] += o[0]; t[5] += o[5] || 0; if (o[1] > t[1]) t[1] = o[1]; if (!t[2]) t[2] = o[2]; if (!t[3]) t[3] = o[3]; if (!t[4]) t[4] = o[4]; }
     }
     // candidatos: carteiras do filtro com alguma fatura lida
     const cand = {};
     for (const [ref, T] of Object.entries(ft)) for (const [l, o] of Object.entries(T)) {
       const x = busca(+l);
       const c = cand[l] || (cand[l] = { n: o[2], c: x.c, k: x.k, e: x.e, s: x.s, z: o[3] || "", u: o[4] || "", pg: pg[l] || [], ft: {} });
-      c.ft[ref] = [Math.round(o[0] * 100) / 100, o[1]];
+      c.ft[ref] = [Math.round(o[0] * 100) / 100, o[1], Math.round((o[5] || 0) * 100) / 100];
       if (!c.n) c.n = o[2];
     }
     // média de dias de pagamento: para cada ciclo com fatura e pagamento, dias entre o vencimento da fatura e o
@@ -780,12 +782,15 @@
     if (!c) return null;
     const refs = [mesAnt(mes), mes];
     const pago = (r) => c.pg.some((k) => k.startsWith(r + "@") && k.slice(-7) <= hoje.slice(0, 7));
-    const venc = refs.filter((r) => c.ft[r] && c.ft[r][0] > 0.5 && c.ft[r][1] && c.ft[r][1] < hoje && !pago(r));
+    // conta sem pagamento cujo saldo foi levado para a conta seguinte (linha "Crédito/Débito de arrecadação" positiva):
+    // no SCAE ela fica "Quitada a Menor" e o débito passa a vencer com a nova conta, então não conta como vencida
+    const transf = (r) => { const s = c.ft[mesSeg(r)]; return !!(s && s[2] > 0.5); };
+    const venc = refs.filter((r) => c.ft[r] && c.ft[r][0] > 0.5 && c.ft[r][1] && c.ft[r][1] < hoje && !pago(r) && !transf(r));
     // detalhe por referência (lista do popup): valor, vencimento e situação
     const det = refs.map((r) => {
       const x = c.ft[r];
       if (!x || !(x[0] > 0.5)) return { ref: r, st: "sem" };
-      return { ref: r, v: x[0], venc: x[1], st: pago(r) ? "paga" : x[1] && x[1] < hoje ? "vencida" : "avencer" };
+      return { ref: r, v: x[0], venc: x[1], st: pago(r) ? "paga" : transf(r) ? "transf" : x[1] && x[1] < hoje ? "vencida" : "avencer", para: transf(r) ? mesSeg(r) : "" };
     });
     const pagouEm = (m) => c.pg.some((k) => k.endsWith("@" + m));
     const pagouRefEm = (r, m) => c.pg.includes(r + "@" + m); // referência r paga com crédito no mês m

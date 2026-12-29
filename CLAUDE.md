@@ -30,6 +30,7 @@ Painel HTML estático (GitHub Pages) de acompanhamento da arrecadação (SCAE) e
 - Lista para fechar a meta (aba Forecast): não pagou nada no mês (quem pagou algo deixa o resto para o mês seguinte), pagou em 1 dos 3 meses anteriores (Acomp), 1 a 6 contas vencidas por ligação e saldo ≥ R$ 3 mil na Leste e ≥ R$ 1 mil no Interior (Saldo de contas mais recente); faturão (Pública) conta como 1 cliente e entra inteiro (sai inteiro se alguma unidade pagou no mês).
 - Desafiadores: jurídico (Projuris/Judicial), pagamento irregular (pagou em menos da metade dos meses anteriores) ou 4 a 6 contas vencidas. Cenários: forecast; + recuperáveis; + desafiadores.
 - Proteger o forecast: cliente pontual (média de até 3 dias de atraso, 2 ciclos ou mais) com conta do mês a vencer e sem pagamento no mês.
+- Conta transferida: sem pagamento e com "Crédito/Débito de arrecadação" positivo na Fatura de ciclo da referência seguinte = saldo levado para a nova conta ("Quitada a Menor" no SCAE); não conta como vencida, aparece como "transferida p/ MM/AA".
 - Grupo 65 (grandes clientes) é faturado no fim do mês: a conta que vence no mês vem da Fatura de ciclo do mês anterior.
 - Métricas de texto (pagam sozinhos, erro do RF) são calculadas a cada atualização, nunca fixas.
 - Nome do cliente: Acomp ou Fatura de ciclo; se faltar, NOM_CLIENTE da Base_Mat (guardado à parte e lido só para os clientes das listas).
