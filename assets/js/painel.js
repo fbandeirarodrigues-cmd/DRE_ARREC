@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.33.1";
+  const VERSAO_PAINEL = "3.34.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -260,6 +260,11 @@
   let baseModelo = null, fcMotor = null;
   const fcCache = new Map();
   const CHAVE_FC = "dre_arrec:forecast";
+  // linha do forecast inicial nos gráficos (escondida até ligar no botão; vale para a aba Arrecadação e a aba Forecast)
+  const COR_FC_INI = "#FE952B", COR_FC_INI_TXT = "#B55E00";
+  const verFcIni = () => { try { return localStorage.getItem("dre_arrec:fcIni") === "1"; } catch (e) { return false; } };
+  const alternarFcIni = () => { try { localStorage.setItem("dre_arrec:fcIni", verFcIni() ? "0" : "1"); } catch (e) { /* nada */ } };
+  window.FcInicial = { ver: verFcIni, alternar: alternarFcIni, cor: COR_FC_INI, corTxt: COR_FC_INI_TXT };
   function forecast(sup, ym) {
     if (!modelo || !window.Forecast || !baseModelo || !baseModelo.VENC) return null;
     const c = modelo.corte(sup);
@@ -288,6 +293,17 @@
         const total = m.arr + p.restante, e = fx.p80 || 0.05;
         r = { sup, ym, du: k, n: p.n, realizado: m.arr, restante: p.restante, total, min: total * (1 - e), max: total * (1 + e),
           mae: fx.mae, p80: fx.p80, faixa: fx.rot, acuracia: ac, dias: p.dias, porCarteira: p.porCarteira, data: c.data };
+        // forecast inicial: a mesma conta feita só com o 1º dia útil do mês (sem os créditos dos dias seguintes como piso),
+        // fica fixo no mês e é comparado com o forecast "vivo" e, no fechamento, com o realizado
+        const p1 = fcMotor.prever(sup, ym, 1, { semPiso: true }), fx1 = fcMotor.faixaDe(ac, 1) || {};
+        if (p1) {
+          // nos meses fechados: erro do inicial (1º DU) e do vivo (penúltimo DU) contra o realizado
+          const hist = (ac.meses || []).map((x) => { const a = x.pts.find((q) => q.k === 1), z = x.pts[x.pts.length - 1];
+            return a && z ? { ym: x.ym, real: x.total, ini: x.total * (1 + a.e), eIni: a.e, vivo: x.total * (1 + z.e), eVivo: z.e } : null; }).filter(Boolean);
+          const mAbs = (k) => (hist.length ? hist.reduce((s, x) => s + Math.abs(x[k]), 0) / hist.length : null);
+          r.inicial = { total: p1.total, realizado: p1.realizado, data: fcMotor.primeiraData(ym, 1), dias: p1.dias, mae: fx1.mae,
+            hist, maeIni: mAbs("eIni"), maeVivo: mAbs("eVivo") };
+        }
       }
     } catch (e) { console.warn("Forecast não calculado:", e); }
     fcCache.set(k, r);
@@ -883,15 +899,25 @@
     const dia = modelo.diario(f, ym), orc = temOrc ? modelo.orcamentoDiario(f, rf, ym) : {};
     const fc = fcFiltro(f, ym), fcDia = {};
     if (fc) for (const d of fc.dias) if (d.data) fcDia[d.data] = d.v;
+    // forecast inicial (1º dia útil): linha opcional, ligada no botão
+    const ini = fc && fc.inicial, bIni = $("#fcIniDiario");
+    bIni.hidden = !ini; bIni.setAttribute("aria-pressed", verFcIni() ? "true" : "false"); bIni.classList.toggle("ativo", verFcIni());
+    bIni.onclick = () => { alternarFcIni(); renderDiario(f, ym, rf, m, temOrc); };
     const util = (d) => window.Feriados.diaUtil(d);
     const datas = [...new Set([...Object.keys(dia).filter((d) => dia[d].arr > 0.01 && !(d in fcDia)), ...Object.keys(orc), ...Object.keys(fcDia)])].filter(util).sort()
       .filter((d) => !F.duMax || (dia[d] ? dia[d].du : Infinity) <= F.duMax || (!dia[d] && Object.keys(orc).sort().indexOf(d) < F.duMax));
     const mil = m.arr < 2e6, div = mil ? 1e3 : 1e6, un = mil ? "mil" : "Mi", dec = mil ? 0 : 2;
     let real = datas.map((d) => (dia[d] && !(d in fcDia) ? dia[d].arr / div : null));
     let prevF = datas.map((d) => (d in fcDia ? fcDia[d] / div : null));
+    // créditos de fim de semana e feriado não viram ponto no gráfico, mas entram no acumulado
+    const credAte = (d) => Object.keys(dia).reduce((a, x) => (x <= d && !(x in fcDia) ? a + dia[x].arr / div : a), 0);
+    let iniL = null;
+    if (ini && verFcIni() && ini.data) {
+      const iniDia = {}; for (const d of ini.dias) if (d.data) iniDia[d.data] = d.v / div;
+      let s = acum ? credAte(ini.data) : 0;
+      iniL = datas.map((d) => (d < ini.data ? null : d === ini.data ? (acum ? s : dia[d] ? dia[d].arr / div : null) : iniDia[d] == null ? null : acum ? (s += iniDia[d]) : iniDia[d]));
+    }
     if (acum) { // soma corrida: realizado até o último dia realizado e, depois dele, o forecast
-      // créditos de fim de semana e feriado não viram ponto no gráfico, mas entram no acumulado
-      const credAte = (d) => Object.keys(dia).reduce((a, x) => (x <= d && !(x in fcDia) ? a + dia[x].arr / div : a), 0);
       real = real.map((v, i) => (v == null ? null : credAte(datas[i])));
       let s = real.reduce((a, v) => (v == null ? a : v), 0);
       prevF = prevF.map((v) => (v == null ? null : (s += v)));
@@ -902,17 +928,20 @@
     let plan = datas.map((d) => (orc[d] != null ? orc[d] / div : null));
     if (acum) { let s = 0; plan = plan.map((v) => (v == null ? null : (s += v))); }
     $("#dicaDiario").textContent = (temOrc ? `Barras = ${rf} ${acum ? "acumulado" : "do dia"} · linha = realizado${acum ? " acumulado" : ""} · ▲▼ = diferença ${acum ? "acumulada " : ""}(R$ ${un})` : `Linha = realizado ${acum ? "acumulado" : "do dia"} · orçamento não existe neste recorte`)
-      + (fc ? ` · tracejado cinza = forecast dos dias em aberto (mês: ${moeda(fc.total)})` : "");
+      + (fc ? ` · tracejado cinza = forecast dos dias em aberto (mês: ${moeda(fc.total)})` : "")
+      + (ini && verFcIni() ? ` · pontilhado laranja = forecast inicial, feito no 1º dia útil (mês: ${moeda(ini.total)})` : "");
     const fmt = (v) => nf(dec).format(v);
     const ds = [G.linha("Realizado", real, COR.real, { order: 1 })];
     if (fc) ds.push(G.linha("Forecast", prevF, "#9AA0B4", { order: 0, borderDash: [6, 4], pointRadius: (c) => (c.dataIndex === iUlt ? 0 : 3), pointBackgroundColor: "#FFFFFF", pointBorderColor: "#9AA0B4", spanGaps: false }));
     if (temOrc) ds.push(G.barra(rf, plan, COR.orc, { order: 2 }));
+    const iIni = iniL ? ds.push(G.linha("Forecast inicial", iniL, COR_FC_INI, { order: -1, borderDash: [2, 3], borderWidth: 2, pointRadius: 0, spanGaps: true })) - 1 : -1;
     G.desenhar("gDiario", {
       data: { labels: datas.map((d) => d.slice(8, 10)), datasets: ds },
       plugins: [
         G.pluginRotulos(0, (i, v) => fmt(v)),
         // valor do último dia do forecast, em cinza
         fc ? G.pluginRotulos(1, (i, v) => (i === prevF.length - 1 && i !== iUlt ? fmt(v) : null), "#6B7186") : { id: "nadaFc" },
+        iIni >= 0 ? G.pluginRotulos(iIni, (i, v) => (i === iniL.length - 1 ? fmt(v) : null), COR_FC_INI_TXT) : { id: "nadaIni" },
         temOrc ? G.pluginDeltas((i) => real[i] != null && plan[i] != null ? { texto: fmt(Math.abs(real[i] - plan[i])), positivo: real[i] >= plan[i] } : null, { alto: 6 }) : { id: "nada" },
       ],
       options: {

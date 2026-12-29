@@ -8,6 +8,7 @@
 (function (raiz) {
   "use strict";
   const G = () => raiz.Graficos;
+  const FI = () => raiz.FcInicial; // forecast inicial: estado do botão e cores (painel.js)
   const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   const MESES_L = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -49,15 +50,20 @@
     if (fc) {
       const gap = meta ? fc.total - meta : null, rest = fc.n - fc.du;
       const precisa = meta && rest > 0 ? (meta - fc.realizado) / rest : null, projDia = rest > 0 ? fc.restante / rest : null;
-      h += `<section class="pf-bloco"><h3>Meta × resultado do mês</h3><div class="pf-tiles">
+      h += `<section class="pf-bloco"><h3>Meta × resultado do mês</h3><div class="pf-tiles${fc.inicial ? " pf-tiles5" : ""}">
         <div class="pf-tile"><span>Meta do mês (${esc(rfMeta || "sem RF")})</span><b>${meta ? mi(meta) : "—"}</b><small>RF3 = meta do ano</small></div>
         <div class="pf-tile"><span>Realizado até ${dm(fc.data)}</span><b>${mi(fc.realizado)}</b><small>${meta ? `${pct(fc.realizado / meta)} da meta` : "&nbsp;"}</small></div>
         <div class="pf-tile pf-fc"><span>Forecast do mês</span><b>${mi(fc.total)}</b><small>acurácia ${ok(fc.mae) ? pct(1 - fc.mae) : "—"} · faixa ${mi(fc.min)} a ${mi(fc.max)}</small></div>
+        ${fc.inicial ? (() => { const I = fc.inicial, dv = fc.total - I.total;
+          const dica = `Forecast inicial: a mesma conta do forecast feita só com os dados do 1º dia útil (${dm(I.data)}). Fica fixo no mês; o forecast vivo se recalibra a cada dia com o realizado.`
+            + (ok(I.maeIni) ? ` Nos últimos ${I.hist.length} meses fechados, o inicial errou em média ${(Math.abs(I.maeIni) * 100).toFixed(1).replace(".", ",")}% e o vivo no fim do mês ${(Math.abs(I.maeVivo) * 100).toFixed(1).replace(".", ",")}%.` : "");
+          return `<div class="pf-tile pf-ini" title="${esc(dica)}"><span>Forecast inicial (1º DU)</span><b>${mi(I.total)}</b><small>${meta ? `${pct(I.total / meta)} da meta · ` : ""}vivo ${dv >= 0 ? "+" : ""}${mi(dv)} (${pctS(fc.total / I.total - 1)})</small></div>`; })() : ""}
         <div class="pf-tile ${gap == null ? "" : gap >= 0 ? "bom" : "ruim"}"><span>Resultado esperado vs meta</span><b>${gap == null ? "—" : mi(gap)}</b><small>${meta ? `${pctS(fc.total / meta - 1)} · ${pct(fc.total / meta)} da meta` : "&nbsp;"}</small></div>
       </div>
       ${precisa != null ? `<p class="pf-frase">Para bater a meta faltam <b>${mi(meta - fc.realizado)}</b> em ${rest} dias úteis: <b>${mi(precisa)}</b> por dia útil. O forecast projeta <b>${mi(projDia)}</b> por dia útil${precisa > projDia ? `, <span class="vneg">${mi(projDia - precisa)} por dia abaixo do necessário</span>` : ", acima do necessário"}.</p>` : ""}
+      ${fc.inicial ? `<div class="pf-graf-bar no-print"><button type="button" class="fc-ini-btn${FI() && FI().ver() ? " ativo" : ""}" id="pfIniBtn" aria-pressed="${FI() && FI().ver() ? "true" : "false"}" title="Mostrar ou esconder a linha do forecast inicial (feito com os dados do 1º dia útil do mês)">Forecast inicial</button></div>` : ""}
       <div class="pf-graf"><canvas id="pfGraf"></canvas></div>
-      <div class="dica">Acumulado do mês por dia útil · azul = realizado · cinza tracejado = forecast · verde = ${esc(rfMeta || "meta")}</div></section>`;
+      <div class="dica">Acumulado do mês por dia útil · azul = realizado · cinza tracejado = forecast · verde = ${esc(rfMeta || "meta")}${fc.inicial ? " · pontilhado laranja = forecast inicial (botão acima do gráfico)" : ""}</div></section>`;
     }
 
     // ---------- 1b. Cenários, lista para fechar a meta e proteger o forecast ----------
@@ -246,6 +252,11 @@
           return `<tr><td>${mesAbr(m.ym)}</td><td>${mi(m.total)}</td><td>${p5 ? mi(m.total * (1 + p5.e)) : "—"}</td><td>${p5 ? pctS(p5.e) : "—"}</td><td>${p10 ? mi(m.total * (1 + p10.e)) : "—"}</td><td>${p10 ? pctS(p10.e) : "—"}</td></tr>`; }).join("")}
         </tbody></table>
         <p class="dica">Erro = forecast ÷ realizado − 1. ${ac.maeRF != null ? `Para comparar: "realizado + RF restante" erra em média ${pct(ac.maeRF)} no mesmo teste (forecast: ${pct(ac.mae)}).` : ""}</p></details>` : ""}
+      ${fc && fc.inicial && fc.inicial.hist.length ? `<details><summary>Forecast inicial × vivo nos meses fechados</summary>
+        <table class="pf-tab pf-meses"><thead><tr><th>Mês</th><th>Realizado</th><th>Inicial (1º DU)</th><th>Erro</th><th>Vivo (penúltimo DU)</th><th>Erro</th></tr></thead><tbody>
+        ${fc.inicial.hist.slice().reverse().map((x) => `<tr><td>${mesAbr(x.ym)}</td><td>${mi(x.real)}</td><td>${mi(x.ini)}</td><td>${pctS(x.eIni)}</td><td>${mi(x.vivo)}</td><td>${pctS(x.eVivo)}</td></tr>`).join("")}
+        </tbody><tfoot><tr><td>Erro médio</td><td></td><td></td><td>${pct(fc.inicial.maeIni)}</td><td></td><td>${pct(fc.inicial.maeVivo)}</td></tr></tfoot></table>
+        <p class="dica">Erro = forecast ÷ realizado − 1. Este mês: inicial ${mi(fc.inicial.total)}, vivo ${mi(fc.total)}; quando o mês fechar, entra nesta tabela.</p></details>` : ""}
       ${ctx.hist && ctx.hist.length ? `<details><summary>Histórico do forecast deste mês (${ctx.hist.length} dia${ctx.hist.length > 1 ? "s" : ""})</summary>
         <table class="pf-tab"><thead><tr><th>Dados até</th><th>Forecast do mês</th>${meta ? `<th>vs ${esc(rfMeta)}</th>` : ""}</tr></thead><tbody>
         ${ctx.hist.map(([d, v]) => `<tr><td>${dm(d)}</td><td>${mi(v)}</td>${meta ? `<td>${pctS(v / meta - 1)}</td>` : ""}</tr>`).join("")}</tbody></table>
@@ -303,6 +314,8 @@
       }
     });
     if (fc) grafico(fc, ctx);
+    const bi = el.querySelector("#pfIniBtn");
+    if (bi) bi.onclick = () => { FI().alternar(); const v = FI().ver(); bi.classList.toggle("ativo", v); bi.setAttribute("aria-pressed", v ? "true" : "false"); grafico(fc, ctx); };
   }
 
   function grafico(fc, ctx) {
@@ -321,6 +334,12 @@
     const fmt = (v) => N2.format(v);
     const ds = [g.linha("Realizado", real, g.COR.real, { order: 1, pointRadius: 2 }), g.linha("Forecast", prev, "#9AA0B4", { order: 2, borderDash: [6, 4], pointRadius: 2, pointBorderColor: "#9AA0B4", pointBackgroundColor: "#FFFFFF" })];
     if (ctx.meta) ds.push(g.linha(ctx.rfMeta, metaA, g.COR.orcBorda, { order: 3, pointRadius: 0, borderWidth: 2 }));
+    const I = fc.inicial, fi = FI();
+    if (I && fi && fi.ver() && I.data) {
+      const iniPor = {}; for (const d of I.dias) if (d.data) iniPor[d.data] = d.v;
+      let s = null; const ini = dias.map((d) => { if (d.data < I.data) return null; s = s == null ? (d.real || 0) : s + (iniPor[d.data] || 0); return s / 1e6; });
+      ds.push(Object.assign(g.linha("Forecast inicial", ini, fi.cor, { order: 0, borderDash: [2, 3], borderWidth: 2, pointRadius: 0 }), { rotCor: fi.corTxt }));
+    }
     // rótulos no dia da atualização, no dia seguinte e no fim do mês, em todas as linhas;
     // no mesmo dia, a linha mais alta leva o rótulo acima do ponto e a mais baixa abaixo (não se sobrepõem)
     const ult = rot.length - 1, iHoje = dias.findIndex((d) => d.data === fc.data);
@@ -342,7 +361,7 @@
           c.save(); c.font = "700 10px Arial";
           c.textAlign = meio || i === ult ? "right" : "center"; c.textBaseline = topo ? "bottom" : base ? "top" : "middle";
           c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.95)"; c.strokeText(tx, x, y);
-          c.fillStyle = corRot[p.k] || "#2F3444"; c.fillText(tx, x, y); c.restore();
+          c.fillStyle = ch.data.datasets[p.k].rotCor || corRot[p.k] || "#2F3444"; c.fillText(tx, x, y); c.restore();
         });
       }
     } };

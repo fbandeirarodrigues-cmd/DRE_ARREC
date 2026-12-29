@@ -62,7 +62,7 @@
       id: "rotulos" + dataset,
       afterDatasetsDraw(ch) {
         const meta = ch.getDatasetMeta(dataset);
-        if (meta.hidden) return;
+        if (meta.hidden || !ch.data.datasets[dataset] || !ch.isDatasetVisible(dataset)) return;
         const dados = ch.data.datasets[dataset].data, ctx = ch.ctx;
         meta.data.forEach((pt, i) => {
           const v = dados[i];

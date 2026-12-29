@@ -11,6 +11,11 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.34.0 — 29/12/2026
+- Forecast inicial: a mesma conta do forecast feita só com os dados do 1º dia útil do mês (sem os créditos dos dias seguintes como piso). Fica fixo no mês; o forecast "vivo" continua se recalibrando com o realizado.
+- Aba Forecast: 5º card "Forecast inicial (1º DU)" com o % da meta e a diferença do vivo; sanfona "Forecast inicial × vivo nos meses fechados" com o erro de cada um contra o realizado (últimos 12 meses).
+- Gráficos acumulados (aba Forecast e aba Arrecadação, também no diário): botão "Forecast inicial" liga ou desliga a linha pontilhada laranja, com o valor do fim do mês. A escolha fica guardada no navegador.
+
 ## 3.33.1 — 29/12/2026
 - Removido o botão "📄 Abrir arquivo" do topo: as bases entram só pelo "📁 Conectar pasta" (Chrome ou Edge no computador).
 
