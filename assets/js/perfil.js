@@ -57,7 +57,8 @@
         ${fc.inicial ? (() => { const I = fc.inicial, dv = fc.total - I.total;
           const dica = `Forecast inicial: a mesma conta do forecast feita só com os dados do 1º dia útil (${dm(I.data)}). Fica fixo no mês; o forecast vivo se recalibra a cada dia com o realizado.`
             + (ok(I.maeIni) ? ` Nos últimos ${I.hist.length} meses fechados, o inicial errou em média ${(Math.abs(I.maeIni) * 100).toFixed(1).replace(".", ",")}% e o vivo no fim do mês ${(Math.abs(I.maeVivo) * 100).toFixed(1).replace(".", ",")}%.` : "");
-          return `<div class="pf-tile pf-ini" title="${esc(dica)}"><span>Forecast inicial (1º DU)</span><b>${mi(I.total)}</b><small>${meta ? `${pct(I.total / meta)} da meta · ` : ""}vivo ${dv >= 0 ? "+" : ""}${mi(dv)} (${pctS(fc.total / I.total - 1)})</small></div>`; })() : ""}
+          return `<div class="pf-tile pf-ini" title="${esc(dica)}"><span>Forecast inicial (1º DU)</span><b>${mi(I.total)}</b><small>acurácia ${ok(I.maeIni) ? pct(1 - I.maeIni) : "—"}${meta ? ` · ${pct(I.total / meta)} da meta` : ""}</small>
+            <small class="pf-ini-d">vivo × inicial: <b>${dv >= 0 ? "+" : ""}${mi(dv)}</b> (${pctS(fc.total / I.total - 1)})</small></div>`; })() : ""}
         <div class="pf-tile ${gap == null ? "" : gap >= 0 ? "bom" : "ruim"}"><span>Resultado esperado vs meta</span><b>${gap == null ? "—" : mi(gap)}</b><small>${meta ? `${pctS(fc.total / meta - 1)} · ${pct(fc.total / meta)} da meta` : "&nbsp;"}</small></div>
       </div>
       ${precisa != null ? `<p class="pf-frase">Para bater a meta faltam <b>${mi(meta - fc.realizado)}</b> em ${rest} dias úteis: <b>${mi(precisa)}</b> por dia útil. O forecast projeta <b>${mi(projDia)}</b> por dia útil${precisa > projDia ? `, <span class="vneg">${mi(projDia - precisa)} por dia abaixo do necessário</span>` : ", acima do necessário"}.</p>` : ""}

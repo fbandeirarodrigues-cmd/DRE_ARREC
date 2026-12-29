@@ -260,10 +260,12 @@
   let baseModelo = null, fcMotor = null;
   const fcCache = new Map();
   const CHAVE_FC = "dre_arrec:forecast";
-  // linha do forecast inicial nos gráficos (escondida até ligar no botão; vale para a aba Arrecadação e a aba Forecast)
+  // linha do forecast inicial nos gráficos: sempre desligada ao abrir o painel; aparece só depois de clicar no botão
+  // (vale para a aba Arrecadação e a aba Forecast enquanto a página estiver aberta)
   const COR_FC_INI = "#FE952B", COR_FC_INI_TXT = "#B55E00";
-  const verFcIni = () => { try { return localStorage.getItem("dre_arrec:fcIni") === "1"; } catch (e) { return false; } };
-  const alternarFcIni = () => { try { localStorage.setItem("dre_arrec:fcIni", verFcIni() ? "0" : "1"); } catch (e) { /* nada */ } };
+  let fcIniLigado = false;
+  const verFcIni = () => fcIniLigado;
+  const alternarFcIni = () => { fcIniLigado = !fcIniLigado; };
   window.FcInicial = { ver: verFcIni, alternar: alternarFcIni, cor: COR_FC_INI, corTxt: COR_FC_INI_TXT };
   function forecast(sup, ym) {
     if (!modelo || !window.Forecast || !baseModelo || !baseModelo.VENC) return null;
