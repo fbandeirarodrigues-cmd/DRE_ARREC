@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.32.0 — 29/12/2026
+- Tratativas: ao escolher o plano "Previsão" abre o campo "Data prevista de pagamento" (obrigatório para salvar). A data fica gravada no registro (`prev`) e o chip passa a mostrar "Previsão | 30/12" no lugar de "Em andamento" (One Page, Radar e listas do Forecast). O histórico mostra "pagamento em …" e o Excel leva a data junto com o plano.
+
 ## 3.31.0 — 29/12/2026
 - Identidade por cor da superintendência: fundo azul claro (Azul Mar clareado) no Leste e turquesa claro (Turquesa Rio clareado) no Interior, faixa fina da mesma cor embaixo do cabeçalho e seletor do menu em Turquesa no Interior. Impressão e PDF continuam em fundo branco.
 

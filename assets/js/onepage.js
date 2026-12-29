@@ -403,20 +403,25 @@
   // plano de ação escolhido em cada tratativa
   const PLANOS = ["Contato", "Visita", "Corte", "Acordo", "Previsão"];
   // plano da tratativa mais recente do mês em análise (vazio nas tratativas antigas, sem plano)
-  const planoMes = (l) => { const h = histMes(l); for (let i = h.length - 1; i >= 0; i--) if (h[i].plano) return h[i].plano; return ""; };
-  const txtTrat = (r) => `${dataHora(r.em)} – ${r.plano ? "[" + r.plano + "] " : ""}${r.txt}`;
+  const regPlanoMes = (l) => { const h = histMes(l); for (let i = h.length - 1; i >= 0; i--) if (h[i].plano) return h[i]; return null; };
+  const planoMes = (l) => { const r = regPlanoMes(l); return r ? r.plano : ""; };
+  // "Previsão" guarda a data prevista de pagamento coletada (prev = "AAAA-MM-DD")
+  const dPrev = (iso, ano) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}${ano ? "/" + iso.slice(0, 4) : ""}` : "");
+  const prevMes = (l) => { const r = regPlanoMes(l); return r && r.plano === "Previsão" && r.prev ? r.prev : ""; };
+  const txtTrat = (r) => `${dataHora(r.em)} – ${r.plano ? "[" + r.plano + (r.prev ? " " + dPrev(r.prev, true) : "") + "] " : ""}${r.txt}`;
   function celulasTrat(l) {
     const h = histTrat(l);
     if (!h.length) return ["Pendente", "", "", ""];
     const novas = h.slice().reverse(), em = histMes(l).length;
-    return [em ? "Em andamento" : "Pendente", em ? planoMes(l) : "", dataHora(novas[0].em), novas.map(txtTrat).join("\n")];
+    return [em ? "Em andamento" : "Pendente", em ? planoMes(l) + (prevMes(l) ? " " + dPrev(prevMes(l), true) : "") : "", dataHora(novas[0].em), novas.map(txtTrat).join("\n")];
   }
   function chipTrat(l) {
     if (somenteLeitura() && !tratLido) return "";
     const h = histTrat(l), hm = histMes(l), mes = mesTrat ? mesAbrev(mesTrat) : "";
     const dica = !h.length ? "Nenhuma tratativa registrada" : `${hm.length} tratativa${hm.length === 1 ? "" : "s"} em ${mes} · ${h.length} no histórico`;
-    const pl = hm.length ? planoMes(l) : "";
-    return hm.length ? `<span class="op-trat em" title="${esc(dica + (pl ? " · plano: " + pl : ""))}">${pl ? `<b class="op-plano">${esc(pl)}</b><i class="op-trat-sep"></i>` : ""}Em andamento</span>` : `<span class="op-trat pend" title="${esc(dica)}">Pendente</span>`;
+    const pl = hm.length ? planoMes(l) : "", pv = hm.length ? prevMes(l) : "";
+    // Previsão com data: "Previsão | 30/12" no lugar de "Em andamento"
+    return hm.length ? `<span class="op-trat em" title="${esc(dica + (pl ? " · plano: " + pl : "") + (pv ? " · pagamento previsto em " + dPrev(pv, true) : "") + " · em andamento")}">${pl ? `<b class="op-plano">${esc(pl)}</b><i class="op-trat-sep"></i>` : ""}${pv ? dPrev(pv) : "Em andamento"}</span>` : `<span class="op-trat pend" title="${esc(dica)}">Pendente</span>`;
   }
   function pintarTrat(el) {
     if (!el) return;
@@ -435,12 +440,13 @@
           <div class="op-dlg-b">${chipTrat(x.l)}<button type="button" class="op-fechar" data-acao="fechar" aria-label="Fechar">✕</button></div></div>
         <div class="op-dlg-s op-trat-c">
           ${somenteLeitura() ? `<p class="op-trat-ro">🔒 Somente leitura: este arquivo mostra as tratativas registradas até ${esc(raiz.__BASE_EMBUTIDA.geradoEm || "a data em que foi gerado")}. Para registrar, use o painel com a pasta HOST_BASES conectada.</p>` : `<div class="op-planos" role="radiogroup" aria-label="Plano de ação"><span>Plano de ação</span>${PLANOS.map((p) => `<button type="button" class="op-plano-b" data-plano="${esc(p)}" role="radio" aria-checked="false">${esc(p)}</button>`).join("")}</div>
+          <label class="op-prev" hidden>Data prevista de pagamento<input type="date" id="opTratPrev" min="${new Date().toISOString().slice(0, 10)}"></label>
           <label class="op-trat-l">Nova tratativa<textarea id="opTratTxt" rows="4" placeholder="Ex.: liguei para o financeiro, prometeram pagar até 15/12."></textarea></label>
           <div class="op-trat-a"><button type="button" class="btn-op" data-acao="salvar" ${P ? "" : "disabled"}>Salvar tratativa</button>
             <span class="op-trat-msg ${msg && msg.erro ? "erro" : ""}">${msg ? esc(msg.txt) : P ? "" : "Conecte a pasta HOST_BASES para registrar tratativas."}</span></div>`}
           <h3>Histórico (todos os meses)</h3>
           ${mesTrat ? `<p class="op-trat-nota">O status de ${esc(mesAbrev(mesTrat))} considera só as tratativas registradas nesse mês (marcadas em laranja).</p>` : ""}
-          ${h.length ? `<ol class="op-trat-h">${h.map((r) => `<li class="${mesTrat && mesLocal(r.em) === mesTrat ? "mes" : ""}"><time>${dataHora(r.em)}</time>${r.plano ? `<span class="op-plano-h">${esc(r.plano)}</span>` : ""}<p>${esc(r.txt)}</p></li>`).join("")}</ol>` : `<p class="op-vazio">Nenhuma tratativa registrada ainda.</p>`}
+          ${h.length ? `<ol class="op-trat-h">${h.map((r) => `<li class="${mesTrat && mesLocal(r.em) === mesTrat ? "mes" : ""}"><time>${dataHora(r.em)}</time>${r.plano ? `<span class="op-plano-h">${esc(r.plano)}${r.prev ? " · pagamento em " + dPrev(r.prev, true) : ""}</span>` : ""}<p>${esc(r.txt)}</p></li>`).join("")}</ol>` : `<p class="op-vazio">Nenhuma tratativa registrada ainda.</p>`}
         </div>
         <p class="op-dlg-r">${somenteLeitura() ? "Cópia das tratativas gravada no HTML independente no momento em que ele foi gerado." : `As tratativas ficam gravadas no arquivo "${ARQ_TRAT}", na pasta HOST_BASES (compartilhada no OneDrive).`}</p></div>`;
     };
@@ -451,15 +457,20 @@
       if (b.dataset.acao === "fechar") { dlg.close(); return; }
       if (b.dataset.plano) {
         dlg.querySelectorAll(".op-plano-b").forEach((x) => { const s = x === b; x.classList.toggle("sel", s); x.setAttribute("aria-checked", s ? "true" : "false"); });
+        // Previsão: abre o campo da data prevista de pagamento
+        const lp = dlg.querySelector(".op-prev"); if (lp) { lp.hidden = b.dataset.plano !== "Previsão"; if (!lp.hidden) { const i = lp.querySelector("input"); if (i && !i.value) i.focus(); } }
         return;
       }
       if (b.dataset.acao !== "salvar" || !P || somenteLeitura()) return;
       const txt = (dlg.querySelector("#opTratTxt").value || "").trim(), sel = dlg.querySelector(".op-plano-b.sel"), plano = sel ? sel.dataset.plano : "";
-      if (!plano || !txt) {
+      const ip = dlg.querySelector("#opTratPrev"), prev = plano === "Previsão" && ip ? ip.value : "";
+      const falta = !plano ? "Escolha o plano de ação antes de salvar." : plano === "Previsão" && !/^\d{4}-\d\d-\d\d$/.test(prev) ? "Preencha a data prevista de pagamento." : !txt ? "Escreva a tratativa antes de salvar." : "";
+      if (falta) {
         // mantém o que já foi escrito
-        desenha({ txt: !plano ? "Escolha o plano de ação antes de salvar." : "Escreva a tratativa antes de salvar.", erro: true });
+        desenha({ txt: falta, erro: true });
         const ta = dlg.querySelector("#opTratTxt"); if (ta) ta.value = txt;
         if (plano) { const nb = dlg.querySelector(`.op-plano-b[data-plano="${plano}"]`); if (nb) nb.click(); }
+        const ip2 = dlg.querySelector("#opTratPrev"); if (ip2 && prev) ip2.value = prev;
         return;
       }
       b.disabled = true;
@@ -468,7 +479,9 @@
           if (TRAT_ANTIGO) juntaTrat(d, TRAT_ANTIGO);
           const k = String(x.l);
           d[k] = d[k] || { nome: x.n, diretoria: sup, hist: [] };
-          d[k].hist.push({ em: new Date().toISOString(), plano, txt, deb: Math.round((x.v || 0) * 100) / 100 });
+          const reg = { em: new Date().toISOString(), plano, txt, deb: Math.round((x.v || 0) * 100) / 100 };
+          if (prev) reg.prev = prev;
+          d[k].hist.push(reg);
         });
         if (!novo) { desenha({ txt: "Não foi possível gravar na pasta.", erro: true }); return; }
         TRAT = novo; tratLido = true;
