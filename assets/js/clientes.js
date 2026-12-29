@@ -785,7 +785,8 @@
     // conta "Quitada a Menor" no SCAE: o cliente pagou parte e a diferença foi cobrada na conta seguinte (linha
     // "Crédito/Débito de arrecadação" positiva na Fatura de ciclo seguinte). A diferença vence com a nova conta, então
     // a conta antiga não conta como vencida. (O pagamento parcial nem sempre aparece no Acomp com a referência da conta.)
-    const transf = (r) => { const s = c.ft[mesSeg(r)]; return !!(s && s[2] > 0.5); };
+    // a diferença não pode passar do valor da conta: se passar, veio de outra conta mais antiga
+    const transf = (r) => { const s = c.ft[mesSeg(r)], x = c.ft[r]; return !!(s && x && s[2] > 0.5 && s[2] <= x[0] + 1); };
     const venc = refs.filter((r) => c.ft[r] && c.ft[r][0] > 0.5 && c.ft[r][1] && c.ft[r][1] < hoje && !pago(r) && !transf(r));
     // detalhe por referência (lista do popup): valor, vencimento e situação
     const det = refs.map((r) => {
