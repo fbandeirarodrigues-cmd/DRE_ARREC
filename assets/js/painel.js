@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.33.0";
+  const VERSAO_PAINEL = "3.33.1";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -563,7 +563,7 @@
     const bin = atob(E.gz), u8 = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     const dados = JSON.parse(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
-    for (const id of ["#btnPasta", "#btnArquivo", "#btnBaixar"]) $(id).hidden = true;
+    for (const id of ["#btnPasta", "#btnBaixar"]) $(id).hidden = true;
     if (E.filtros) Object.assign(F, E.filtros);
     if (E.soAba) { F.aba = E.soAba; document.body.classList.add("so-aba"); } // arquivo de uma aba só: sem o menu de abas
     // formato novo: {arrec, dre}; arquivos antigos traziam só a base de arrecadação
@@ -576,7 +576,6 @@
 
   $("#btnBaixar").addEventListener("click", baixarIndependente);
   $("#btnPasta").addEventListener("click", async () => { const r = await pasta.escolher(); if (r) processaPasta(r); });
-  $("#btnArquivo").addEventListener("click", () => $("#inpArquivo").click());
   $("#inpArquivo").addEventListener("change", (e) => {
     const lista = [...e.target.files];
     const comoArq = (f) => ({ nome: f.name, arquivo: f.name, modificado: f.lastModified, handle: f });
@@ -598,7 +597,7 @@
     e.target.value = "";
   });
   $("#btnImprimir").addEventListener("click", () => window.print());
-  if (!pasta.suportado) $("#btnPasta").title = "Este navegador não permite conectar pasta: use Abrir arquivo.";
+  if (!pasta.suportado) $("#btnPasta").title = "Este navegador não permite conectar pasta: use Chrome ou Edge no computador.";
   if (window.__BASE_EMBUTIDA) abrirEmbutida().catch((e) => avisar("Não foi possível abrir os dados embutidos: " + (e.message || e), true));
   else pasta.reconectarAoAbrir(processaPasta, "#btnPasta");
 
@@ -695,8 +694,8 @@
     document.body.classList.toggle("modo-pendente", !!pend || ehDre || semArrec || aba === "onepage" || aba === "fechamento" || aba === "forecast");
     document.body.classList.toggle("modo-onepage", aba === "onepage" && !semArrec);
     document.body.classList.toggle("modo-fech", aba === "fechamento" && !semArrec);
-    if (semArrec) $("#pendenteMsg").innerHTML = `<h2>Planilha de arrecadação não carregada</h2><p>Conecte a pasta com a planilha <b>Arrecadação Diária</b> (fora de "Fechamentos") ou use <b>📄 Abrir arquivo</b>.</p>`;
-    else if (semDre) $("#pendenteMsg").innerHTML = `<h2>DRE não carregada</h2><p>Não encontrei os arquivos <b>DRE_LESTE_MM.AA.csv</b> e <b>DRE_INTERIOR_MM.AA.csv</b>. Eles podem ficar em qualquer subpasta da <b>HOST_BASES</b> (fora das pastas de Fechamento). Conecte a pasta HOST_BASES ou abra os CSVs em <b>📄 Abrir arquivo</b>.</p>`;
+    if (semArrec) $("#pendenteMsg").innerHTML = `<h2>Planilha de arrecadação não carregada</h2><p>Conecte a pasta com a planilha <b>Arrecadação Diária</b> (fora de "Fechamentos").</p>`;
+    else if (semDre) $("#pendenteMsg").innerHTML = `<h2>DRE não carregada</h2><p>Não encontrei os arquivos <b>DRE_LESTE_MM.AA.csv</b> e <b>DRE_INTERIOR_MM.AA.csv</b>. Eles podem ficar em qualquer subpasta da <b>HOST_BASES</b> (fora das pastas de Fechamento). Conecte a pasta HOST_BASES.</p>`;
     else if (pend) $("#pendenteMsg").innerHTML = `<h2>${pend[0]}</h2><p>Esta aba depende do <b>${pend[1]}</b>, que vamos conectar na próxima etapa.
       Por enquanto estão prontas as abas <b>DRE</b>, <b>DRE mês a mês</b>, <b>Caixa</b> e <b>Arrecadação</b>.</p>`;
     return aba;

@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.33.1 — 29/12/2026
+- Removido o botão "📄 Abrir arquivo" do topo: as bases entram só pelo "📁 Conectar pasta" (Chrome ou Edge no computador).
+
 ## 3.33.0 — 29/12/2026
 - Inadimplentes, Radar e Excel: conta "Quitada a Menor" (o cliente pagou parte e a diferença foi cobrada na conta seguinte, linha "Crédito/Débito de arrecadação" na Fatura de ciclo da referência seguinte) deixa de contar como vencida: a diferença vence junto com a nova conta. Aparece como "quitada a menor · dif. na MM/AA", com o valor da diferença ao passar o mouse. Se a diferença for maior que a própria conta, ela veio de uma conta mais antiga e a regra não se aplica. Antes, a diferença era contada duas vezes (vencida na conta antiga e a vencer na nova).
 - A Fatura de ciclo é relida uma vez para guardar esse valor.
