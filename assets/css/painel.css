@@ -968,3 +968,4 @@ body.sup-interior .abas .abas-sup button.ativo, body.sup-interior .abas .abas-su
 /* aba Forecast: alternar o gráfico entre acumulado e acurácia diária */
 .pf-graf-bar { gap:8px; align-items:center; }
 .pf-modo button { padding:4px 12px; }
+.pf-ul .pf-li-tit { list-style:none; margin:8px 0 2px -18px; color:var(--azul-mar); }
