@@ -14,7 +14,7 @@ ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia 
 ## 3.35.0 — 30/12/2026
 - Forecast: a distribuição pelos dias passa a ser escolhida por carteira. O total de cada carteira continua vindo do vencimento; o formato pelos dias é o que mais acertou os 12 meses anteriores: curva do vencimento, vencimento ajustado por dia da semana, emenda de feriado e posição no mês, perfil dos meses anteriores, valor igual em todos os dias (carteiras que pagam em bloco, como o faturão do Público) ou metade vencimento e metade perfil. A escolha é refeita a cada mês. O total do mês não muda.
 - Aba Forecast: acurácia diária do forecast inicial (1 − soma dos erros de cada dia ÷ arrecadado) no card do Forecast inicial e na tabela dos meses fechados.
-- Aba Forecast: botões "Acumulado | Acurácia diária" acima do gráfico. A visão de acurácia mostra uma barra por dia, a acurácia do mês e a média dos meses fechados; o gráfico abre sempre no acumulado.
+- Aba Forecast: botões "Acumulado | Acurácia diária" ao lado do botão "Forecast inicial", acima do gráfico. O gráfico acumulado não muda e abre sempre por ele; a visão de acurácia mostra uma barra por dia, a acurácia do mês e a média dos meses fechados. O botão "Forecast inicial" fica sempre visível (na visão de acurácia, volta ao acumulado já com a linha).
 - Aba Forecast: a sanfona "Premissas do forecast" descreve o passo 4 (distribuição pelos dias, com o formato de cada carteira no mês) e ganhou a seção "Métricas", com a definição de forecast vivo, acurácia, faixa, forecast inicial, atual vs inicial, acurácia diária e cores das barras.
 
 ## 3.34.3 — 30/12/2026

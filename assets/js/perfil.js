@@ -63,7 +63,7 @@
       </div>
       ${precisa != null && fc.realizado >= meta ? `<p class="pf-frase"><b>Meta do mês já batida:</b> ${mi(fc.realizado)} realizados, <b>${mi(fc.realizado - meta)} acima</b> da meta. O forecast projeta mais <b>${mi(fc.restante)}</b> ${rest === 1 ? "no último dia útil" : `nos ${rest} dias úteis restantes (${mi(projDia)} por dia útil)`}, fechando o mês em <b>${mi(fc.total)} (${pct(fc.total / meta)} da meta)</b>.</p>` : ""}
       ${precisa != null && fc.realizado < meta ? `<p class="pf-frase">Para bater a meta faltam <b>${mi(meta - fc.realizado)}</b> em ${rest} dias úteis: <b>${mi(precisa)}</b> por dia útil. O forecast projeta <b>${mi(projDia)}</b> por dia útil${precisa > projDia ? `, <span class="vneg">${mi(projDia - precisa)} por dia abaixo do necessário</span>` : ", acima do necessário"}.</p>` : ""}
-      ${fc.inicial ? `<div class="pf-graf-bar no-print"><button type="button" class="fc-ini-btn${FI() && FI().ver() ? " ativo" : ""}" id="pfIniBtn" aria-pressed="${FI() && FI().ver() ? "true" : "false"}" title="Mostrar ou esconder a linha do forecast inicial (feito com os dados do 1º dia útil do mês)"${verAcDia ? " hidden" : ""}>Forecast inicial</button>
+      ${fc.inicial ? `<div class="pf-graf-bar no-print"><button type="button" class="fc-ini-btn${FI() && FI().ver() ? " ativo" : ""}" id="pfIniBtn" aria-pressed="${FI() && FI().ver() ? "true" : "false"}" title="Mostrar ou esconder a linha do forecast inicial (feito com os dados do 1º dia útil do mês)">Forecast inicial</button>
         ${fc.inicial.diaria ? `<span class="pilulas pf-modo" role="group" aria-label="Visão do gráfico"><button type="button" data-modo="acum" class="${verAcDia ? "" : "ativo"}">Acumulado</button><button type="button" data-modo="acdia" class="${verAcDia ? "ativo" : ""}" title="Acurácia de cada dia: quanto o forecast inicial acertou o arrecadado do dia">Acurácia diária</button></span>` : ""}</div>` : ""}
       <div class="pf-graf"><canvas id="pfGraf"></canvas></div>
       <div class="dica" id="pfGrafDica">${verAcDia ? dicaAcDia(fc) : `Acumulado do mês por dia útil · azul = realizado · cinza tracejado = forecast · verde = ${esc(rfMeta || "meta")}${fc.inicial ? " · pontilhado laranja = forecast inicial (botão acima do gráfico)" : ""}`}</div></section>`;
@@ -337,15 +337,21 @@
     });
     if (fc) grafico(fc, ctx);
     const bi = el.querySelector("#pfIniBtn");
-    if (bi) bi.onclick = () => { FI().alternar(); const v = FI().ver(); bi.classList.toggle("ativo", v); bi.setAttribute("aria-pressed", v ? "true" : "false"); grafico(fc, ctx); };
-    el.querySelectorAll(".pf-modo button").forEach((b) => b.addEventListener("click", () => {
-      verAcDia = b.dataset.modo === "acdia";
-      el.querySelectorAll(".pf-modo button").forEach((x) => x.classList.toggle("ativo", x === b));
-      if (bi) bi.hidden = verAcDia;
+    const modo = (acdia) => {
+      verAcDia = acdia;
+      el.querySelectorAll(".pf-modo button").forEach((x) => x.classList.toggle("ativo", (x.dataset.modo === "acdia") === acdia));
       const d = el.querySelector("#pfGrafDica");
       if (d) d.innerHTML = verAcDia ? dicaAcDia(fc) : `Acumulado do mês por dia útil · azul = realizado · cinza tracejado = forecast · verde = ${esc(ctx.rfMeta || "meta")} · pontilhado laranja = forecast inicial (botão acima do gráfico)`;
       grafico(fc, ctx);
-    }));
+    };
+    // o botão do forecast inicial continua sempre visível; na visão de acurácia, ele volta ao acumulado já com a linha
+    if (bi) bi.onclick = () => {
+      if (verAcDia) { if (!FI().ver()) FI().alternar(); }
+      else FI().alternar();
+      const v = FI().ver(); bi.classList.toggle("ativo", v); bi.setAttribute("aria-pressed", v ? "true" : "false");
+      if (verAcDia) modo(false); else grafico(fc, ctx);
+    };
+    el.querySelectorAll(".pf-modo button").forEach((b) => b.addEventListener("click", () => modo(b.dataset.modo === "acdia")));
   }
 
   // visão do gráfico da aba Forecast: acumulado (padrão) ou acurácia diária do forecast inicial; começa sempre no acumulado
