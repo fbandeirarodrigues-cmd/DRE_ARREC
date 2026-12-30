@@ -965,3 +965,6 @@ body.sup-interior .abas .abas-sup button.ativo, body.sup-interior .abas .abas-su
 @media (max-width: 1100px) { .pf-tiles.pf-tiles5 { grid-template-columns:repeat(3, minmax(0,1fr)); } }
 .pf-tile.pf-ini small.pf-ini-d { color:var(--cinza-4); }
 .pf-tile.pf-ini small.pf-ini-d b { font-size:11px; color:inherit; }
+/* aba Forecast: alternar o gráfico entre acumulado e acurácia diária */
+.pf-graf-bar { gap:8px; align-items:center; }
+.pf-modo button { padding:4px 12px; }

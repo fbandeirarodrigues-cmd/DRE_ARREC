@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.34.3";
+  const VERSAO_PAINEL = "3.35.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -301,10 +301,14 @@
         if (p1) {
           // nos meses fechados: erro do inicial (1º DU) e do vivo (penúltimo DU) contra o realizado
           const hist = (ac.meses || []).map((x) => { const a = x.pts.find((q) => q.k === 1), z = x.pts[x.pts.length - 1];
-            return a && z ? { ym: x.ym, real: x.total, ini: x.total * (1 + a.e), eIni: a.e, vivo: x.total * (1 + z.e), eVivo: z.e } : null; }).filter(Boolean);
+            const dd = fcMotor.acuraciaDiaria(sup, x.ym);
+            return a && z ? { ym: x.ym, real: x.total, ini: x.total * (1 + a.e), eIni: a.e, vivo: x.total * (1 + z.e), eVivo: z.e, acDia: dd ? dd.ac : null } : null; }).filter(Boolean);
           const mAbs = (k) => (hist.length ? hist.reduce((s, x) => s + Math.abs(x[k]), 0) / hist.length : null);
+          // acurácia diária: do mês até o dia da atualização e a média dos meses fechados (ponderada pelo realizado)
+          const hd = hist.filter((x) => x.acDia != null), pr = hd.reduce((s, x) => s + x.real, 0);
           r.inicial = { total: p1.total, realizado: p1.realizado, data: fcMotor.primeiraData(ym, 1), dias: p1.dias, mae: fx1.mae,
-            hist, maeIni: mAbs("eIni"), maeVivo: mAbs("eVivo") };
+            hist, maeIni: mAbs("eIni"), maeVivo: mAbs("eVivo"), diaria: fcMotor.acuraciaDiaria(sup, ym, k),
+            acDiaHist: pr ? hd.reduce((s, x) => s + x.acDia * x.real, 0) / pr : null };
         }
       }
     } catch (e) { console.warn("Forecast não calculado:", e); }
