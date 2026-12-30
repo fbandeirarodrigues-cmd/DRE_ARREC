@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.34.3 — 30/12/2026
+- Aba Forecast: "Clientes que escorregam o pagamento" mostra só os 5 primeiros; "Ver todos os N clientes ›" abre o popup com a lista inteira e o Excel.
+- Ícone da aba do navegador com o símbolo da Águas do Rio (`assets/img/favicon.svg`) no lugar do globo.
+
 ## 3.34.2 — 29/12/2026
 - Faturões estaduais (Bloco 1 da Pública) com a sigla do órgão em vez do nome longo: 52 · SEEDUC UE, 57 · PMERJ, 66 · SEAP, 69 · TJRJ, 92 · CBMERJ etc. Os faturões municipais continuam como estavam.
 

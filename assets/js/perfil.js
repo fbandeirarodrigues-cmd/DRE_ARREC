@@ -203,6 +203,7 @@
     }
 
     // ---------- 3. Virada de mês e clientes que escorregam ----------
+    let tabEsc = null, escLista = [];
     if (P && P.meses.length) {
       const col = P.meses.map((m) => {
         const V = P.virada[m] || {}, E = (P.escStats && P.escStats[m]) || {};
@@ -222,14 +223,16 @@
 
       const lista = (P.escorregam || []).filter((x) => x.s === sup);
       if (lista.length) {
-        const top = lista.slice(0, 20), nM = P.meses.length;
-        h += `<section class="pf-bloco"><div class="pf-h3"><h3>Clientes que escorregam o pagamento</h3><button type="button" class="btn-op" id="pfExcel">⬇ Excel (${lista.length})</button></div>
-          <p class="dica">Pagaram no mesmo mês uma conta vencida em mês anterior e a conta do mês (R$ 1 mil ou mais atrasado). Ordem: meses em que repetiu, depois valor.</p>
-          <table class="pf-tab pf-esc"><thead><tr><th>Cliente</th><th>Carteira</th><th>Meses (de ${nM})</th><th>Atrasado pago junto</th><th>Contas atrasadas</th></tr></thead><tbody>
-          ${top.map((x) => { const e = executivo ? executivo(x.l) : null;
+        const nM = P.meses.length;
+        tabEsc = (n) => `<table class="pf-tab pf-esc"><thead><tr><th>Cliente</th><th>Carteira</th><th>Meses (de ${nM})</th><th>Atrasado pago junto</th><th>Contas atrasadas</th></tr></thead><tbody>
+          ${lista.slice(0, n).map((x) => { const e = executivo ? executivo(x.l) : null;
             return `<tr><td><b>${esc(x.n || "—")}</b><small>${x.l}${e && e.txt ? " · 👤 " + esc(e.txt) : ""}</small></td><td>${esc(nomeCar(x.c))}</td>
             <td><span class="pf-pontos">${P.meses.map((m) => `<i class="${x.meses.includes(m) ? "on" : ""}" title="${mesAbr(m)}"></i>`).join("")}</span> ${x.meses.length}</td><td>${reais(x.at)}</td><td>${N0.format(x.contas)}</td></tr>`; }).join("")}
-          </tbody></table></section>`;
+          </tbody></table>`;
+        escLista = lista;
+        h += `<section class="pf-bloco"><div class="pf-h3"><h3>Clientes que escorregam o pagamento</h3><button type="button" class="btn-op" id="pfExcel">⬇ Excel (${lista.length})</button></div>
+          <p class="dica">Pagaram no mesmo mês uma conta vencida em mês anterior e a conta do mês (R$ 1 mil ou mais atrasado). Ordem: meses em que repetiu, depois valor.</p>
+          ${tabEsc(5)}${lista.length > 5 ? `<button type="button" class="pf-todos" data-esc="1">Ver todos os ${N0.format(lista.length)} clientes ›</button>` : ""}</section>`;
       }
     }
 
@@ -300,6 +303,14 @@
       const b = ev.target.closest("button"); if (!b || !pfEl.contains(b)) return;
       if (b.classList.contains("pf-car")) { const x = linhasCar.find((y) => y.car === b.dataset.car); if (x) abrirCarteira(dlgL, x, linhasCar, P, sup, fc, ym); return; }
       if (b.dataset.lig) { copiarLig(b); return; }
+      if (b.dataset.esc && tabEsc) {
+        if (b.dataset.esc === "xls") return baixarEscorregam(P, sup, executivo);
+        dlgL.innerHTML = `<div class="op-dlg-c"><div class="op-dlg-t"><div><h2>Clientes que escorregam o pagamento</h2><p>${nomeSup(sup)} · ${N0.format(escLista.length)} clientes · atrasado pago junto <b>${reais(escLista.reduce((a, x) => a + (x.at || 0), 0))}</b></p></div>
+          <div class="op-dlg-b"><button type="button" class="btn-op" data-esc="xls">⬇ Excel</button><button type="button" class="op-fechar" aria-label="Fechar">✕</button></div></div>
+          <div class="op-dlg-s pf-lista-s">${tabEsc(escLista.length)}</div></div>`;
+        dlgL.querySelector(".op-fechar").addEventListener("click", () => dlgL.close());
+        dlgL.showModal(); return;
+      }
       if (b.dataset.xls) return baixarLista(b.dataset.xls, fontes[b.dataset.xls], FE, sup, executivo, ctx.sdcData);
       if (b.dataset.todos && tabelaCen) {
         const tipo = b.dataset.todos, L = fontes[tipo];
