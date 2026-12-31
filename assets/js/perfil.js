@@ -453,6 +453,8 @@
       const run = (a, ate) => { let s = 0; return a.map((v, i) => { s += v || 0; return ate && !ate(i) ? null : s; }); };
       const nF = M.filter((x) => x.fechado).length;
       ini = run(ini); real = run(M.map((x) => x.real), (i) => i < nF); atual = run(M.map((x) => x.atual), (i) => i >= nF); // cinza: soma corrida a partir do primeiro mês em aberto
+      // sem informação nova (atual = previsão do ano), a barra cinza não aparece
+      atual = atual.map((v, i) => (v == null || Math.abs(v / ini[i] - 1) < 0.005 ? null : v));
       meta = meta.every((v) => v != null) ? run(meta) : meta.map(() => null);
     } else if (verAno === "tri") {
       const tri = (a, todo) => [0, 1, 2, 3].map((q) => { const p = a.slice(q * 3, q * 3 + 3); return todo && p.some((v) => v == null) ? null : p.reduce((s, v) => s + (v || 0), 0) || null; });
@@ -467,7 +469,8 @@
       Object.assign(g.barra ? g.barra("Previsão do ano", d(ini), "#FE952B") : { type: "bar", label: "Previsão do ano", data: d(ini), backgroundColor: "#FE952B" }, { borderRadius: 4, maxBarThickness: 34, order: 2, rotCor: "#B55E00" }),
       Object.assign({ type: "bar", label: "Realizado", data: d(real), backgroundColor: "#0027BD" }, { borderRadius: 4, maxBarThickness: 34, order: 2, rotCor: "#0027BD" }),
     ];
-    // forecast inicial do mês (1º dia útil): losango desenhado em cima da barra laranja; este conjunto só leva a legenda
+    if (!real.some((v) => v != null)) ds.splice(1, 1); // sem mês fechado: tira o realizado (e a legenda vazia)
+    // forecast inicial do mês (1º dia útil): traço desenhado em cima da barra laranja; este conjunto só leva a legenda
     const iniMes = verAno === "mensal" && verIniAno ? M.map((x) => x.iniMes) : M.map(() => null), temIM = iniMes.some((v) => v != null);
     if (temIM) ds.push({ type: "line", label: "Forecast inicial do mês", data: rot.map(() => null), showLine: false, pointStyle: "line", pointRadius: 8,
       pointBorderColor: "#7A3E00", pointBorderWidth: 2.5, borderColor: "#7A3E00", borderWidth: 2.5, backgroundColor: "#7A3E00", order: -1 });

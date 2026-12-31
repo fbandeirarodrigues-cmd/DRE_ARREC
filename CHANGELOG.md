@@ -16,6 +16,7 @@ ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia 
 - Forecast atual do ano: os meses em aberto passam a ser corrigidos pela metade do desvio do ano (no teste errou menos que pelo desvio inteiro ou sem correção).
 - Reajuste de 2026 cadastrado: 9,8% a partir da referência 12/25, para 2026 ser medido com a mesma regra de 2027.
 - Nomes separados: barra laranja = "Previsão do ano" (feita no começo do ano, fixa); botão "Inicial do mês" (desligado ao abrir) mostra o forecast do 1º dia útil como um traço sobre a barra laranja, na visão mensal. O card "Acurácia da previsão" mostra também a acurácia do inicial do mês.
+- Gráfico do ano: a barra cinza (forecast atual) só aparece onde ele difere da previsão do ano, também no Acumulado e no Trimestral.
 - Dica do gráfico do ano: deltas da previsão do ano e do forecast inicial do mês contra o realizado. Popup do % da meta: colunas "Forecast inicial do mês", "Previsão − realizado" e "Inicial do mês − realizado".
 
 ## 3.37.1 — 31/12/2026
