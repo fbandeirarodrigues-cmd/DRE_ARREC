@@ -11,6 +11,13 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.38.0 — 31/12/2026
+- Previsão do ano: novo método, escolhido no teste de 2025 e 2026 entre 5 alternativas. Cada mês = média do mesmo mês do ano anterior e da sazonalidade média dos anos completos da base × a média mensal do ano anterior (erro médio por mês de 3,2%, contra 3,4% usando só o mesmo mês do ano anterior).
+- Forecast atual do ano: os meses em aberto passam a ser corrigidos pela metade do desvio do ano (no teste errou menos que pelo desvio inteiro ou sem correção).
+- Reajuste de 2026 cadastrado: 9,8% a partir da referência 12/25, para 2026 ser medido com a mesma regra de 2027.
+- Nomes separados: barra laranja = "Previsão do ano" (feita no começo do ano, fixa); losango = "Forecast inicial do mês" (1º dia útil, pelas faturas), na visão mensal. O card "Acurácia da previsão" mostra também a acurácia do inicial do mês.
+- Dica do gráfico do ano: deltas da previsão do ano e do forecast inicial do mês contra o realizado. Popup do % da meta: colunas "Forecast inicial do mês", "Previsão − realizado" e "Inicial do mês − realizado".
+
 ## 3.37.1 — 31/12/2026
 - Aba Forecast: filtro "Ano" ao lado do "Mês" (o Mês lista só os meses do ano escolhido). Os botões Mensal / Acumulado / Trimestral do forecast do ano ficam acima do gráfico, no mesmo formato dos botões do gráfico do mês.
 - Meta do ano seguinte: o orçamento de arrecadação da planilha do RF agora entra também nos meses que a Arrecadação Diária ainda não tem no calendário (dias úteis pelos feriados). Com isso, a meta de 2027 do RF3T26 aparece no forecast do ano e no card "% da meta do ano".

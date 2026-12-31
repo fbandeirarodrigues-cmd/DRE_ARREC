@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.37.1";
+  const VERSAO_PAINEL = "3.38.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -337,7 +337,9 @@
   // Reajuste tarifário aprovado por ano: vale a partir da referência "desde" (pro rata dos dias nessa referência).
   // Matrícula que começa com 1 = Bloco 1; com 4 = Bloco 4 (na Leste só Paquetá, ~0,3% das ligações; o Interior é todo Bloco 1).
   // proRata: parte do reajuste que já veio na referência "desde" (faturas 12/26: de +0,4% no grupo 401 a +4,8% no 420, média ≈ 47%).
-  const REAJUSTES = { 2027: { desde: "2026-12", bloco1: 0.052684, bloco4: 0.066113, proRata: 0.47 } };
+  // 2026: reajuste de 9,8% (informado pela gerência; na base aparece como 9,7% na Leste e 9,8% no Interior), desde a ref. 12/25
+  const REAJUSTES = { 2026: { desde: "2025-12", bloco1: 0.098, bloco4: 0.098, proRata: 0.47 },
+    2027: { desde: "2026-12", bloco1: 0.052684, bloco4: 0.066113, proRata: 0.47 } };
   const PESO_BLOCO4 = { LESTE: 0.003, INTERIOR: 0 };
   // de que referência vem o caixa de um mês (Acomp. out e nov/26): 17% do próprio mês, 45% do anterior, 30% de 2 meses, 8% de 3 ou mais
   const MIX_REF = [0.17, 0.45, 0.30, 0.08];
@@ -347,6 +349,11 @@
   const anualCache = new Map();
   // forecast inicial do ano = cada mês do ano anterior (trazido à tarifa vigente antes do reajuste) × (1 + reajuste × rampa);
   // atual = realizado nos meses fechados + forecast do mês em andamento + meses futuros × (1 + desvio do ano até agora)
+  // Previsão do ano (testada em 2025 e 2026 contra 4 alternativas; ver Premissas): cada mês = média de
+  //   (a) o mesmo mês do ano anterior e (b) a sazonalidade média dos anos completos da base × a média mensal do ano anterior,
+  //   tudo à mesma tarifa; depois × (1 + reajuste × parte do reajuste que já chega ao caixa no mês).
+  // Forecast atual = realizado dos meses fechados + forecast do mês em andamento + meses futuros × (1 + metade do desvio do ano).
+  // O mês do ano anterior ainda em andamento (ex.: dezembro) entra pelo forecast dele.
   function forecastAnual(sup, ano) {
     if (!modelo) return null;
     const c = modelo.corte(sup); if (!c) return null;
@@ -354,35 +361,46 @@
     if (anualCache.has(k)) return anualCache.get(k);
     const fN = { sup, car: "TODOS", cur: "TODOS", reaj: false, duMax: null }, fR = Object.assign({}, fN, { reaj: true });
     const nom = (ym) => modelo.mensal(fN, ym), T = (ym) => { const a = nom(ym).arr, b = modelo.mensal(fR, ym).arr; return a > 0 && b > 0 ? b / a : null; };
-    const ant = String(ano - 1), R = reajusteDo(sup, ano), meses = [];
-    let ok = true;
-    // tarifa de referência: o último mês do ano anterior antes do reajuste (ou o último mês com dados)
-    const refT = R ? modelo.somaMes(R.desde, -1) : null;
+    const mm = (m) => String(m).padStart(2, "0");
+    // valor do mês (fechado; o mês em andamento pelo forecast) e o mesmo valor à tarifa atual
+    const valor = (ym) => { const x = nom(ym); if (!x.parcial) return x.arr > 0 ? x.arr : null; if (ym !== c.ym) return null; const v = forecast(sup, ym); return v && !v.fechado ? v.total : null; };
+    const aTarifa = (ym) => { const v = valor(ym), t = T(ym); return v && t ? v * t : null; };
+    const ant = ano - 1, R = reajusteDo(sup, ano), meses = [];
+    const anoAnt = []; for (let m = 1; m <= 12; m++) anoAnt.push(aTarifa(ant + "-" + mm(m)));
+    if (anoAnt.some((v) => !v)) { anualCache.set(k, null); return null; }
+    // sazonalidade: média, nos anos completos até o ano anterior, de (mês ÷ média mensal do ano)
+    const prim = +((modelo.meses(sup)[0] || ant + "-01").slice(0, 4)), saz = new Array(12).fill(0); let nAnos = 0;
+    for (let y = prim; y <= ant; y++) {
+      const v = []; for (let m = 1; m <= 12; m++) v.push(aTarifa(y + "-" + mm(m)));
+      if (v.some((q) => !q)) continue;
+      const med = v.reduce((a, b) => a + b, 0) / 12; v.forEach((q, i) => { saz[i] += q / med; }); nAnos++;
+    }
+    const medAnt = anoAnt.reduce((a, b) => a + b, 0) / 12;
+    // tarifa de referência: o mês antes do reajuste (com reajuste cadastrado) ou a do próprio mês (sem cadastro)
+    const refT = R ? T(modelo.somaMes(R.desde, -1)) : null;
+    let motor = null; try { motor = fcMotor || (window.Forecast && baseModelo && baseModelo.VENC ? (fcMotor = window.Forecast.criar(baseModelo)) : null); } catch (e) { motor = null; }
     for (let m = 1; m <= 12; m++) {
-      const mm = String(m).padStart(2, "0"), ym = ano + "-" + mm, yp = ant + "-" + mm;
-      const bp = nom(yp); let baseAnt = bp.arr;
-      // mês do ano anterior ainda em andamento (ex.: dezembro): entra o forecast dele
-      if (bp.parcial && yp === c.ym) { const v = forecast(sup, yp); baseAnt = v && !v.fechado ? v.total : null; }
-      else if (bp.parcial) baseAnt = null;
-      if (!(baseAnt > 0)) { ok = false; break; }
-      let base = baseAnt, fator = 1;
-      if (R) { const tp = T(yp), tr = T(refT); if (tp && tr) base *= tp / tr; fator = 1 + R.r * rampa(R, ym); }
-      else { const tp = T(yp), ty = ym <= c.ym ? T(ym) : T(c.ym); if (tp && ty) fator = tp / ty; }
-      const x = { ym, ini: base * fator, ant: baseAnt, antProj: !!bp.parcial, real: null, vivo: null, fechado: false, andamento: false, rampa: R ? rampa(R, ym) : null };
+      const ym = ano + "-" + mm(m), yp = ant + "-" + mm(m);
+      const base = (anoAnt[m - 1] + (saz[m - 1] / nAnos) * medAnt) / 2;
+      let prev;
+      if (R && refT) prev = base / refT * (1 + R.r * rampa(R, ym));
+      else { const ty = ym <= c.ym ? T(ym) : T(c.ym); prev = ty ? base / ty : base; }
+      const x = { ym, ini: prev, ant: valor(yp), antProj: !!nom(yp).parcial, real: null, vivo: null, iniMes: null, fechado: false, andamento: false, rampa: R ? rampa(R, ym) : null };
       if (ym < c.ym || (ym === c.ym && !nom(ym).parcial)) { x.real = nom(ym).arr; x.fechado = true; }
       else if (ym === c.ym) { const v = forecast(sup, ym); x.andamento = true; x.parcial = nom(ym).arr; x.vivo = v && !v.fechado ? v.total : null; }
+      // forecast inicial do mês (1º dia útil, pelas faturas), nos meses que já começaram
+      if (motor && ym <= c.ym) { try { const p1 = motor.prever(sup, ym, 1, { semPiso: true }); x.iniMes = p1 ? p1.total : null; } catch (e) { x.iniMes = null; } }
       meses.push(x);
     }
-    let r = null;
-    if (ok) {
-      const fe = meses.filter((x) => x.fechado), sI = fe.reduce((s, x) => s + x.ini, 0), sR = fe.reduce((s, x) => s + x.real, 0);
-      const desvio = sI ? sR / sI - 1 : 0;
-      for (const x of meses) x.atual = x.fechado ? x.real : x.andamento && x.vivo != null ? x.vivo : x.ini * (1 + desvio);
-      const soma = (q) => meses.reduce((s, x) => s + (x[q] || 0), 0);
-      r = { sup, ano, meses, reajuste: R, desvio, nFech: fe.length, totIni: soma("ini"), totAtual: soma("atual"), totAnt: soma("ant"),
-        realAno: sR, iniFech: sI, acAte: sI ? 1 - Math.abs(sI / sR - 1) : null,
-        acMes: fe.length ? 1 - fe.reduce((s, x) => s + Math.abs(x.ini / x.real - 1), 0) / fe.length : null };
-    }
+    const fe = meses.filter((x) => x.fechado), sI = fe.reduce((s, x) => s + x.ini, 0), sR = fe.reduce((s, x) => s + x.real, 0);
+    const desvio = sI ? sR / sI - 1 : 0, corr = desvio / 2;
+    for (const x of meses) x.atual = x.fechado ? x.real : x.andamento && x.vivo != null ? x.vivo : x.ini * (1 + corr);
+    const soma = (q) => meses.reduce((s, x) => s + (x[q] || 0), 0);
+    const fm = fe.filter((x) => x.iniMes);
+    const r = { sup, ano, meses, reajuste: R, desvio, corr, nAnos, nFech: fe.length, totIni: soma("ini"), totAtual: soma("atual"), totAnt: soma("ant"),
+      realAno: sR, iniFech: sI, acAte: sI ? 1 - Math.abs(sI / sR - 1) : null,
+      acMes: fe.length ? 1 - fe.reduce((s, x) => s + Math.abs(x.ini / x.real - 1), 0) / fe.length : null,
+      acIniMes: fm.length ? 1 - fm.reduce((s, x) => s + Math.abs(x.iniMes / x.real - 1), 0) / fm.length : null };
     anualCache.set(k, r);
     return r;
   }
@@ -400,7 +418,7 @@
     const curva = (u) => { const p = u * fonte.length, i = Math.floor(p); return i >= fonte.length ? 1 : acum[i] + (acum[i + 1] - acum[i]) * (p - i); };
     const dias = alvo.map((d, i) => ({ data: d, v: x.atual * (curva((i + 1) / alvo.length) - curva(i / alvo.length)) }));
     return { sup, ym, futuro: true, du: 0, n: alvo.length, realizado: 0, restante: x.atual, total: x.atual, ini: x.ini, ant: x.ant, rampa: x.rampa,
-      reajuste: A.reajuste, desvio: A.desvio, nFech: A.nFech, dias, data: modelo.somaMes(ym, 0) + "-00", inicial: null };
+      reajuste: A.reajuste, desvio: A.desvio, corr: A.corr, nFech: A.nFech, dias, data: modelo.somaMes(ym, 0) + "-00", inicial: null };
   }
 
   // histórico: a projeção do mês feita em cada dia (para medir o erro quando o mês fechar)
