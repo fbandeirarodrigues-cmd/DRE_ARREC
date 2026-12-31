@@ -977,3 +977,8 @@ body.sup-interior .abas .abas-sup button.ativo, body.sup-interior .abas .abas-su
 .pf-ano .pf-graf-bar { justify-content:space-between; }
 .pf-ano .pf-graf-bar h3 { margin:0; }
 .pf-graf-ano { height:300px; }
+.pf-tile-btn { font:inherit; text-align:left; border-top:0; border-right:0; border-bottom:0; cursor:pointer; }
+.pf-tile-btn:hover { background:#E6EAF7; }
+.pf-meta-ano td:first-child, .pf-meta-ano th:first-child { text-align:left; }
+.pf-meta-ano tfoot td { font-weight:700; border-top:2px solid var(--cinza-1); }
+.pf-sit { color:var(--cinza-3); font-size:10px; }

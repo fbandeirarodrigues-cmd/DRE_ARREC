@@ -1314,7 +1314,10 @@
       sup, sups: modelo.diretorias(), ym, ymAtual, meses: mesesFc, fc, meta, rfMeta, diasMes, hist, anual,
       // meta do ano: o RF3 mais recente com orçamento nos 12 meses
       metaAno: anual ? (() => { const rs = [...new Set(modelo.rfsDoAno(sup, String(anual.ano)).map((q) => q.rf))].filter((r) => /^RF3/.test(r) && anual.meses.every((x) => orcRef(f, r, x.ym).total != null)).sort((a, b) => ordRF(b) - ordRF(a));
-        return rs.length ? anual.meses.map((x) => ({ rf: rs[0], v: orcRef(f, rs[0], x.ym).total })) : null; })() : null,
+        if (rs.length) return anual.meses.map((x) => ({ rf: rs[0], v: orcRef(f, rs[0], x.ym).total }));
+        // sem RF3 com os 12 meses: a meta de cada mês pelo RF3 mais recente com orçamento nele (o total do ano fica sem meta)
+        return anual.meses.map((x) => { const r = [...new Set(modelo.rfsDoAno(sup, String(anual.ano)).map((q) => q.rf))].filter((q) => /^RF3/.test(q) && orcRef(f, q, x.ym).total != null).sort((a, b) => ordRF(b) - ordRF(a))[0];
+          return r ? { rf: r, v: orcRef(f, r, x.ym).total } : null; }); })() : null,
       perfil: res && res.perfil && res.perfil.meses && res.perfil.meses.length ? res.perfil : null,
       fechar: res && res.fechar ? res.fechar : null, sdcData: res && res.arquivos && res.arquivos.sdc ? res.arquivos.sdc.data : null,
       clientesMsg: cli.estado === "lendo" ? "Lendo os arquivos \"Acomp. de Arrecadação\"…" : cli.estado === "erro" ? "Não foi possível ler os arquivos \"Acomp. de Arrecadação\"." : null,

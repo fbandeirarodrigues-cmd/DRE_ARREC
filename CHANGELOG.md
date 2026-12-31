@@ -17,6 +17,7 @@ ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia 
 - Forecast atual do ano = realizado + forecast do mês em andamento + meses futuros corrigidos pelo desvio do ano.
 - Seletor "Mês" da aba Forecast vai até dezembro do ano seguinte quando estamos em dezembro (meses marcados "previsão"). No mês futuro: forecast atual e inicial do mês, mesmo mês do ano anterior, reajuste no caixa e o acumulado previsto por dia útil.
 - Premissas: itens "Forecast do ano", "Reajuste" e "Mês futuro".
+- Card "% da meta do ano": forecast atual ÷ meta do ano; ao clicar, popup mês a mês com meta, forecast inicial, atual (realizado, em andamento ou previsão), % da meta do atual e do inicial e atual − meta.
 
 ## 3.36.0 — 31/12/2026
 - Forecast continua quando o mês fecha: no One Page o card "Forecast – mês (fechado)" mostra o forecast final (penúltimo dia útil) e o inicial com a acurácia contra o realizado; na aba Arrecadação o botão "Forecast inicial" do gráfico diário e a linha do forecast nos KPIs continuam.
