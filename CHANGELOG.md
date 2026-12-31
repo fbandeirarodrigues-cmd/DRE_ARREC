@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.38.2 — 31/12/2026
+- Gráfico do ano: rótulos nunca se sobrepõem. Mais espaço acima das barras; o rótulo da meta vai para a margem direita; um rótulo que bateria em outro (ou no traço do inicial do mês) sobe até ficar livre.
+
 ## 3.38.1 — 31/12/2026
 - Gráfico do ano: faixa no topo com o desvio previsto contra a meta em cada mês (forecast atual − meta, em R$ milhões e %), também no Acumulado e no Trimestral; negativo em vermelho.
 

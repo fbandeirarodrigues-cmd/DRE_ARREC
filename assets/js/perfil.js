@@ -485,9 +485,11 @@
     // rótulos em cima das barras (e no último ponto das linhas)
     const rotulos = { id: "pfAnoRot", afterDatasetsDraw(ch) {
       const c = ch.ctx;
+      const traços = [];
       if (temIM) { const m0 = ch.getDatasetMeta(0), ys = ch.scales.y;
         iniMes.forEach((v, i) => { const el = m0.data[i]; if (v == null || !el) return; const x = el.x, y = Math.round(ys.getPixelForValue(v / div)), w = (el.width || 20) / 2 + 2;
-          c.save(); c.beginPath(); c.moveTo(x - w, y); c.lineTo(x + w, y); c.strokeStyle = "#7A3E00"; c.lineWidth = 2.5; c.lineCap = "round"; c.stroke(); c.restore(); }); }
+          c.save(); c.beginPath(); c.moveTo(x - w, y); c.lineTo(x + w, y); c.strokeStyle = "#7A3E00"; c.lineWidth = 2.5; c.lineCap = "round"; c.stroke(); c.restore();
+          traços.push({ x0: x - w, x1: x + w, y0: y - 3, y1: y + 3 }); }); }
       if (temGap) { const xs = ch.scales.x, top = ch.chartArea.top;
         c.save(); c.textAlign = "center"; c.textBaseline = "bottom";
         c.font = "700 9px Arial"; c.fillStyle = "#6B7186"; c.textAlign = "left"; c.fillText("Desvio vs meta", ch.chartArea.left + 2, top - 34); c.textAlign = "center";
@@ -495,16 +497,31 @@
           c.fillStyle = cor; c.font = "700 11px Arial"; c.fillText(`${s}${fmt(Math.abs(g2.v) / div)}`, x, top - 17);
           c.font = "700 10px Arial"; c.fillText(`${s}${N1.format(Math.abs(g2.p) * 100)}%`, x, top - 5); });
         c.restore(); }
+      // rótulos sem sobreposição: barras primeiro; cada rótulo que bater em outro sobe até achar espaço
+      const caixas = traços, bate = (b) => caixas.some((q) => b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0);
+      const itens = [];
       ch.data.datasets.forEach((s, k) => { const m = ch.getDatasetMeta(k); if (m.hidden) return;
         const ehLinha = s.type === "line" || m.type === "line";
         m.data.forEach((el, i) => { const v = s.data[i]; if (v == null) return;
           if (ehLinha && i !== s.data.length - 1 && verAno !== "tri") return;
           if (ehLinha && s.label === "Forecast atual" && ch.data.datasets[0].data[i] && Math.abs(v / ch.data.datasets[0].data[i] - 1) < 0.01) return;
-          // linhas: rótulo à direita do último ponto; barras: em cima
-          const dir = ehLinha && verAno !== "tri", x = dir ? el.x + 6 : el.x, y = dir ? el.y : el.y - 4;
-          c.save(); c.font = "700 10px Arial"; c.textAlign = dir ? "left" : "center"; c.textBaseline = dir ? "middle" : "bottom";
-          c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.95)"; c.strokeText(fmt(v), x, y);
-          c.fillStyle = s.rotCor || "#2F3444"; c.fillText(fmt(v), x, y); c.restore(); }); }); } };
+          itens.push({ s, el, v, ehLinha }); }); });
+      itens.sort((a, b) => (a.ehLinha === b.ehLinha ? 0 : a.ehLinha ? 1 : -1));
+      c.save(); c.font = "700 10px Arial";
+      for (const { s, el, v, ehLinha } of itens) {
+        const txt = fmt(v), w = c.measureText(txt).width, h = 11;
+        // linha no mensal/acumulado: rótulo na margem direita, fora das barras
+        const dir = ehLinha && verAno !== "tri";
+        let x = dir ? ch.chartArea.right + 4 : el.x, y = dir ? el.y + h / 2 : el.y - 4;
+        const caixa = (yy) => (dir ? { x0: x, x1: x + w, y0: yy - h, y1: yy } : { x0: x - w / 2 - 1, x1: x + w / 2 + 1, y0: yy - h, y1: yy });
+        let b = caixa(y), n = 0;
+        while (bate(b) && n < 12) { y -= h; b = caixa(y); n++; }
+        caixas.push(b);
+        c.textAlign = dir ? "left" : "center"; c.textBaseline = "bottom";
+        c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.95)"; c.strokeText(txt, x, y);
+        c.fillStyle = s.rotCor || "#2F3444"; c.fillText(txt, x, y);
+      }
+      c.restore(); } };
     if (cv._ch) cv._ch.destroy();
     cv._ch = new Chart(cv, { type: "bar", data: { labels: rot, datasets: ds }, plugins: [rotulos],
       options: { maintainAspectRatio: false, layout: { padding: { top: temGap ? 52 : 18, right: 44 } }, interaction: { mode: "index", intersect: false }, datasets: { bar: { skipNull: true } },
@@ -519,7 +536,7 @@
               if (IM != null) out.push(`Inicial do mês − realizado: ${dl(IM)}`);
             }
             return out; } } } },
-        scales: { x: { grid: { display: false } }, y: { beginAtZero: true, title: { display: true, text: verAno === "acum" ? "R$ milhões (acumulado)" : "R$ milhões" }, ticks: { callback: (v) => N1.format(v) } } } } });
+        scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grace: "14%", title: { display: true, text: verAno === "acum" ? "R$ milhões (acumulado)" : "R$ milhões" }, ticks: { callback: (v) => N1.format(v) } } } } });
   }
   const CORES_AC = [[0.9, "#0027BD"], [0.75, "#8A9BE6"], [0, "#FE952B"]];
   const corAc = (v) => (CORES_AC.find(([m]) => v >= m) || CORES_AC[2])[1];
