@@ -481,7 +481,7 @@
     if (temIM) ds.push({ type: "line", label: "Forecast inicial do mês", data: rot.map(() => null), showLine: false, pointStyle: "line", pointRadius: 8,
       pointBorderColor: "#7A3E00", pointBorderWidth: 2.5, borderColor: "#7A3E00", borderWidth: 2.5, backgroundColor: "#7A3E00", order: -1 });
     if (atual.some((v) => v != null)) ds.push({ type: "bar", label: "Forecast atual", data: d(atual), backgroundColor: "#C9CDD8", borderRadius: 4, maxBarThickness: 34, order: 2, rotCor: "#6B7186" });
-    if (meta.some((v) => v != null)) ds.push(Object.assign(g.linha(ctx.rfAno || MA.find(Boolean).rf, d(meta), g.COR.orcBorda, { order: 0, pointRadius: 2, borderWidth: 2 }), { rotCor: "#0E7F76" }));
+    if (meta.some((v) => v != null)) ds.push(Object.assign(g.linha(ctx.rfAno || MA.find(Boolean).rf, d(meta), g.COR.orcBorda, { order: 0, pointRadius: 2, borderWidth: 2 }), { rotCor: "#0E7F76", ehMeta: true }));
     // rótulos em cima das barras (e no último ponto das linhas)
     const rotulos = { id: "pfAnoRot", afterDatasetsDraw(ch) {
       const c = ch.ctx;
@@ -503,7 +503,8 @@
       ch.data.datasets.forEach((s, k) => { const m = ch.getDatasetMeta(k); if (m.hidden) return;
         const ehLinha = s.type === "line" || m.type === "line";
         m.data.forEach((el, i) => { const v = s.data[i]; if (v == null) return;
-          if (ehLinha && i !== s.data.length - 1 && verAno === "acum") return; // meta: todos os meses no mensal e no trimestral; no acumulado só o último
+          if (ehLinha && i !== s.data.length - 1 && verAno === "acum") return;
+          if (s.ehMeta && verAno !== "acum" && real[i] != null) return; // meta só nos meses (trimestres) sem realizado; com realizado, o desvio do topo já diz // meta: todos os meses no mensal e no trimestral; no acumulado só o último
           if (ehLinha && s.label === "Forecast atual" && ch.data.datasets[0].data[i] && Math.abs(v / ch.data.datasets[0].data[i] - 1) < 0.01) return;
           itens.push({ s, el, v, ehLinha }); }); });
       itens.sort((a, b) => (a.ehLinha === b.ehLinha ? 0 : a.ehLinha ? 1 : -1));

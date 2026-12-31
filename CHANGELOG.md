@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.38.3 — 31/12/2026
+- Gráfico do ano: o rótulo da meta (RF) só aparece nos meses (ou trimestres) ainda sem realizado; nos fechados, o desvio no topo já mostra a comparação.
+
 ## 3.38.2 — 31/12/2026
 - Gráfico do ano: rótulos nunca se sobrepõem. Mais espaço acima das barras; o rótulo da meta vai para a margem direita; um rótulo que bateria em outro (ou no traço do inicial do mês) sobe até ficar livre.
 - Gráfico do ano: o rótulo da meta (RF) aparece em todos os meses no Mensal e no Trimestral; no Acumulado, só no último.
