@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.36.0";
+  const VERSAO_PAINEL = "3.37.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -333,6 +333,76 @@
     fcCache.set(k, r);
     return r;
   }
+  // ---------- Forecast do ano ----------
+  // Reajuste tarifário aprovado por ano: vale a partir da referência "desde" (pro rata dos dias nessa referência).
+  // Matrícula que começa com 1 = Bloco 1; com 4 = Bloco 4 (na Leste só Paquetá, ~0,3% das ligações; o Interior é todo Bloco 1).
+  // proRata: parte do reajuste que já veio na referência "desde" (faturas 12/26: de +0,4% no grupo 401 a +4,8% no 420, média ≈ 47%).
+  const REAJUSTES = { 2027: { desde: "2026-12", bloco1: 0.052684, bloco4: 0.066113, proRata: 0.47 } };
+  const PESO_BLOCO4 = { LESTE: 0.003, INTERIOR: 0 };
+  // de que referência vem o caixa de um mês (Acomp. out e nov/26): 17% do próprio mês, 45% do anterior, 30% de 2 meses, 8% de 3 ou mais
+  const MIX_REF = [0.17, 0.45, 0.30, 0.08];
+  const reajusteDo = (sup, ano) => { const R = REAJUSTES[ano]; if (!R) return null; const w4 = PESO_BLOCO4[sup] || 0; return Object.assign({ r: R.bloco1 * (1 - w4) + R.bloco4 * w4 }, R); };
+  // parte do reajuste que já chega ao caixa no mês ym (mistura de referências + pro rata da referência "desde")
+  const rampa = (R, ym) => MIX_REF.reduce((s, w, L) => { const ref = modelo.somaMes(ym, -L); return s + w * (ref > R.desde ? 1 : ref === R.desde ? R.proRata : 0); }, 0);
+  const anualCache = new Map();
+  // forecast inicial do ano = cada mês do ano anterior (trazido à tarifa vigente antes do reajuste) × (1 + reajuste × rampa);
+  // atual = realizado nos meses fechados + forecast do mês em andamento + meses futuros × (1 + desvio do ano até agora)
+  function forecastAnual(sup, ano) {
+    if (!modelo) return null;
+    const c = modelo.corte(sup); if (!c) return null;
+    const k = sup + "|" + ano + "|" + c.data;
+    if (anualCache.has(k)) return anualCache.get(k);
+    const fN = { sup, car: "TODOS", cur: "TODOS", reaj: false, duMax: null }, fR = Object.assign({}, fN, { reaj: true });
+    const nom = (ym) => modelo.mensal(fN, ym), T = (ym) => { const a = nom(ym).arr, b = modelo.mensal(fR, ym).arr; return a > 0 && b > 0 ? b / a : null; };
+    const ant = String(ano - 1), R = reajusteDo(sup, ano), meses = [];
+    let ok = true;
+    // tarifa de referência: o último mês do ano anterior antes do reajuste (ou o último mês com dados)
+    const refT = R ? modelo.somaMes(R.desde, -1) : null;
+    for (let m = 1; m <= 12; m++) {
+      const mm = String(m).padStart(2, "0"), ym = ano + "-" + mm, yp = ant + "-" + mm;
+      const bp = nom(yp); let baseAnt = bp.arr;
+      // mês do ano anterior ainda em andamento (ex.: dezembro): entra o forecast dele
+      if (bp.parcial && yp === c.ym) { const v = forecast(sup, yp); baseAnt = v && !v.fechado ? v.total : null; }
+      else if (bp.parcial) baseAnt = null;
+      if (!(baseAnt > 0)) { ok = false; break; }
+      let base = baseAnt, fator = 1;
+      if (R) { const tp = T(yp), tr = T(refT); if (tp && tr) base *= tp / tr; fator = 1 + R.r * rampa(R, ym); }
+      else { const tp = T(yp), ty = ym <= c.ym ? T(ym) : T(c.ym); if (tp && ty) fator = tp / ty; }
+      const x = { ym, ini: base * fator, ant: baseAnt, antProj: !!bp.parcial, real: null, vivo: null, fechado: false, andamento: false, rampa: R ? rampa(R, ym) : null };
+      if (ym < c.ym || (ym === c.ym && !nom(ym).parcial)) { x.real = nom(ym).arr; x.fechado = true; }
+      else if (ym === c.ym) { const v = forecast(sup, ym); x.andamento = true; x.parcial = nom(ym).arr; x.vivo = v && !v.fechado ? v.total : null; }
+      meses.push(x);
+    }
+    let r = null;
+    if (ok) {
+      const fe = meses.filter((x) => x.fechado), sI = fe.reduce((s, x) => s + x.ini, 0), sR = fe.reduce((s, x) => s + x.real, 0);
+      const desvio = sI ? sR / sI - 1 : 0;
+      for (const x of meses) x.atual = x.fechado ? x.real : x.andamento && x.vivo != null ? x.vivo : x.ini * (1 + desvio);
+      const soma = (q) => meses.reduce((s, x) => s + (x[q] || 0), 0);
+      r = { sup, ano, meses, reajuste: R, desvio, nFech: fe.length, totIni: soma("ini"), totAtual: soma("atual"), totAnt: soma("ant"),
+        realAno: sR, iniFech: sI, acAte: sI ? 1 - Math.abs(sI / sR - 1) : null,
+        acMes: fe.length ? 1 - fe.reduce((s, x) => s + Math.abs(x.ini / x.real - 1), 0) / fe.length : null };
+    }
+    anualCache.set(k, r);
+    return r;
+  }
+  // mês futuro: total = forecast anual atual do mês; dias = formato do mesmo mês do ano anterior (participação por dia útil)
+  function forecastFuturo(sup, ym) {
+    const A = forecastAnual(sup, +ym.slice(0, 4)); if (!A) return null;
+    const x = A.meses.find((q) => q.ym === ym); if (!x) return null;
+    const util = (d) => window.Feriados.diaUtil(d), datasDo = (y) => { const out = []; const [a, m] = y.split("-").map(Number);
+      for (let d = 1; d <= 31; d++) { const dt = new Date(Date.UTC(a, m - 1, d)); if (dt.getUTCMonth() !== m - 1) break; const s = dt.toISOString().slice(0, 10); if (util(s)) out.push(s); } return out; };
+    const alvo = datasDo(ym), yp = modelo.somaMes(ym, -12), fonte = datasDo(yp);
+    const dia = modelo.diario({ sup, car: "TODOS", cur: "TODOS", reaj: false, duMax: null }, yp), part = fonte.map(() => 0);
+    for (const [d, v] of Object.entries(dia)) { let j = fonte.findIndex((q) => q >= d); if (j < 0) j = fonte.length - 1; if (j >= 0) part[j] += v.arr; }
+    const tot = part.reduce((a, b) => a + b, 0) || 1, acum = [0]; part.forEach((v) => acum.push(acum[acum.length - 1] + v / tot));
+    // reamostra a curva acumulada para o número de dias úteis do mês futuro
+    const curva = (u) => { const p = u * fonte.length, i = Math.floor(p); return i >= fonte.length ? 1 : acum[i] + (acum[i + 1] - acum[i]) * (p - i); };
+    const dias = alvo.map((d, i) => ({ data: d, v: x.atual * (curva((i + 1) / alvo.length) - curva(i / alvo.length)) }));
+    return { sup, ym, futuro: true, du: 0, n: alvo.length, realizado: 0, restante: x.atual, total: x.atual, ini: x.ini, ant: x.ant, rampa: x.rampa,
+      reajuste: A.reajuste, desvio: A.desvio, nFech: A.nFech, dias, data: modelo.somaMes(ym, 0) + "-00", inicial: null };
+  }
+
   // histórico: a projeção do mês feita em cada dia (para medir o erro quando o mês fechar)
   function lerHistFc() { try { return JSON.parse(localStorage.getItem(CHAVE_FC) || "{}"); } catch (e) { return {}; } }
   function registrarForecast() {
@@ -356,7 +426,7 @@
     if (!E) try { registrarEstimativas(comp); } catch (e) { console.warn("Histórico da estimativa não gravado:", e); }
     const repasseAte = {};
     if (parcial) for (const s of ["LESTE", "INTERIOR"]) if (parcial[s] && parcial[s].diariaAte) repasseAte[s] = parcial[s].diariaAte;
-    baseModelo = comp ? comp.base : baseAtual; fcMotor = null; fcCache.clear();
+    baseModelo = comp ? comp.base : baseAtual; fcMotor = null; fcCache.clear(); anualCache.clear();
     modelo = window.Modelo.criar(baseModelo, { repasseAte, hoje: E && E.hoje ? E.hoje : isoLocal(new Date()),
       rfMensal: (dreFontes && dreFontes.extras || []).filter((e) => e.arrec) });
     if (!E) try { registrarForecast(); } catch (e) { console.warn("Histórico do forecast não gravado:", e); }
@@ -1217,7 +1287,10 @@
   function renderForecast() {
     if (!cli.res && cli.estado !== "lendo" && cli.estado !== "erro") carregarClientes();
     const sup = F.sup, c = modelo.corte(sup), ymAtual = c ? c.ym : F.ym;
-    const mesesFc = modelo.meses(sup).filter((x) => x <= ymAtual).slice(-13).reverse();
+    // meses futuros: até dezembro do ano em andamento (em dezembro, até dezembro do ano seguinte)
+    const fimFut = (+ymAtual.slice(5, 7) === 12 ? +ymAtual.slice(0, 4) + 1 : +ymAtual.slice(0, 4)) + "-12", futuros = [];
+    for (let y = modelo.somaMes(ymAtual, 1); y <= fimFut; y = modelo.somaMes(y, 1)) futuros.push(y);
+    const mesesFc = futuros.reverse().concat(modelo.meses(sup).filter((x) => x <= ymAtual).slice(-13).reverse());
     const ym = mesesFc.includes(fcYmSel) ? fcYmSel : ymAtual;
     const f = { sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null };
     $("#titulo").textContent = `${sup} · Forecast`;
@@ -1225,7 +1298,8 @@
     const rfs = [...new Set(modelo.rfsDoAno(sup, ym.slice(0, 4)).map((x) => x.rf).concat(modelo.rfsDoAno(sup, String(+ym.slice(0, 4) - 1)).map((x) => x.rf)))]
       .filter((r) => /^RF3/.test(r) && orcRef(f, r, ym).total != null).sort((a, b) => ordRF(b) - ordRF(a));
     const rfMeta = rfs[0] || null, meta = rfMeta ? orcRef(f, rfMeta, ym).total : null;
-    const fc = forecast(sup, ym);
+    const fc = ym > ymAtual ? forecastFuturo(sup, ym) : forecast(sup, ym);
+    const anual = forecastAnual(sup, +ym.slice(0, 4));
     const dia = modelo.diario(f, ym), orcD = rfMeta ? modelo.orcamentoDiario(f, rfMeta, ym) : {};
     const util = (d) => window.Feriados.diaUtil(d);
     const datas = [...new Set([...Object.keys(dia).filter((d) => dia[d].arr > 0.01 && (!fc || d <= fc.data)), ...Object.keys(orcD), ...(fc ? fc.dias.map((x) => x.data).filter(Boolean) : [])])].filter(util).sort();
@@ -1237,7 +1311,10 @@
     // tratativas gravadas na pasta: lidas uma vez; redesenha quando chegam
     if (T && !window.__BASE_EMBUTIDA) T.carregar().then((novo) => { if (novo && F.aba === "forecast") renderForecast(); }).catch(() => {});
     window.AbaForecast.render($("#abaFc"), {
-      sup, sups: modelo.diretorias(), ym, ymAtual, meses: mesesFc, fc, meta, rfMeta, diasMes, hist,
+      sup, sups: modelo.diretorias(), ym, ymAtual, meses: mesesFc, fc, meta, rfMeta, diasMes, hist, anual,
+      // meta do ano: o RF3 mais recente com orçamento nos 12 meses
+      metaAno: anual ? (() => { const rs = [...new Set(modelo.rfsDoAno(sup, String(anual.ano)).map((q) => q.rf))].filter((r) => /^RF3/.test(r) && anual.meses.every((x) => orcRef(f, r, x.ym).total != null)).sort((a, b) => ordRF(b) - ordRF(a));
+        return rs.length ? anual.meses.map((x) => ({ rf: rs[0], v: orcRef(f, rs[0], x.ym).total })) : null; })() : null,
       perfil: res && res.perfil && res.perfil.meses && res.perfil.meses.length ? res.perfil : null,
       fechar: res && res.fechar ? res.fechar : null, sdcData: res && res.arquivos && res.arquivos.sdc ? res.arquivos.sdc.data : null,
       clientesMsg: cli.estado === "lendo" ? "Lendo os arquivos \"Acomp. de Arrecadação\"…" : cli.estado === "erro" ? "Não foi possível ler os arquivos \"Acomp. de Arrecadação\"." : null,

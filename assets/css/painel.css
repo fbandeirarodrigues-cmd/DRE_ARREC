@@ -973,3 +973,7 @@ body.sup-interior .abas .abas-sup button.ativo, body.sup-interior .abas .abas-su
 .pf-cab-ctl { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 .pf-mes { font:700 12px Arial, sans-serif; color:var(--cinza-3); display:flex; align-items:center; gap:6px; }
 .pf-mes select { font:700 13px Arial, sans-serif; color:var(--azul-mar-sombra); border:1px solid var(--cinza-1); border-radius:8px; padding:5px 8px; background:#fff; }
+/* aba Forecast: forecast do ano em barras */
+.pf-ano .pf-graf-bar { justify-content:space-between; }
+.pf-ano .pf-graf-bar h3 { margin:0; }
+.pf-graf-ano { height:300px; }

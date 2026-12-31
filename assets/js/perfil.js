@@ -20,6 +20,7 @@
   const mil = (v) => (ok(v) ? neg(v, `${v < 0 ? "−" : ""}R$ ${N0.format(Math.abs(v) / 1e3)} mil`) : "—");
   const reais = (v) => (ok(v) ? neg(v, `${v < 0 ? "−" : ""}R$ ${N0.format(Math.abs(v))}`) : "—");
   const pct = (v, d = 1) => (ok(v) ? neg(v, `${(d ? N1 : N0).format(v * 100)}%`) : "—");
+  const pct2 = (v) => (ok(v) ? `${v >= 0 ? "+" : "−"}${N2.format(Math.abs(v) * 100)}%` : "—");
   const pctS = (v) => (ok(v) ? neg(v, `${v >= 0 ? "+" : "−"}${N1.format(Math.abs(v) * 100)}%`) : "—");
   const dm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
   const mesAbr = (ym) => `${MESES[+ym.slice(5, 7) - 1]}/${ym.slice(2, 4)}`;
@@ -42,14 +43,25 @@
     const P = perfil && perfil.porCarteira ? perfil : null;
     const ym = ctx.ym, mesNome = `${MESES_L[+ym.slice(5, 7) - 1]}/${ym.slice(2, 4)}`;
     const pills = ctx.sups.map((s) => `<button type="button" data-sup="${s}" class="${s === sup ? "ativo" : ""}">${nomeSup(s)}</button>`).join("");
-    const meses = (ctx.meses || [ym]).map((m) => `<option value="${m}"${m === ym ? " selected" : ""}>${MESES_L[+m.slice(5, 7) - 1]}/${m.slice(0, 4)}${m === ctx.ymAtual && fc && !fc.fechado ? " (em andamento)" : ""}</option>`).join("");
+    const meses = (ctx.meses || [ym]).map((m) => `<option value="${m}"${m === ym ? " selected" : ""}>${MESES_L[+m.slice(5, 7) - 1]}/${m.slice(0, 4)}${m === ctx.ymAtual && fc && !fc.fechado ? " (em andamento)" : m > ctx.ymAtual ? " (previsão)" : ""}</option>`).join("");
     let h = `<div class="pf-cab"><div><h2>Forecast</h2>
-      <div class="dica">${!fc ? `${esc(mesNome)} · sem forecast para este mês (a base precisa de 12 meses anteriores)` : fc.fechado ? `${esc(mesNome)} · mês fechado (${fc.n} dias úteis): o que o forecast previu × realizado` : `${esc(mesNome)} em andamento · dados até ${dm(fc.data)} (${fc.du}º de ${fc.n} dias úteis)`}</div></div>
+      <div class="dica">${fc && fc.futuro ? `${esc(mesNome)} · previsão (${fc.n} dias úteis): forecast do ano para o mês, com o formato diário do mesmo mês do ano anterior` : !fc ? `${esc(mesNome)} · sem forecast para este mês (a base precisa de 12 meses anteriores)` : fc.fechado ? `${esc(mesNome)} · mês fechado (${fc.n} dias úteis): o que o forecast previu × realizado` : `${esc(mesNome)} em andamento · dados até ${dm(fc.data)} (${fc.du}º de ${fc.n} dias úteis)`}</div></div>
       <div class="pf-cab-ctl"><label class="pf-mes">Mês <select id="pfMes" aria-label="Mês do forecast">${meses}</select></label>
       <div class="pilulas pf-sup" role="group" aria-label="Diretoria">${pills}</div></div></div>`;
 
     // ---------- 1. Meta × resultado ----------
-    if (fc && fc.fechado) {
+    if (fc && fc.futuro) {
+      const R = fc.reajuste, gapF = meta ? fc.total - meta : null, var1 = fc.ant ? fc.ini / fc.ant - 1 : null;
+      h += `<section class="pf-bloco"><h3>Previsão do mês</h3><div class="pf-tiles pf-tiles5">
+        <div class="pf-tile pf-fc" title="Forecast atual do mês: o inicial corrigido pelo desvio do ano até agora (${pctS(fc.desvio)} em ${fc.nFech} ${fc.nFech === 1 ? "mês fechado" : "meses fechados"})."><span>Forecast atual do mês</span><b>${mi(fc.total)}</b><small>inicial ${pctS(fc.desvio)} (desvio do ano)</small></div>
+        <div class="pf-tile pf-ini"><span>Forecast inicial do mês</span><b>${mi(fc.ini)}</b><small>${var1 != null ? `${pctS(var1)} vs ${mesAbr(ctx.ym.replace(/^\d{4}/, String(+ctx.ym.slice(0, 4) - 1)))}` : "&nbsp;"}</small></div>
+        <div class="pf-tile"><span>Mesmo mês do ano anterior</span><b>${mi(fc.ant)}</b><small>realizado</small></div>
+        <div class="pf-tile"><span>Reajuste no caixa do mês</span><b>${R ? pct2(R.r * fc.rampa) : "—"}</b><small>${R ? `${pct(fc.rampa, 0)} do reajuste de ${pct2(R.r)}` : "sem reajuste cadastrado"}</small></div>
+        <div class="pf-tile ${gapF == null ? "" : gapF >= 0 ? "bom" : "ruim"}"><span>Forecast vs meta${rfMeta ? ` (${esc(rfMeta)})` : ""}</span><b>${gapF == null ? "—" : mi(gapF)}</b><small>${meta ? `${pct(fc.total / meta)} da meta` : "sem meta no orçamento para o mês"}</small></div>
+      </div>
+      <div class="pf-graf"><canvas id="pfGraf"></canvas></div>
+      <div class="dica" id="pfGrafDica">Acumulado previsto por dia útil · cinza tracejado = forecast${meta ? ` · verde = ${esc(rfMeta)}` : ""}. O formato pelos dias vem do mesmo mês do ano anterior; quando o mês começar, entra o forecast diário pelo vencimento.</div></section>`;
+    } else if (fc && fc.fechado) {
       const I = fc.inicial, real = fc.realizado, gapR = meta ? real - meta : null;
       const dica = I ? `Forecast inicial: feito só com os dados do 1º dia útil (${dm(I.data)}). Acurácia = 100% − |forecast ÷ realizado − 1|.` : "";
       h += `<section class="pf-bloco"><h3>Meta × resultado do mês</h3><div class="pf-tiles${I ? " pf-tiles5" : ""}">
@@ -87,6 +99,24 @@
       <div class="dica" id="pfGrafDica">${verAcDia ? dicaAcDia(fc) : dicaAcum(fc, rfMeta)}</div></section>`;
     }
 
+    // ---------- 1a. Forecast do ano ----------
+    const AN = ctx.anual;
+    if (AN) {
+      const R = AN.reajuste, metaT = ctx.metaAno && ctx.metaAno.every(Boolean) ? ctx.metaAno.reduce((s, x) => s + x.v, 0) : null;
+      const vAnt = AN.totIni / AN.totAnt - 1, rfAno = ctx.metaAno && ctx.metaAno.find(Boolean) ? ctx.metaAno.find(Boolean).rf : null;
+      h += `<section class="pf-bloco pf-ano"><div class="pf-graf-bar"><h3>Forecast do ano ${AN.ano}</h3>
+        <span class="pilulas pf-anom no-print" role="group" aria-label="Visão do forecast do ano">${[["mensal", "Mensal"], ["acum", "Acumulado"], ["tri", "Trimestral"]].map(([k, n]) => `<button type="button" data-anom="${k}" class="${verAno === k ? "ativo" : ""}">${n}</button>`).join("")}</span></div>
+        <div class="pf-tiles pf-tiles5">
+        <div class="pf-tile pf-ini" title="Forecast inicial do ano: cada mês de ${AN.ano - 1} × (1 + reajuste × parte do reajuste que já chega ao caixa no mês). Fica fixo no ano."><span>Forecast inicial ${AN.ano}</span><b>${mi(AN.totIni)}</b><small>${pctS(vAnt)} vs ${AN.ano - 1}${R ? ` · reajuste ${pct2(R.r)}` : ""}</small></div>
+        <div class="pf-tile pf-fc" title="Forecast atual do ano: realizado dos meses fechados + forecast do mês em andamento + meses futuros corrigidos pelo desvio do ano."><span>Forecast atual ${AN.ano}</span><b>${mi(AN.totAtual)}</b><small>${pctS(AN.totAtual / AN.totIni - 1)} vs inicial</small></div>
+        <div class="pf-tile pf-real"><span>Realizado no ano</span><b>${AN.nFech ? mi(AN.realAno) : "—"}</b><small>${AN.nFech ? `${AN.nFech} ${AN.nFech === 1 ? "mês fechado" : "meses fechados"} · ${pctS(AN.realAno / AN.iniFech - 1)} vs inicial` : "entra quando o mês fecha"}</small></div>
+        <div class="pf-tile"><span>Acurácia do inicial</span><b>${AN.acAte != null ? pct(AN.acAte) : "—"}</b><small>${AN.acMes != null ? `média mensal ${pct(AN.acMes)}` : "a partir do 1º mês fechado"}</small></div>
+        <div class="pf-tile ${metaT == null ? "" : AN.totAtual >= metaT ? "bom" : "ruim"}"><span>Atual vs meta do ano${rfAno ? ` (${esc(rfAno)})` : ""}</span><b>${metaT == null ? "—" : mi(AN.totAtual - metaT)}</b><small>${metaT == null ? "sem meta do ano no orçamento" : `${pct(AN.totAtual / metaT)} da meta`}</small></div>
+        </div>
+        <div class="pf-graf pf-graf-ano"><canvas id="pfAnoGraf"></canvas></div>
+        <div class="dica">Laranja = forecast inicial (fixo) · azul = realizado (mês fechado) · cinza = forecast atual dos meses em aberto${rfAno ? ` · verde = ${esc(rfAno)}` : ""}.</div></section>`;
+    }
+
     // ---------- 1b. Cenários, lista para fechar a meta e proteger o forecast ----------
     const FE = ctx.fechar, listaF = FE && FE.lista ? (FE.lista[sup] || []) : [], protF = FE && FE.proteger ? (FE.proteger[sup] || []) : [];
     const T = ctx.trat, ymT = FE ? FE.mes : ym;
@@ -105,7 +135,7 @@
     const rec = listaF.filter((x) => !x.des), des = listaF.filter((x) => x.des);
     const somaV = (L) => L.reduce((a, x) => a + x.saldo, 0);
     const vRec = somaV(rec), vDes = somaV(des), vProt = protF.reduce((a, x) => a + x.v, 0);
-    if (fc && !fc.fechado && meta && FE) {
+    if (fc && !fc.fechado && !fc.futuro && meta && FE) {
       const gap = meta - fc.total, regua = FE.regua ? FE.regua[sup] : 3000;
       const nM = (FE.mesesPg || []).length;
       const nFat = (L) => L.filter((x) => x.fat).length, nUni = (L) => L.reduce((a, x) => a + (x.ligs || 1), 0);
@@ -268,6 +298,9 @@
         <li><b>Créditos já lançados</b> com data futura na planilha são o mínimo de cada dia.</li>
         <li><b>Não entram:</b> repasse e desconto SAC (o forecast é da arrecadação comercial).</li>
         <li class="pf-li-tit"><b>Métricas</b></li>
+        <li><b>Forecast do ano</b> (barras abaixo do gráfico do mês): <b>inicial</b> de cada mês = o mesmo mês do ano anterior, trazido à tarifa de antes do reajuste, × (1 + reajuste × parte do reajuste que já chega ao caixa no mês). Fica fixo no ano; o mês do ano anterior ainda em andamento entra pelo forecast dele. <b>Atual</b> = realizado dos meses fechados + forecast do mês em andamento + meses futuros × (1 + desvio do ano até agora). Acurácia do inicial = 100% − |Σ inicial ÷ Σ realizado − 1| nos meses fechados; média mensal = média de 100% − |inicial ÷ realizado − 1|. Meta do ano = RF3 mais recente com orçamento nos 12 meses.</li>
+        <li><b>Reajuste</b>: Bloco 1 (matrícula começa com 1) +5,2684% e Bloco 4 (começa com 4; na Leste só Paquetá, ~0,3% das ligações) +6,6113%, a partir da referência 12/26. A 12/26 traz o reajuste pro rata dos dias (de +0,4% no grupo 401 a +4,8% no 420, ≈ 47% do reajuste); cheio a partir da 01/27. Parte que chega ao caixa: o caixa de um mês vem 17% da referência do mês, 45% da anterior, 30% de 2 meses antes e 8% de mais antigas (Acomp out e nov/26) → jan/27 38%, fev 77%, mar 96%, abr 98%, depois 100%.</li>
+        <li><b>Mês futuro</b> (seletor "Mês", marcado "previsão"): total = forecast atual do ano para o mês; formato pelos dias úteis = participação de cada dia no mesmo mês do ano anterior. Quando o mês começa, vale o forecast diário pelo vencimento.</li>
         <li><b>Mês fechado</b> (seletor "Mês" no topo, últimos 13 meses): forecast final = a projeção feita no penúltimo dia útil; forecast inicial = a feita só com o 1º dia útil. Acurácia = 100% − |forecast ÷ realizado − 1|; acurácia diária do inicial com todos os dias do mês. As listas para fechar a meta só aparecem no mês em andamento.</li>
         <li><b>Forecast do mês (vivo):</b> realizado até a data + previsão dos dias úteis que faltam; recalculado a cada atualização da planilha.</li>
         <li><b>Acurácia do forecast (card):</b> 1 − erro médio do modelo neste mesmo ponto do mês (faixa de dias úteis), simulando cada dia útil dos últimos 12 meses fechados. Erro de um mês = (forecast do mês − realizado do mês) ÷ realizado do mês.</li>
@@ -356,6 +389,9 @@
       }
     });
     if (fc) grafico(fc, ctx);
+    if (AN) graficoAno(ctx);
+    el.querySelectorAll(".pf-anom button").forEach((b) => b.addEventListener("click", () => {
+      verAno = b.dataset.anom; el.querySelectorAll(".pf-anom button").forEach((x) => x.classList.toggle("ativo", x === b)); graficoAno(ctx); }));
     const bi = el.querySelector("#pfIniBtn");
     const modo = (acdia) => {
       verAcDia = acdia;
@@ -375,7 +411,53 @@
   }
 
   // visão do gráfico da aba Forecast: acumulado (padrão) ou acurácia diária do forecast inicial; começa sempre no acumulado
-  let verAcDia = false;
+  let verAcDia = false, verAno = "mensal";
+  // forecast do ano em barras: laranja = inicial, azul = realizado, cinza = atual dos meses em aberto; mensal, acumulado ou trimestral
+  function graficoAno(ctx) {
+    const g = G(), cv = document.getElementById("pfAnoGraf"); if (!g || !cv) return;
+    const AN = ctx.anual, M = AN.meses, MA = ctx.metaAno || [];
+    const fmt = (v) => N2.format(v);
+    let rot = M.map((x) => mesAbr(x.ym)), ini = M.map((x) => x.ini), real = M.map((x) => (x.fechado ? x.real : null)),
+      atual = M.map((x) => (x.fechado || Math.abs(x.atual / x.ini - 1) < 0.005 ? null : x.atual)), meta = MA.map((x) => (x ? x.v : null));
+    if (verAno === "acum") {
+      const run = (a, ate) => { let s = 0; return a.map((v, i) => { s += v || 0; return ate && !ate(i) ? null : s; }); };
+      const nF = M.filter((x) => x.fechado).length;
+      ini = run(ini); real = run(M.map((x) => x.real), (i) => i < nF); atual = run(M.map((x) => x.atual), (i) => i >= nF); // cinza: soma corrida a partir do primeiro mês em aberto
+      meta = meta.every((v) => v != null) ? run(meta) : meta.map(() => null);
+    } else if (verAno === "tri") {
+      const tri = (a, todo) => [0, 1, 2, 3].map((q) => { const p = a.slice(q * 3, q * 3 + 3); return todo && p.some((v) => v == null) ? null : p.reduce((s, v) => s + (v || 0), 0) || null; });
+      rot = ["1º tri", "2º tri", "3º tri", "4º tri"];
+      const fechTri = [0, 1, 2, 3].map((q) => M.slice(q * 3, q * 3 + 3).every((x) => x.fechado));
+      ini = tri(ini); real = tri(real, true);
+      const iniT = ini;
+      atual = tri(M.map((x) => x.atual)).map((v, q) => (fechTri[q] || Math.abs(v / iniT[q] - 1) < 0.005 ? null : v)); meta = tri(meta, true);
+    }
+    const div = 1e6, d = (a) => a.map((v) => (v == null ? null : v / div));
+    const ds = [
+      Object.assign(g.barra ? g.barra("Forecast inicial", d(ini), "#FE952B") : { type: "bar", label: "Forecast inicial", data: d(ini), backgroundColor: "#FE952B" }, { borderRadius: 4, maxBarThickness: 34, order: 2, rotCor: "#B55E00" }),
+      Object.assign({ type: "bar", label: "Realizado", data: d(real), backgroundColor: "#0027BD" }, { borderRadius: 4, maxBarThickness: 34, order: 2, rotCor: "#0027BD" }),
+    ];
+    if (atual.some((v) => v != null)) ds.push({ type: "bar", label: "Forecast atual", data: d(atual), backgroundColor: "#C9CDD8", borderRadius: 4, maxBarThickness: 34, order: 2, rotCor: "#6B7186" });
+    if (meta.some((v) => v != null)) ds.push(Object.assign(g.linha(MA.find(Boolean).rf, d(meta), g.COR.orcBorda, { order: 0, pointRadius: 2, borderWidth: 2 }), { rotCor: "#0E7F76" }));
+    // rótulos em cima das barras (e no último ponto das linhas)
+    const rotulos = { id: "pfAnoRot", afterDatasetsDraw(ch) {
+      const c = ch.ctx;
+      ch.data.datasets.forEach((s, k) => { const m = ch.getDatasetMeta(k); if (m.hidden) return;
+        const ehLinha = s.type === "line" || m.type === "line";
+        m.data.forEach((el, i) => { const v = s.data[i]; if (v == null) return;
+          if (ehLinha && i !== s.data.length - 1 && verAno !== "tri") return;
+          if (ehLinha && s.label === "Forecast atual" && ch.data.datasets[0].data[i] && Math.abs(v / ch.data.datasets[0].data[i] - 1) < 0.01) return;
+          // linhas: rótulo à direita do último ponto; barras: em cima
+          const dir = ehLinha && verAno !== "tri", x = dir ? el.x + 6 : el.x, y = dir ? el.y : el.y - 4;
+          c.save(); c.font = "700 10px Arial"; c.textAlign = dir ? "left" : "center"; c.textBaseline = dir ? "middle" : "bottom";
+          c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.95)"; c.strokeText(fmt(v), x, y);
+          c.fillStyle = s.rotCor || "#2F3444"; c.fillText(fmt(v), x, y); c.restore(); }); }); } };
+    if (cv._ch) cv._ch.destroy();
+    cv._ch = new Chart(cv, { type: "bar", data: { labels: rot, datasets: ds }, plugins: [rotulos],
+      options: { maintainAspectRatio: false, layout: { padding: { top: 18, right: 44 } }, interaction: { mode: "index", intersect: false }, datasets: { bar: { skipNull: true } },
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c) => (c.parsed.y == null ? null : `${c.dataset.label}: R$ ${fmt(c.parsed.y)} Mi`) } } },
+        scales: { x: { grid: { display: false } }, y: { beginAtZero: true, title: { display: true, text: verAno === "acum" ? "R$ milhões (acumulado)" : "R$ milhões" }, ticks: { callback: (v) => N1.format(v) } } } } });
+  }
   const CORES_AC = [[0.9, "#0027BD"], [0.75, "#8A9BE6"], [0, "#FE952B"]];
   const corAc = (v) => (CORES_AC.find(([m]) => v >= m) || CORES_AC[2])[1];
   const dicaAcum = (fc, rfMeta) => `Acumulado do mês por dia útil · azul = realizado${fc.fechado ? "" : " · cinza tracejado = forecast"} · verde = ${esc(rfMeta || "meta")}${fc.inicial ? " · pontilhado laranja = forecast inicial (botão acima do gráfico)" : ""}`;
@@ -458,7 +540,7 @@
       data: { labels: rot, datasets: ds },
       plugins: [rotulos],
       options: { maintainAspectRatio: false, layout: { padding: { top: 16, right: 30, bottom: 4 } }, interaction: { mode: "index", intersect: false },
-        plugins: { legend: { position: "bottom", labels: { filter: (it) => !(fc.fechado && it.text === "Forecast") } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: R$ ${fmt(c.parsed.y)} Mi` } } },
+        plugins: { legend: { position: "bottom", labels: { filter: (it) => !(fc.fechado && it.text === "Forecast") && !(fc.futuro && it.text === "Realizado") } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: R$ ${fmt(c.parsed.y)} Mi` } } },
         scales: { y: { beginAtZero: true, title: { display: true, text: "R$ milhões (acumulado)" }, grid: { color: g.COR.grade }, border: { display: false } }, x: { grid: { display: false } } } },
     });
   }
