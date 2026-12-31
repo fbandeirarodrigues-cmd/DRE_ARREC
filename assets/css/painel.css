@@ -983,3 +983,5 @@ body.sup-interior .abas .abas-sup button.ativo, body.sup-interior .abas .abas-su
 .pf-rf-rot { font:700 12px Arial, sans-serif; color:var(--cinza-3); }
 .pf-ano .pf-graf-bar .pf-anom { margin-left:auto; }
 .pf-ano .pf-graf-bar { justify-content:flex-start; }
+.pf-ano .pf-graf-bar .pf-ini-ano { margin-left:auto; }
+.pf-ano .pf-graf-bar .pf-ini-ano:not([hidden]) + .pf-anom { margin-left:8px; }
