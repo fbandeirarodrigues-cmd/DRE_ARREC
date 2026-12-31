@@ -503,20 +503,22 @@
       ch.data.datasets.forEach((s, k) => { const m = ch.getDatasetMeta(k); if (m.hidden) return;
         const ehLinha = s.type === "line" || m.type === "line";
         m.data.forEach((el, i) => { const v = s.data[i]; if (v == null) return;
-          if (ehLinha && i !== s.data.length - 1 && verAno !== "tri") return;
+          if (ehLinha && i !== s.data.length - 1 && verAno === "acum") return; // meta: todos os meses no mensal e no trimestral; no acumulado só o último
           if (ehLinha && s.label === "Forecast atual" && ch.data.datasets[0].data[i] && Math.abs(v / ch.data.datasets[0].data[i] - 1) < 0.01) return;
           itens.push({ s, el, v, ehLinha }); }); });
       itens.sort((a, b) => (a.ehLinha === b.ehLinha ? 0 : a.ehLinha ? 1 : -1));
       c.save(); c.font = "700 10px Arial";
       for (const { s, el, v, ehLinha } of itens) {
         const txt = fmt(v), w = c.measureText(txt).width, h = 11;
-        // linha no mensal/acumulado: rótulo na margem direita, fora das barras
-        const dir = ehLinha && verAno !== "tri";
+        // linha no acumulado: rótulo na margem direita, fora das barras; no mensal e no trimestral, em cima de cada ponto
+        const dir = ehLinha && verAno === "acum";
         let x = dir ? ch.chartArea.right + 4 : el.x, y = dir ? el.y + h / 2 : el.y - 4;
         const caixa = (yy) => (dir ? { x0: x, x1: x + w, y0: yy - h, y1: yy } : { x0: x - w / 2 - 1, x1: x + w / 2 + 1, y0: yy - h, y1: yy });
-        let b = caixa(y), n = 0;
-        while (bate(b) && n < 12) { y -= h; b = caixa(y); n++; }
-        caixas.push(b);
+        // procura a posição livre mais perto: sobe e desce alternando, sem sair da área do gráfico (a faixa do desvio fica acima dela)
+        const topo = ch.chartArea.top + 1, base = ch.chartArea.bottom - 2, livre = (yy) => yy - h >= topo && yy <= base && !bate(caixa(yy));
+        if (!livre(y)) { let achou = null; for (let n = 1; n <= 14 && achou == null; n++) if (livre(y - n * h)) achou = y - n * h;
+          for (let n = 1; n <= 14 && achou == null; n++) if (livre(y + n * h)) achou = y + n * h; if (achou != null) y = achou; }
+        const b = caixa(y); caixas.push(b);
         c.textAlign = dir ? "left" : "center"; c.textBaseline = "bottom";
         c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.95)"; c.strokeText(txt, x, y);
         c.fillStyle = s.rotCor || "#2F3444"; c.fillText(txt, x, y);
@@ -536,7 +538,7 @@
               if (IM != null) out.push(`Inicial do mês − realizado: ${dl(IM)}`);
             }
             return out; } } } },
-        scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grace: "14%", title: { display: true, text: verAno === "acum" ? "R$ milhões (acumulado)" : "R$ milhões" }, ticks: { callback: (v) => N1.format(v) } } } } });
+        scales: { x: { grid: { display: false } }, y: { beginAtZero: true, afterDataLimits: (sc) => { sc.max = sc.max * 1.22; } /* folga para os rótulos ficarem acima das barras */, title: { display: true, text: verAno === "acum" ? "R$ milhões (acumulado)" : "R$ milhões" }, ticks: { callback: (v) => N1.format(v) } } } } });
   }
   const CORES_AC = [[0.9, "#0027BD"], [0.75, "#8A9BE6"], [0, "#FE952B"]];
   const corAc = (v) => (CORES_AC.find(([m]) => v >= m) || CORES_AC[2])[1];
