@@ -117,7 +117,7 @@
         <div class="pf-graf-bar no-print">${(ctx.rfsAno || []).length ? `<span class="pf-rf-rot">Meta:</span><span class="pilulas pf-modo pf-rfano" role="group" aria-label="RF da meta do ano">${ctx.rfsAno.map((r) => `<button type="button" data-rfano="${r}" class="${r === rfAno ? "ativo" : ""}">${esc(r)}</button>`).join("")}</span>` : ""}${AN.meses.some((x) => x.iniMes != null) ? `<button type="button" class="fc-ini-btn pf-ini-ano${verIniAno ? " ativo" : ""}" aria-pressed="${verIniAno}"${verAno === "mensal" ? "" : " hidden"} title="Mostrar ou esconder o forecast inicial de cada mês (1º dia útil), como um traço sobre a barra laranja">Inicial do mês</button>` : ""}<span class="pilulas pf-modo pf-anom" role="group" aria-label="Visão do forecast do ano">${[["mensal", "Mensal"], ["acum", "Acumulado"], ["tri", "Trimestral"]].map(([k, n]) => `<button type="button" data-anom="${k}" class="${verAno === k ? "ativo" : ""}">${n}</button>`).join("")}</span></div>
         <div class="pf-graf pf-graf-ano"><canvas id="pfAnoGraf"></canvas></div>
         ${temReal ? `<div class="dica">* ${esc(rfAno)} sem orçado em algum mês fechado: nesse mês o realizado vale como meta.</div>` : ""}
-        <div class="dica">Laranja = previsão do ano · azul = realizado · cinza = forecast atual${rfAno ? ` · verde = ${esc(rfAno)}` : ""}.</div></section>`;
+        <div class="dica">Laranja = previsão do ano · azul = realizado · cinza = forecast atual${rfAno ? ` · verde = ${esc(rfAno)} · no topo, desvio vs meta (forecast atual − meta, em R$ Mi e %)` : ""}.</div></section>`;
     }
 
     // ---------- 1b. Cenários, lista para fechar a meta e proteger o forecast ----------
@@ -301,7 +301,7 @@
         <li><b>Créditos já lançados</b> com data futura na planilha são o mínimo de cada dia.</li>
         <li><b>Não entram:</b> repasse e desconto SAC (o forecast é da arrecadação comercial).</li>
         <li class="pf-li-tit"><b>Métricas</b></li>
-        <li><b>Previsão do ano</b> (barras laranja, feita no começo do ano e fixa): cada mês = média de (a) o mesmo mês do ano anterior e (b) a sazonalidade média dos anos completos da base (mês ÷ média mensal do ano) × a média mensal do ano anterior, tudo à mesma tarifa; depois × (1 + reajuste × parte do reajuste que já chega ao caixa no mês). O mês do ano anterior ainda em andamento entra pelo forecast dele. Teste em 2025 e 2026, feito só com os dados do fim do ano anterior: erro médio por mês de 3,2% (contra 3,4% usando só o mesmo mês do ano anterior). <b>Forecast inicial do mês</b> (traço sobre a barra laranja) = o do 1º dia útil, pelas faturas: é outra previsão, feita já dentro do mês, por isso acerta mais. <b>Forecast atual</b> = realizado dos meses fechados + forecast do mês em andamento + meses futuros × (1 + metade do desvio do ano): no teste, corrigir pela metade errou menos (3,0% por mês) que pelo desvio inteiro (3,5%) ou sem correção (3,1%). Acurácia da previsão = 100% − |Σ previsão ÷ Σ realizado − 1| nos meses fechados; média mensal = média de 100% − |previsão ÷ realizado − 1|. Meta do ano: escolhida nos botões "Meta" (os RFs com orçamento no ano); abre no RF3 do ano anterior (para 2027, o RF3T26), que é a meta do ano. Mês sem orçado no RF escolhido: fechado usa o realizado como meta (marcado com *); em aberto fica sem meta e o ano fica sem total. % da meta = forecast atual ÷ meta; no popup, mês a mês.</li>
+        <li><b>Previsão do ano</b> (barras laranja, feita no começo do ano e fixa): cada mês = média de (a) o mesmo mês do ano anterior e (b) a sazonalidade média dos anos completos da base (mês ÷ média mensal do ano) × a média mensal do ano anterior, tudo à mesma tarifa; depois × (1 + reajuste × parte do reajuste que já chega ao caixa no mês). O mês do ano anterior ainda em andamento entra pelo forecast dele. Teste em 2025 e 2026, feito só com os dados do fim do ano anterior: erro médio por mês de 3,2% (contra 3,4% usando só o mesmo mês do ano anterior). <b>Forecast inicial do mês</b> (traço sobre a barra laranja) = o do 1º dia útil, pelas faturas: é outra previsão, feita já dentro do mês, por isso acerta mais. <b>Forecast atual</b> = realizado dos meses fechados + forecast do mês em andamento + meses futuros × (1 + metade do desvio do ano): no teste, corrigir pela metade errou menos (3,0% por mês) que pelo desvio inteiro (3,5%) ou sem correção (3,1%). Acurácia da previsão = 100% − |Σ previsão ÷ Σ realizado − 1| nos meses fechados; média mensal = média de 100% − |previsão ÷ realizado − 1|. Meta do ano: escolhida nos botões "Meta" (os RFs com orçamento no ano); abre no RF3 do ano anterior (para 2027, o RF3T26), que é a meta do ano. Mês sem orçado no RF escolhido: fechado usa o realizado como meta (marcado com *); em aberto fica sem meta e o ano fica sem total. % da meta = forecast atual ÷ meta; no popup, mês a mês. <b>Desvio vs meta</b> (faixa no topo do gráfico do ano) = forecast atual − meta de cada coluna, em R$ milhões e em % da meta (no Acumulado, somas até o mês; no Trimestral, do trimestre); nos meses fechados o forecast atual é o realizado.</li>
         <li><b>Reajuste</b>: 2026 = 9,8% a partir da referência 12/25 (na base aparece como 9,7% na Leste e 9,8% no Interior). 2027: Bloco 1 (matrícula começa com 1) +5,2684% e Bloco 4 (começa com 4; na Leste só Paquetá, ~0,3% das ligações) +6,6113%, a partir da referência 12/26. A 12/26 traz o reajuste pro rata dos dias (de +0,4% no grupo 401 a +4,8% no 420, ≈ 47% do reajuste); cheio a partir da 01/27. Parte que chega ao caixa: o caixa de um mês vem 17% da referência do mês, 45% da anterior, 30% de 2 meses antes e 8% de mais antigas (Acomp out e nov/26) → jan/27 38%, fev 77%, mar 96%, abr 98%, depois 100%.</li>
         <li><b>Mês futuro</b> (seletor "Mês", marcado "previsão"): total = forecast atual do ano para o mês; formato pelos dias úteis = participação de cada dia no mesmo mês do ano anterior. Quando o mês começa, vale o forecast diário pelo vencimento.</li>
         <li><b>Mês fechado</b> (seletor "Mês" no topo, últimos 13 meses): forecast final = a projeção feita no penúltimo dia útil; forecast inicial = a feita só com o 1º dia útil. Acurácia = 100% − |forecast ÷ realizado − 1|; acurácia diária do inicial com todos os dias do mês. As listas para fechar a meta só aparecem no mês em andamento.</li>
@@ -464,6 +464,12 @@
       const iniT = ini;
       atual = tri(M.map((x) => x.atual)).map((v, q) => (fechTri[q] || Math.abs(v / iniT[q] - 1) < 0.005 ? null : v)); meta = tri(meta, true);
     }
+    // desvio previsto contra a meta em cada coluna: forecast atual (realizado nos meses fechados) − meta
+    const prevCol = (() => { const a = M.map((x) => x.atual);
+      if (verAno === "acum") { let s = 0; return a.map((v) => (s += v)); }
+      if (verAno === "tri") return [0, 1, 2, 3].map((q) => a.slice(q * 3, q * 3 + 3).reduce((s, v) => s + v, 0));
+      return a; })();
+    const gapCol = prevCol.map((v, i) => (meta[i] ? { v: v - meta[i], p: v / meta[i] - 1 } : null)), temGap = gapCol.some(Boolean);
     const div = 1e6, d = (a) => a.map((v) => (v == null ? null : v / div));
     const ds = [
       Object.assign(g.barra ? g.barra("Previsão do ano", d(ini), "#FE952B") : { type: "bar", label: "Previsão do ano", data: d(ini), backgroundColor: "#FE952B" }, { borderRadius: 4, maxBarThickness: 34, order: 2, rotCor: "#B55E00" }),
@@ -482,6 +488,13 @@
       if (temIM) { const m0 = ch.getDatasetMeta(0), ys = ch.scales.y;
         iniMes.forEach((v, i) => { const el = m0.data[i]; if (v == null || !el) return; const x = el.x, y = Math.round(ys.getPixelForValue(v / div)), w = (el.width || 20) / 2 + 2;
           c.save(); c.beginPath(); c.moveTo(x - w, y); c.lineTo(x + w, y); c.strokeStyle = "#7A3E00"; c.lineWidth = 2.5; c.lineCap = "round"; c.stroke(); c.restore(); }); }
+      if (temGap) { const xs = ch.scales.x, top = ch.chartArea.top;
+        c.save(); c.textAlign = "center"; c.textBaseline = "bottom";
+        c.font = "700 9px Arial"; c.fillStyle = "#6B7186"; c.textAlign = "left"; c.fillText("Desvio vs meta", ch.chartArea.left + 2, top - 34); c.textAlign = "center";
+        gapCol.forEach((g2, i) => { if (!g2) return; const x = xs.getPixelForValue(i), cor = g2.v < 0 ? "#D93A3F" : "#111799", s = g2.v < 0 ? "−" : "+";
+          c.fillStyle = cor; c.font = "700 11px Arial"; c.fillText(`${s}${fmt(Math.abs(g2.v) / div)}`, x, top - 17);
+          c.font = "700 10px Arial"; c.fillText(`${s}${N1.format(Math.abs(g2.p) * 100)}%`, x, top - 5); });
+        c.restore(); }
       ch.data.datasets.forEach((s, k) => { const m = ch.getDatasetMeta(k); if (m.hidden) return;
         const ehLinha = s.type === "line" || m.type === "line";
         m.data.forEach((el, i) => { const v = s.data[i]; if (v == null) return;
@@ -494,11 +507,12 @@
           c.fillStyle = s.rotCor || "#2F3444"; c.fillText(fmt(v), x, y); c.restore(); }); }); } };
     if (cv._ch) cv._ch.destroy();
     cv._ch = new Chart(cv, { type: "bar", data: { labels: rot, datasets: ds }, plugins: [rotulos],
-      options: { maintainAspectRatio: false, layout: { padding: { top: 18, right: 44 } }, interaction: { mode: "index", intersect: false }, datasets: { bar: { skipNull: true } },
+      options: { maintainAspectRatio: false, layout: { padding: { top: temGap ? 52 : 18, right: 44 } }, interaction: { mode: "index", intersect: false }, datasets: { bar: { skipNull: true } },
         plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c) => (c.parsed.y == null ? null : `${c.dataset.label}: R$ ${fmt(c.parsed.y)} Mi`),
           // deltas contra o realizado (só onde há realizado)
           afterBody: (it) => { const i = it.length ? it[0].dataIndex : -1, out = [], R = real[i], P = ini[i], IM = verAno === "mensal" && i >= 0 ? M[i].iniMes : null;
             if (i >= 0 && IM != null) out.push(`Forecast inicial do mês: R$ ${fmt(IM / div)} Mi`);
+            if (i >= 0 && gapCol[i]) out.push(`Desvio previsto vs meta: ${gapCol[i].v < 0 ? "−" : "+"}R$ ${fmt(Math.abs(gapCol[i].v) / div)} Mi (${gapCol[i].v < 0 ? "−" : "+"}${N1.format(Math.abs(gapCol[i].p) * 100)}%)`);
             if (i >= 0 && R != null) {
               const dl = (v) => `${v - R >= 0 ? "+" : "−"}R$ ${fmt(Math.abs(v - R) / div)} Mi (${v - R >= 0 ? "+" : "−"}${N1.format(Math.abs(v / R - 1) * 100)}%)`;
               out.push("", `Previsão do ano − realizado: ${dl(P)}`);

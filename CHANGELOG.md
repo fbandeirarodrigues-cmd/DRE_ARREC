@@ -11,6 +11,9 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.38.1 — 31/12/2026
+- Gráfico do ano: faixa no topo com o desvio previsto contra a meta em cada mês (forecast atual − meta, em R$ milhões e %), também no Acumulado e no Trimestral; negativo em vermelho.
+
 ## 3.38.0 — 31/12/2026
 - Previsão do ano: novo método, escolhido no teste de 2025 e 2026 entre 5 alternativas. Cada mês = média do mesmo mês do ano anterior e da sazonalidade média dos anos completos da base × a média mensal do ano anterior (erro médio por mês de 3,2%, contra 3,4% usando só o mesmo mês do ano anterior).
 - Forecast atual do ano: os meses em aberto passam a ser corrigidos pela metade do desvio do ano (no teste errou menos que pelo desvio inteiro ou sem correção).
