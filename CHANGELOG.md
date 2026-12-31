@@ -11,6 +11,10 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.37.1 — 31/12/2026
+- Aba Forecast: filtro "Ano" ao lado do "Mês" (o Mês lista só os meses do ano escolhido). Os botões Mensal / Acumulado / Trimestral do forecast do ano ficam acima do gráfico, no mesmo formato dos botões do gráfico do mês.
+- Meta do ano seguinte: o orçamento de arrecadação da planilha do RF agora entra também nos meses que a Arrecadação Diária ainda não tem no calendário (dias úteis pelos feriados). Com isso, a meta de 2027 do RF3T26 aparece no forecast do ano e no card "% da meta do ano".
+
 ## 3.37.0 — 31/12/2026
 - Aba Forecast: forecast do ano em barras, com botões Mensal, Acumulado e Trimestral. Laranja = forecast inicial (fixo no ano), azul = realizado quando o mês fecha, cinza = forecast atual dos meses em aberto; verde = meta do ano, quando o orçamento tem os 12 meses. Cards: inicial, atual, realizado no ano, acurácia do inicial e atual vs meta.
 - Forecast inicial do ano = mesmo mês do ano anterior × (1 + reajuste × parte do reajuste que já chega ao caixa). Reajuste 2027 cadastrado: Bloco 1 +5,2684% e Bloco 4 +6,6113% a partir da referência 12/26 (pro rata na 12/26, cheio a partir da 01/27).

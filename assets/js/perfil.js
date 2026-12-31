@@ -43,10 +43,12 @@
     const P = perfil && perfil.porCarteira ? perfil : null;
     const ym = ctx.ym, mesNome = `${MESES_L[+ym.slice(5, 7) - 1]}/${ym.slice(2, 4)}`;
     const pills = ctx.sups.map((s) => `<button type="button" data-sup="${s}" class="${s === sup ? "ativo" : ""}">${nomeSup(s)}</button>`).join("");
-    const meses = (ctx.meses || [ym]).map((m) => `<option value="${m}"${m === ym ? " selected" : ""}>${MESES_L[+m.slice(5, 7) - 1]}/${m.slice(0, 4)}${m === ctx.ymAtual && fc && !fc.fechado ? " (em andamento)" : m > ctx.ymAtual ? " (previsão)" : ""}</option>`).join("");
+    const anos = [...new Set((ctx.meses || [ym]).map((m) => m.slice(0, 4)))].sort().reverse();
+    const meses = (ctx.meses || [ym]).filter((m) => m.startsWith(ym.slice(0, 4))).map((m) => `<option value="${m}"${m === ym ? " selected" : ""}>${MESES_L[+m.slice(5, 7) - 1]}/${m.slice(0, 4)}${m === ctx.ymAtual && fc && !fc.fechado ? " (em andamento)" : m > ctx.ymAtual ? " (previsão)" : ""}</option>`).join("");
     let h = `<div class="pf-cab"><div><h2>Forecast</h2>
       <div class="dica">${fc && fc.futuro ? `${esc(mesNome)} · previsão (${fc.n} dias úteis): forecast do ano para o mês, com o formato diário do mesmo mês do ano anterior` : !fc ? `${esc(mesNome)} · sem forecast para este mês (a base precisa de 12 meses anteriores)` : fc.fechado ? `${esc(mesNome)} · mês fechado (${fc.n} dias úteis): o que o forecast previu × realizado` : `${esc(mesNome)} em andamento · dados até ${dm(fc.data)} (${fc.du}º de ${fc.n} dias úteis)`}</div></div>
-      <div class="pf-cab-ctl"><label class="pf-mes">Mês <select id="pfMes" aria-label="Mês do forecast">${meses}</select></label>
+      <div class="pf-cab-ctl"><label class="pf-mes">Ano <select id="pfAno" aria-label="Ano do forecast">${anos.map((a) => `<option value="${a}"${a === ym.slice(0, 4) ? " selected" : ""}>${a}</option>`).join("")}</select></label>
+      <label class="pf-mes">Mês <select id="pfMes" aria-label="Mês do forecast">${meses}</select></label>
       <div class="pilulas pf-sup" role="group" aria-label="Diretoria">${pills}</div></div></div>`;
 
     // ---------- 1. Meta × resultado ----------
@@ -104,8 +106,7 @@
     if (AN) {
       const R = AN.reajuste, metaT = ctx.metaAno && ctx.metaAno.every(Boolean) ? ctx.metaAno.reduce((s, x) => s + x.v, 0) : null;
       const vAnt = AN.totIni / AN.totAnt - 1, rfAno = ctx.metaAno && ctx.metaAno.find(Boolean) ? ctx.metaAno.find(Boolean).rf : null;
-      h += `<section class="pf-bloco pf-ano"><div class="pf-graf-bar"><h3>Forecast do ano ${AN.ano}</h3>
-        <span class="pilulas pf-anom no-print" role="group" aria-label="Visão do forecast do ano">${[["mensal", "Mensal"], ["acum", "Acumulado"], ["tri", "Trimestral"]].map(([k, n]) => `<button type="button" data-anom="${k}" class="${verAno === k ? "ativo" : ""}">${n}</button>`).join("")}</span></div>
+      h += `<section class="pf-bloco pf-ano"><h3>Forecast do ano ${AN.ano}</h3>
         <div class="pf-tiles pf-tiles5">
         <div class="pf-tile pf-ini" title="Forecast inicial do ano: cada mês de ${AN.ano - 1} × (1 + reajuste × parte do reajuste que já chega ao caixa no mês). Fica fixo no ano."><span>Forecast inicial ${AN.ano}</span><b>${mi(AN.totIni)}</b><small>${pctS(vAnt)} vs ${AN.ano - 1}${R ? ` · reajuste ${pct2(R.r)}` : ""}</small></div>
         <div class="pf-tile pf-fc" title="Forecast atual do ano: realizado dos meses fechados + forecast do mês em andamento + meses futuros corrigidos pelo desvio do ano."><span>Forecast atual ${AN.ano}</span><b>${mi(AN.totAtual)}</b><small>${pctS(AN.totAtual / AN.totIni - 1)} vs inicial</small></div>
@@ -113,6 +114,7 @@
         <div class="pf-tile"><span>Acurácia do inicial</span><b>${AN.acAte != null ? pct(AN.acAte) : "—"}</b><small>${AN.acMes != null ? `média mensal ${pct(AN.acMes)}` : "a partir do 1º mês fechado"}</small></div>
         <button type="button" class="pf-tile pf-tile-btn ${metaT == null ? "" : AN.totAtual >= metaT ? "bom" : "ruim"}" data-anometa="1" title="Ver o % da meta mês a mês"><span>% da meta do ano${rfAno ? ` (${esc(rfAno)})` : ""} ›</span><b>${metaT == null ? "—" : pct(AN.totAtual / metaT)}</b><small>${metaT == null ? "sem meta do ano no orçamento · ver por mês" : `atual ${mi(AN.totAtual)} de ${mi(metaT)} · ${AN.totAtual - metaT >= 0 ? "+" : ""}${mi(AN.totAtual - metaT)}`}</small></button>
         </div>
+        <div class="pf-graf-bar no-print"><span class="pilulas pf-modo pf-anom" role="group" aria-label="Visão do forecast do ano">${[["mensal", "Mensal"], ["acum", "Acumulado"], ["tri", "Trimestral"]].map(([k, n]) => `<button type="button" data-anom="${k}" class="${verAno === k ? "ativo" : ""}">${n}</button>`).join("")}</span></div>
         <div class="pf-graf pf-graf-ano"><canvas id="pfAnoGraf"></canvas></div>
         <div class="dica">Laranja = forecast inicial (fixo) · azul = realizado (mês fechado) · cinza = forecast atual dos meses em aberto${rfAno ? ` · verde = ${esc(rfAno)}` : ""}.</div></section>`;
     }
@@ -338,6 +340,7 @@
     el.innerHTML = `<div class="pf">${h}</div>`;
     el.querySelectorAll(".pf-sup button").forEach((b) => b.addEventListener("click", () => ctx.aoMudar("sup", b.dataset.sup)));
     const sm = el.querySelector("#pfMes"); if (sm) sm.addEventListener("change", () => ctx.aoMudar("ym", sm.value));
+    const sa = el.querySelector("#pfAno"); if (sa) sa.addEventListener("change", () => ctx.aoMudar("ano", sa.value));
     const bx = el.querySelector("#pfExcel");
     if (bx) bx.addEventListener("click", () => baixarEscorregam(P, sup, executivo));
     el.querySelectorAll(".pf-card").forEach((b) => b.addEventListener("click", () => {
@@ -398,7 +401,7 @@
     const bi = el.querySelector("#pfIniBtn");
     const modo = (acdia) => {
       verAcDia = acdia;
-      el.querySelectorAll(".pf-modo button").forEach((x) => x.classList.toggle("ativo", (x.dataset.modo === "acdia") === acdia));
+      el.querySelectorAll(".pf-modo:not(.pf-anom) button").forEach((x) => x.classList.toggle("ativo", (x.dataset.modo === "acdia") === acdia));
       const d = el.querySelector("#pfGrafDica");
       if (d) d.innerHTML = verAcDia ? dicaAcDia(fc) : dicaAcum(fc, ctx.rfMeta);
       grafico(fc, ctx);
@@ -410,7 +413,7 @@
       const v = FI().ver(); bi.classList.toggle("ativo", v); bi.setAttribute("aria-pressed", v ? "true" : "false");
       if (verAcDia) modo(false); else grafico(fc, ctx);
     };
-    el.querySelectorAll(".pf-modo button").forEach((b) => b.addEventListener("click", () => modo(b.dataset.modo === "acdia")));
+    el.querySelectorAll(".pf-modo:not(.pf-anom) button").forEach((b) => b.addEventListener("click", () => modo(b.dataset.modo === "acdia")));
   }
 
   // popup do % da meta do ano: mês a mês, meta × forecast inicial × atual (realizado nos meses fechados)

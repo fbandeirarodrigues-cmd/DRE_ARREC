@@ -65,7 +65,10 @@
           for (let i = ORC.length - 1; i >= 0; i--) if (ORC[i].sup === sup && ORC[i].rf === ex.rf && ORC[i].ym === ym) ORC.splice(i, 1);
           const porDu = {}; // primeiro dia de cada dia útil do mês
           for (const d of Object.keys(CAL).sort()) if (d.startsWith(ym) && CAL[d] > 0 && !porDu[CAL[d]]) porDu[CAL[d]] = d;
-          const uteis = Object.values(porDu);
+          let uteis = Object.values(porDu);
+          // mês que a Arrecadação Diária ainda não tem no calendário (ex.: o ano seguinte): dias úteis pelos feriados
+          if (!uteis.length) { const [y, m] = ym.split("-").map(Number); uteis = [];
+            for (let dd = 1; dd <= 31; dd++) { const dt = new Date(Date.UTC(y, m - 1, dd)); if (dt.getUTCMonth() !== m - 1) break; const s = dt.toISOString().slice(0, 10); if (diaUtil(s)) uteis.push(s); } }
           if (!uteis.length) continue;
           for (const d of uteis) ORC.push({ sup, data: d, ym, rf: ex.rf, v: total / uteis.length });
         }

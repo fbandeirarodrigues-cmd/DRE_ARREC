@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.37.0";
+  const VERSAO_PAINEL = "3.37.1";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -1290,7 +1290,9 @@
     // meses futuros: até dezembro do ano em andamento (em dezembro, até dezembro do ano seguinte)
     const fimFut = (+ymAtual.slice(5, 7) === 12 ? +ymAtual.slice(0, 4) + 1 : +ymAtual.slice(0, 4)) + "-12", futuros = [];
     for (let y = modelo.somaMes(ymAtual, 1); y <= fimFut; y = modelo.somaMes(y, 1)) futuros.push(y);
-    const mesesFc = futuros.reverse().concat(modelo.meses(sup).filter((x) => x <= ymAtual).slice(-13).reverse());
+    // anos no filtro: do ano anterior ao em andamento até o último ano com meses futuros
+    const anoIni = +ymAtual.slice(0, 4) - 1;
+    const mesesFc = futuros.reverse().concat(modelo.meses(sup).filter((x) => x <= ymAtual && +x.slice(0, 4) >= anoIni).reverse());
     const ym = mesesFc.includes(fcYmSel) ? fcYmSel : ymAtual;
     const f = { sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null };
     $("#titulo").textContent = `${sup} · Forecast`;
@@ -1323,7 +1325,9 @@
       clientesMsg: cli.estado === "lendo" ? "Lendo os arquivos \"Acomp. de Arrecadação\"…" : cli.estado === "erro" ? "Não foi possível ler os arquivos \"Acomp. de Arrecadação\"." : null,
       executivo: res && window.Clientes.executivo ? (l) => window.Clientes.executivo(res, l) : null,
       trat: window.OnePage && window.OnePage.tratativa ? window.OnePage.tratativa : null,
-      aoMudar: (k, v) => { if (k === "redesenhar") { renderForecast(); return; } if (k === "ym") { fcYmSel = v; renderForecast(); return; } if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; } mudou(); },
+      aoMudar: (k, v) => { if (k === "redesenhar") { renderForecast(); return; } if (k === "ym") { fcYmSel = v; renderForecast(); return; }
+        if (k === "ano") { // ano do filtro: o mês em andamento, se for dele; senão dezembro (ano passado) ou janeiro (ano futuro)
+          const doAno = mesesFc.filter((x) => x.startsWith(v + "-")); fcYmSel = doAno.includes(ymAtual) ? ymAtual : v < ymAtual.slice(0, 4) ? doAno[0] : doAno[doAno.length - 1]; renderForecast(); return; } if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; } mudou(); },
     });
   }
 
