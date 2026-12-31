@@ -969,3 +969,7 @@ body.sup-interior .abas .abas-sup button.ativo, body.sup-interior .abas .abas-su
 .pf-graf-bar { gap:8px; align-items:center; }
 .pf-modo button { padding:4px 12px; }
 .pf-ul .pf-li-tit { list-style:none; margin:8px 0 2px -18px; color:var(--azul-mar); }
+/* aba Forecast: seletor de mês ao lado da diretoria */
+.pf-cab-ctl { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.pf-mes { font:700 12px Arial, sans-serif; color:var(--cinza-3); display:flex; align-items:center; gap:6px; }
+.pf-mes select { font:700 13px Arial, sans-serif; color:var(--azul-mar-sombra); border:1px solid var(--cinza-1); border-radius:8px; padding:5px 8px; background:#fff; }

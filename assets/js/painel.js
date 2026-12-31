@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const G = window.Graficos, COR = G.COR;
   // Versão do painel (código). Ao mudar, registre no CHANGELOG.md.
-  const VERSAO_PAINEL = "3.35.0";
+  const VERSAO_PAINEL = "3.36.0";
   // abas fixas no topo ao rolar; os filtros ficam logo abaixo delas
   (function abasFixas() {
     const abas = document.getElementById("abas"); if (!abas || typeof ResizeObserver === "undefined") return;
@@ -267,48 +267,66 @@
   const verFcIni = () => fcIniLigado;
   const alternarFcIni = () => { fcIniLigado = !fcIniLigado; };
   window.FcInicial = { ver: verFcIni, alternar: alternarFcIni, cor: COR_FC_INI, corTxt: COR_FC_INI_TXT };
+  // forecast do mês: no mês em andamento, realizado + projeção dos dias que faltam; num mês fechado (fechado: true),
+  // o que o forecast previu (inicial no 1º DU e final no penúltimo DU) contra o realizado, para medir a acurácia
   function forecast(sup, ym) {
     if (!modelo || !window.Forecast || !baseModelo || !baseModelo.VENC) return null;
     const c = modelo.corte(sup);
-    if (!c || ym !== c.ym) return null; // só o mês em andamento
+    if (!c || ym > c.ym) return null;
     const f = { sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null }, m = modelo.mensal(f, ym);
-    if (!m.parcial || !m.du) return null;
-    const k = sup + "|" + ym + "|" + m.du + "|" + m.arr;
+    if (!m.du || !(m.arr > 0)) return null;
+    const emAndamento = ym === c.ym && m.parcial;
+    const k = sup + "|" + ym + "|" + m.du + "|" + m.arr + "|" + emAndamento;
     if (fcCache.has(k)) return fcCache.get(k);
     let r = null;
     try {
       if (!fcMotor) fcMotor = window.Forecast.criar(baseModelo);
-      // corte num fim de semana/feriado (crédito antecipado): o dia útil seguinte ainda não aconteceu
-      let k = m.du; const dBiz = fcMotor.primeiraData(ym, k); if (dBiz && c.data < dBiz && k > 1) k--;
-      const p = fcMotor.prever(sup, ym, k);
-      if (p) {
-        // comparação: "realizado + orçado restante" do RF mais recente de cada mês (calculado com os mesmos dados)
-        const ordRF = (r) => { const x = /RF(\d)T(\d\d)/.exec(r); return x ? +x[2] * 10 + +x[1] : 0; };
-        const orcDu = (y) => {
-          const rfs = modelo.rfsDoAno(sup, y.slice(0, 4)).map((x) => x.rf).filter((r) => orcRef(f, r, y).total != null).sort((a, b) => ordRF(b) - ordRF(a));
-          if (!rfs.length) return null;
-          const od = modelo.orcamentoDiario(f, rfs[0], y), n = fcMotor.diasUteis(y), out = new Array(n).fill(0);
-          for (const [d, v] of Object.entries(od)) { let j = 1; while (j < n && fcMotor.primeiraData(y, j) && fcMotor.primeiraData(y, j) < d) j++; out[j - 1] += v; }
-          return out;
-        };
-        const ac = fcMotor.acuracia(sup, ym, 12, orcDu), fx = fcMotor.faixaDe(ac, k) || {};
-        const total = m.arr + p.restante, e = fx.p80 || 0.05;
-        r = { sup, ym, du: k, n: p.n, realizado: m.arr, restante: p.restante, total, min: total * (1 - e), max: total * (1 + e),
-          mae: fx.mae, p80: fx.p80, faixa: fx.rot, acuracia: ac, dias: p.dias, porCarteira: p.porCarteira, data: c.data };
-        // forecast inicial: a mesma conta feita só com o 1º dia útil do mês (sem os créditos dos dias seguintes como piso),
-        // fica fixo no mês e é comparado com o forecast "vivo" e, no fechamento, com o realizado
+      const n = fcMotor.diasUteis(ym);
+      // comparação: "realizado + orçado restante" do RF mais recente de cada mês (calculado com os mesmos dados)
+      const ordRF = (rf) => { const x = /RF(\d)T(\d\d)/.exec(rf); return x ? +x[2] * 10 + +x[1] : 0; };
+      const orcDu = (y) => {
+        const rfs = modelo.rfsDoAno(sup, y.slice(0, 4)).map((x) => x.rf).filter((rf) => orcRef(f, rf, y).total != null).sort((a, b) => ordRF(b) - ordRF(a));
+        if (!rfs.length) return null;
+        const od = modelo.orcamentoDiario(f, rfs[0], y), nd = fcMotor.diasUteis(y), out = new Array(nd).fill(0);
+        for (const [d, v] of Object.entries(od)) { let j = 1; while (j < nd && fcMotor.primeiraData(y, j) && fcMotor.primeiraData(y, j) < d) j++; out[j - 1] += v; }
+        return out;
+      };
+      // forecast inicial: a mesma conta feita só com o 1º dia útil do mês (sem os créditos dos dias seguintes como piso),
+      // fica fixo no mês e é comparado com o forecast "vivo" e, no fechamento, com o realizado
+      const inicial = (ac, kAte) => {
         const p1 = fcMotor.prever(sup, ym, 1, { semPiso: true }), fx1 = fcMotor.faixaDe(ac, 1) || {};
-        if (p1) {
-          // nos meses fechados: erro do inicial (1º DU) e do vivo (penúltimo DU) contra o realizado
-          const hist = (ac.meses || []).map((x) => { const a = x.pts.find((q) => q.k === 1), z = x.pts[x.pts.length - 1];
-            const dd = fcMotor.acuraciaDiaria(sup, x.ym);
-            return a && z ? { ym: x.ym, real: x.total, ini: x.total * (1 + a.e), eIni: a.e, vivo: x.total * (1 + z.e), eVivo: z.e, acDia: dd ? dd.ac : null } : null; }).filter(Boolean);
-          const mAbs = (k) => (hist.length ? hist.reduce((s, x) => s + Math.abs(x[k]), 0) / hist.length : null);
-          // acurácia diária: do mês até o dia da atualização e a média dos meses fechados (ponderada pelo realizado)
-          const hd = hist.filter((x) => x.acDia != null), pr = hd.reduce((s, x) => s + x.real, 0);
-          r.inicial = { total: p1.total, realizado: p1.realizado, data: fcMotor.primeiraData(ym, 1), dias: p1.dias, mae: fx1.mae,
-            hist, maeIni: mAbs("eIni"), maeVivo: mAbs("eVivo"), diaria: fcMotor.acuraciaDiaria(sup, ym, k),
-            acDiaHist: pr ? hd.reduce((s, x) => s + x.acDia * x.real, 0) / pr : null };
+        if (!p1) return null;
+        // nos meses fechados anteriores: erro do inicial (1º DU) e do vivo (penúltimo DU) contra o realizado
+        const hist = (ac.meses || []).map((x) => { const a = x.pts.find((q) => q.k === 1), z = x.pts[x.pts.length - 1];
+          const dd = fcMotor.acuraciaDiaria(sup, x.ym);
+          return a && z ? { ym: x.ym, real: x.total, ini: x.total * (1 + a.e), eIni: a.e, vivo: x.total * (1 + z.e), eVivo: z.e, acDia: dd ? dd.ac : null } : null; }).filter(Boolean);
+        const mAbs = (q) => (hist.length ? hist.reduce((s, x) => s + Math.abs(x[q]), 0) / hist.length : null);
+        // acurácia diária: do mês até o dia da atualização e a média dos meses fechados (ponderada pelo realizado)
+        const hd = hist.filter((x) => x.acDia != null), pr = hd.reduce((s, x) => s + x.real, 0);
+        return { total: p1.total, realizado: p1.realizado, data: fcMotor.primeiraData(ym, 1), dias: p1.dias, mae: fx1.mae,
+          hist, maeIni: mAbs("eIni"), maeVivo: mAbs("eVivo"), diaria: fcMotor.acuraciaDiaria(sup, ym, kAte),
+          acDiaHist: pr ? hd.reduce((s, x) => s + x.acDia * x.real, 0) / pr : null };
+      };
+      const ac = fcMotor.acuracia(sup, ym, 12, orcDu);
+      if (emAndamento) {
+        // corte num fim de semana/feriado (crédito antecipado): o dia útil seguinte ainda não aconteceu
+        let kd = m.du; const dBiz = fcMotor.primeiraData(ym, kd); if (dBiz && c.data < dBiz && kd > 1) kd--;
+        const p = fcMotor.prever(sup, ym, kd);
+        if (p) {
+          const fx = fcMotor.faixaDe(ac, kd) || {}, total = m.arr + p.restante, e = fx.p80 || 0.05;
+          r = { sup, ym, du: kd, n: p.n, realizado: m.arr, restante: p.restante, total, min: total * (1 - e), max: total * (1 + e),
+            mae: fx.mae, p80: fx.p80, faixa: fx.rot, acuracia: ac, dias: p.dias, porCarteira: p.porCarteira, data: c.data };
+          r.inicial = inicial(ac, kd);
+        }
+      } else if (n > 1) {
+        // mês fechado: forecast final = o feito no penúltimo dia útil; erros contra o realizado do mês
+        const pf = fcMotor.prever(sup, ym, n - 1, { semPiso: true }), fx = fcMotor.faixaDe(ac, n - 1) || {};
+        if (pf) {
+          r = { sup, ym, fechado: true, du: n, n, realizado: m.arr, restante: 0, total: pf.total, final: pf.total, eFinal: pf.total / m.arr - 1,
+            mae: fx.mae, p80: fx.p80, faixa: fx.rot, acuracia: ac, dias: [], porCarteira: pf.porCarteira,
+            data: fcMotor.primeiraData(ym, n) || c.data };
+          r.inicial = inicial(ac, n);
+          if (r.inicial) r.inicial.eIniMes = r.inicial.total / m.arr - 1;
         }
       }
     } catch (e) { console.warn("Forecast não calculado:", e); }
@@ -322,7 +340,7 @@
     const h = lerHistFc();
     for (const s of ["LESTE", "INTERIOR"]) {
       const c = modelo.corte(s); if (!c) continue;
-      const r = forecast(s, c.ym); if (!r) continue;
+      const r = forecast(s, c.ym); if (!r || r.fechado) continue;
       h[`${s}|${c.ym}|${c.data}`] = Math.round(r.total);
     }
     const lim = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 7);
@@ -865,7 +883,7 @@
         <div class="val">${temOrc ? moeda(orc.total) : "—"}</div>${aj ? `<div class="kpi-aj-orig">* com reajuste: ${moeda(aj.original)}</div>` : ""}
         <div class="det">${temOrc ? (m.parcial ? `Até a data: <b>${moeda(orc.ateHoje)}</b>` : "Orçamento do mês") : semOrc}</div>
         ${temOrc ? `<div class="kpi-sub"><span>Atingimento</span><b>${pct(at)}</b><small>${m.parcial ? `mês inteiro: ${pct(m.arr / orc.total)}` : "realizado ÷ orçamento"}</small></div>` : ""}
-        ${fc ? `<div class="kpi-fc" title="Forecast do fechamento do mês (vencimento por carteira + curva de pagamento). Acurácia = 100% − erro médio neste ponto do mês nos últimos 12 meses.">Forecast do mês: <b>${moeda(fc.total)}</b>${fc.mae != null ? ` <small>(acurácia ${pct(1 - fc.mae)})</small>` : ""}${temOrc ? ` · <span class="${fc.total >= orc.total ? "" : "vneg"}">${pct(fc.total / orc.total)} do ${F.rf}</span>` : ""}</div>` : ""}</div>`,
+        ${fc && fc.fechado ? `<div class="kpi-fc" title="Mês fechado: o que o forecast previu contra o realizado. Final = forecast feito no penúltimo dia útil; inicial = feito no 1º dia útil. Acurácia = 100% − |erro|.">Forecast final: <b>${moeda(fc.final)}</b> <small>(acurácia ${pct(1 - Math.abs(fc.eFinal))})</small>${fc.inicial ? ` · inicial <b>${moeda(fc.inicial.total)}</b> <small>(acurácia ${pct(1 - Math.abs(fc.inicial.eIniMes))})</small>` : ""}</div>` : fc ? `<div class="kpi-fc" title="Forecast do fechamento do mês (vencimento por carteira + curva de pagamento). Acurácia = 100% − erro médio neste ponto do mês nos últimos 12 meses.">Forecast do mês: <b>${moeda(fc.total)}</b>${fc.mae != null ? ` <small>(acurácia ${pct(1 - fc.mae)})</small>` : ""}${temOrc ? ` · <span class="${fc.total >= orc.total ? "" : "vneg"}">${pct(fc.total / orc.total)} do ${F.rf}</span>` : ""}</div>` : ""}</div>`,
       // 4. faturas pagas
       kpi("Faturas pagas", inteiro(m.fat), varios(m.fat, ant.comp.fat, yoy.comp.fat)),
       // 5. economias (principal) e clientes pagantes embaixo
@@ -884,7 +902,7 @@
   function renderBarrasMeta(m, orc, temOrc, c) {
     const el = $("#barrasMeta");
     if (!temOrc || !m.parcial) { el.innerHTML = ""; return; }
-    const p1 = m.arr / orc.ateHoje, p2 = m.arr / orc.total, fc = fcFiltro(filtro(), F.ym), pf = fc ? fc.total / orc.total : null;
+    const p1 = m.arr / orc.ateHoje, p2 = m.arr / orc.total, fc = fcFiltro(filtro(), F.ym), pf = fc && !fc.fechado ? fc.total / orc.total : null;
     const rot = (F.duMax ? `Até o ${m.du}º dia útil` : `Parcial · 01 a ${diaMes(c.data)} (${m.du} dias úteis)`) + ` · realizado ÷ ${F.rf} previsto até a data`;
     el.innerHTML = `
       <div><div class="bm-cab"><span>${rot}</span><span class="num">${moeda(m.arr)} de ${moeda(orc.ateHoje)} · ${pct(p1)}</span></div>
@@ -934,11 +952,11 @@
     let plan = datas.map((d) => (orc[d] != null ? orc[d] / div : null));
     if (acum) { let s = 0; plan = plan.map((v) => (v == null ? null : (s += v))); }
     $("#dicaDiario").textContent = (temOrc ? `Barras = ${rf} ${acum ? "acumulado" : "do dia"} · linha = realizado${acum ? " acumulado" : ""} · ▲▼ = diferença ${acum ? "acumulada " : ""}(R$ ${un})` : `Linha = realizado ${acum ? "acumulado" : "do dia"} · orçamento não existe neste recorte`)
-      + (fc ? ` · tracejado cinza = forecast dos dias em aberto (mês: ${moeda(fc.total)})` : "")
+      + (fc && !fc.fechado ? ` · tracejado cinza = forecast dos dias em aberto (mês: ${moeda(fc.total)})` : "")
       + (ini && verFcIni() ? ` · pontilhado laranja = forecast inicial, feito no 1º dia útil (mês: ${moeda(ini.total)})` : "");
     const fmt = (v) => nf(dec).format(v);
     const ds = [G.linha("Realizado", real, COR.real, { order: 1 })];
-    if (fc) ds.push(G.linha("Forecast", prevF, "#9AA0B4", { order: 0, borderDash: [6, 4], pointRadius: (c) => (c.dataIndex === iUlt ? 0 : 3), pointBackgroundColor: "#FFFFFF", pointBorderColor: "#9AA0B4", spanGaps: false }));
+    if (fc && !fc.fechado) ds.push(G.linha("Forecast", prevF, "#9AA0B4", { order: 0, borderDash: [6, 4], pointRadius: (c) => (c.dataIndex === iUlt ? 0 : 3), pointBackgroundColor: "#FFFFFF", pointBorderColor: "#9AA0B4", spanGaps: false }));
     if (temOrc) ds.push(G.barra(rf, plan, COR.orc, { order: 2 }));
     const iIni = iniL ? ds.push(G.linha("Forecast inicial", iniL, COR_FC_INI, { order: -1, borderDash: [2, 3], borderWidth: 2, pointRadius: 0, spanGaps: true })) - 1 : -1;
     G.desenhar("gDiario", {
@@ -946,7 +964,7 @@
       plugins: [
         G.pluginRotulos(0, (i, v) => fmt(v)),
         // valor do último dia do forecast, em cinza
-        fc ? G.pluginRotulos(1, (i, v) => (i === prevF.length - 1 && i !== iUlt ? fmt(v) : null), "#6B7186") : { id: "nadaFc" },
+        fc && !fc.fechado ? G.pluginRotulos(1, (i, v) => (i === prevF.length - 1 && i !== iUlt ? fmt(v) : null), "#6B7186") : { id: "nadaFc" },
         iIni >= 0 ? G.pluginRotulos(iIni, (i, v) => (i === iniL.length - 1 ? fmt(v) : null), COR_FC_INI_TXT) : { id: "nadaIni" },
         temOrc ? G.pluginDeltas((i) => real[i] != null && plan[i] != null ? { texto: fmt(Math.abs(real[i] - plan[i])), positivo: real[i] >= plan[i] } : null, { alto: 6 }) : { id: "nada" },
       ],
@@ -1193,10 +1211,14 @@
     });
   }
 
-  // Forecast e Perfil de Pagamento: sempre o mês em andamento da diretoria; meta = RF3 mais recente com orçamento no mês
+  // Forecast e Perfil de Pagamento: abre no último mês da base (em andamento ou recém-fechado); o seletor mostra os 12 meses
+  // anteriores (mês fechado = o que o forecast previu × realizado). Meta = RF3 mais recente com orçamento no mês
+  let fcYmSel = null;
   function renderForecast() {
     if (!cli.res && cli.estado !== "lendo" && cli.estado !== "erro") carregarClientes();
-    const sup = F.sup, c = modelo.corte(sup), ym = c ? c.ym : F.ym;
+    const sup = F.sup, c = modelo.corte(sup), ymAtual = c ? c.ym : F.ym;
+    const mesesFc = modelo.meses(sup).filter((x) => x <= ymAtual).slice(-13).reverse();
+    const ym = mesesFc.includes(fcYmSel) ? fcYmSel : ymAtual;
     const f = { sup, car: "TODOS", cur: "TODOS", reaj: F.reaj, duMax: null };
     $("#titulo").textContent = `${sup} · Forecast`;
     const ordRF = (r) => { const x = /RF(\d)T(\d\d)/.exec(r); return x ? +x[2] * 10 + +x[1] : 0; };
@@ -1215,13 +1237,13 @@
     // tratativas gravadas na pasta: lidas uma vez; redesenha quando chegam
     if (T && !window.__BASE_EMBUTIDA) T.carregar().then((novo) => { if (novo && F.aba === "forecast") renderForecast(); }).catch(() => {});
     window.AbaForecast.render($("#abaFc"), {
-      sup, sups: modelo.diretorias(), ym, fc, meta, rfMeta, diasMes, hist,
+      sup, sups: modelo.diretorias(), ym, ymAtual, meses: mesesFc, fc, meta, rfMeta, diasMes, hist,
       perfil: res && res.perfil && res.perfil.meses && res.perfil.meses.length ? res.perfil : null,
       fechar: res && res.fechar ? res.fechar : null, sdcData: res && res.arquivos && res.arquivos.sdc ? res.arquivos.sdc.data : null,
       clientesMsg: cli.estado === "lendo" ? "Lendo os arquivos \"Acomp. de Arrecadação\"…" : cli.estado === "erro" ? "Não foi possível ler os arquivos \"Acomp. de Arrecadação\"." : null,
       executivo: res && window.Clientes.executivo ? (l) => window.Clientes.executivo(res, l) : null,
       trat: window.OnePage && window.OnePage.tratativa ? window.OnePage.tratativa : null,
-      aoMudar: (k, v) => { if (k === "redesenhar") { renderForecast(); return; } if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; } mudou(); },
+      aoMudar: (k, v) => { if (k === "redesenhar") { renderForecast(); return; } if (k === "ym") { fcYmSel = v; renderForecast(); return; } if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; } mudou(); },
     });
   }
 

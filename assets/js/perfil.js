@@ -42,12 +42,30 @@
     const P = perfil && perfil.porCarteira ? perfil : null;
     const ym = ctx.ym, mesNome = `${MESES_L[+ym.slice(5, 7) - 1]}/${ym.slice(2, 4)}`;
     const pills = ctx.sups.map((s) => `<button type="button" data-sup="${s}" class="${s === sup ? "ativo" : ""}">${nomeSup(s)}</button>`).join("");
+    const meses = (ctx.meses || [ym]).map((m) => `<option value="${m}"${m === ym ? " selected" : ""}>${MESES_L[+m.slice(5, 7) - 1]}/${m.slice(0, 4)}${m === ctx.ymAtual && fc && !fc.fechado ? " (em andamento)" : ""}</option>`).join("");
     let h = `<div class="pf-cab"><div><h2>Forecast</h2>
-      <div class="dica">${fc ? `${esc(mesNome)} em andamento · dados até ${dm(fc.data)} (${fc.du}º de ${fc.n} dias úteis)` : `${esc(mesNome)} · sem mês em andamento para projetar`}</div></div>
-      <div class="pilulas pf-sup" role="group" aria-label="Diretoria">${pills}</div></div>`;
+      <div class="dica">${!fc ? `${esc(mesNome)} · sem forecast para este mês (a base precisa de 12 meses anteriores)` : fc.fechado ? `${esc(mesNome)} · mês fechado (${fc.n} dias úteis): o que o forecast previu × realizado` : `${esc(mesNome)} em andamento · dados até ${dm(fc.data)} (${fc.du}º de ${fc.n} dias úteis)`}</div></div>
+      <div class="pf-cab-ctl"><label class="pf-mes">Mês <select id="pfMes" aria-label="Mês do forecast">${meses}</select></label>
+      <div class="pilulas pf-sup" role="group" aria-label="Diretoria">${pills}</div></div></div>`;
 
     // ---------- 1. Meta × resultado ----------
-    if (fc) {
+    if (fc && fc.fechado) {
+      const I = fc.inicial, real = fc.realizado, gapR = meta ? real - meta : null;
+      const dica = I ? `Forecast inicial: feito só com os dados do 1º dia útil (${dm(I.data)}). Acurácia = 100% − |forecast ÷ realizado − 1|.` : "";
+      h += `<section class="pf-bloco"><h3>Meta × resultado do mês</h3><div class="pf-tiles${I ? " pf-tiles5" : ""}">
+        <div class="pf-tile"><span>Meta do mês (${esc(rfMeta || "sem RF")})</span><b>${meta ? mi(meta) : "—"}</b><small>RF3 = meta do ano</small></div>
+        <div class="pf-tile pf-real"><span>Realizado no mês</span><b>${mi(real)}</b><small>${meta ? `${pct(real / meta)} da meta` : "&nbsp;"}</small></div>
+        <div class="pf-tile pf-fc" title="Forecast final: o feito no penúltimo dia útil do mês."><span>Forecast final (penúltimo DU)</span><b>${mi(fc.final)}</b><small>acurácia ${pct(1 - Math.abs(fc.eFinal))} · erro ${pctS(fc.eFinal)}</small></div>
+        ${I ? `<div class="pf-tile pf-ini" title="${esc(dica)}"><span>Forecast inicial (1º DU)</span><b>${mi(I.total)}</b><small>acurácia ${pct(1 - Math.abs(I.eIniMes))}${I.diaria ? ` · diária ${pct(I.diaria.ac)}` : ""} · erro ${pctS(I.eIniMes)}</small>
+          <small class="pf-ini-d">Final vs inicial: <b>${fc.final - I.total >= 0 ? "+" : ""}${mi(fc.final - I.total)}</b> (${pctS(fc.final / I.total - 1)})</small></div>` : ""}
+        <div class="pf-tile ${gapR == null ? "" : gapR >= 0 ? "bom" : "ruim"}"><span>Resultado vs meta</span><b>${gapR == null ? "—" : mi(gapR)}</b><small>${meta ? `${pctS(real / meta - 1)} · ${pct(real / meta)} da meta` : "&nbsp;"}</small></div>
+      </div>
+      <p class="pf-frase"><b>Mês fechado:</b> realizado de <b>${mi(real)}</b>${meta ? ` (${pct(real / meta)} da meta)` : ""}.${I ? ` O forecast inicial (${dm(I.data)}) previa <b>${mi(I.total)}</b> (erro ${pctS(I.eIniMes)})` : ""} e o final, no penúltimo dia útil, <b>${mi(fc.final)}</b> (erro ${pctS(fc.eFinal)}).${I && I.diaria ? ` Acurácia diária do inicial: <b>${pct(I.diaria.ac)}</b>${I.acDiaHist != null ? ` (média dos 12 meses anteriores: ${pct(I.acDiaHist)})` : ""}.` : ""}</p>
+      ${I ? `<div class="pf-graf-bar no-print"><button type="button" class="fc-ini-btn${FI() && FI().ver() ? " ativo" : ""}" id="pfIniBtn" aria-pressed="${FI() && FI().ver() ? "true" : "false"}" title="Mostrar ou esconder a linha do forecast inicial (feito com os dados do 1º dia útil do mês)">Forecast inicial</button>
+        ${I.diaria ? `<span class="pilulas pf-modo" role="group" aria-label="Visão do gráfico"><button type="button" data-modo="acum" class="${verAcDia ? "" : "ativo"}">Acumulado</button><button type="button" data-modo="acdia" class="${verAcDia ? "ativo" : ""}" title="Acurácia de cada dia: quanto o forecast inicial acertou o arrecadado do dia">Acurácia diária</button></span>` : ""}</div>` : ""}
+      <div class="pf-graf"><canvas id="pfGraf"></canvas></div>
+      <div class="dica" id="pfGrafDica">${verAcDia ? dicaAcDia(fc) : dicaAcum(fc, rfMeta)}</div></section>`;
+    } else if (fc) {
       const gap = meta ? fc.total - meta : null, rest = fc.n - fc.du;
       const precisa = meta && rest > 0 ? (meta - fc.realizado) / rest : null, projDia = rest > 0 ? fc.restante / rest : null;
       h += `<section class="pf-bloco"><h3>Meta × resultado do mês</h3><div class="pf-tiles${fc.inicial ? " pf-tiles5" : ""}">
@@ -66,7 +84,7 @@
       ${fc.inicial ? `<div class="pf-graf-bar no-print"><button type="button" class="fc-ini-btn${FI() && FI().ver() ? " ativo" : ""}" id="pfIniBtn" aria-pressed="${FI() && FI().ver() ? "true" : "false"}" title="Mostrar ou esconder a linha do forecast inicial (feito com os dados do 1º dia útil do mês)">Forecast inicial</button>
         ${fc.inicial.diaria ? `<span class="pilulas pf-modo" role="group" aria-label="Visão do gráfico"><button type="button" data-modo="acum" class="${verAcDia ? "" : "ativo"}">Acumulado</button><button type="button" data-modo="acdia" class="${verAcDia ? "ativo" : ""}" title="Acurácia de cada dia: quanto o forecast inicial acertou o arrecadado do dia">Acurácia diária</button></span>` : ""}</div>` : ""}
       <div class="pf-graf"><canvas id="pfGraf"></canvas></div>
-      <div class="dica" id="pfGrafDica">${verAcDia ? dicaAcDia(fc) : `Acumulado do mês por dia útil · azul = realizado · cinza tracejado = forecast · verde = ${esc(rfMeta || "meta")}${fc.inicial ? " · pontilhado laranja = forecast inicial (botão acima do gráfico)" : ""}`}</div></section>`;
+      <div class="dica" id="pfGrafDica">${verAcDia ? dicaAcDia(fc) : dicaAcum(fc, rfMeta)}</div></section>`;
     }
 
     // ---------- 1b. Cenários, lista para fechar a meta e proteger o forecast ----------
@@ -87,7 +105,7 @@
     const rec = listaF.filter((x) => !x.des), des = listaF.filter((x) => x.des);
     const somaV = (L) => L.reduce((a, x) => a + x.saldo, 0);
     const vRec = somaV(rec), vDes = somaV(des), vProt = protF.reduce((a, x) => a + x.v, 0);
-    if (fc && meta && FE) {
+    if (fc && !fc.fechado && meta && FE) {
       const gap = meta - fc.total, regua = FE.regua ? FE.regua[sup] : 3000;
       const nM = (FE.mesesPg || []).length;
       const nFat = (L) => L.filter((x) => x.fat).length, nUni = (L) => L.reduce((a, x) => a + (x.ligs || 1), 0);
@@ -250,6 +268,7 @@
         <li><b>Créditos já lançados</b> com data futura na planilha são o mínimo de cada dia.</li>
         <li><b>Não entram:</b> repasse e desconto SAC (o forecast é da arrecadação comercial).</li>
         <li class="pf-li-tit"><b>Métricas</b></li>
+        <li><b>Mês fechado</b> (seletor "Mês" no topo, últimos 13 meses): forecast final = a projeção feita no penúltimo dia útil; forecast inicial = a feita só com o 1º dia útil. Acurácia = 100% − |forecast ÷ realizado − 1|; acurácia diária do inicial com todos os dias do mês. As listas para fechar a meta só aparecem no mês em andamento.</li>
         <li><b>Forecast do mês (vivo):</b> realizado até a data + previsão dos dias úteis que faltam; recalculado a cada atualização da planilha.</li>
         <li><b>Acurácia do forecast (card):</b> 1 − erro médio do modelo neste mesmo ponto do mês (faixa de dias úteis), simulando cada dia útil dos últimos 12 meses fechados. Erro de um mês = (forecast do mês − realizado do mês) ÷ realizado do mês.</li>
         <li><b>Faixa:</b> forecast ± o erro que cobre 80% dos casos nesse mesmo ponto do mês, nos últimos 12 meses fechados.</li>
@@ -285,6 +304,7 @@
 
     el.innerHTML = `<div class="pf">${h}</div>`;
     el.querySelectorAll(".pf-sup button").forEach((b) => b.addEventListener("click", () => ctx.aoMudar("sup", b.dataset.sup)));
+    const sm = el.querySelector("#pfMes"); if (sm) sm.addEventListener("change", () => ctx.aoMudar("ym", sm.value));
     const bx = el.querySelector("#pfExcel");
     if (bx) bx.addEventListener("click", () => baixarEscorregam(P, sup, executivo));
     el.querySelectorAll(".pf-card").forEach((b) => b.addEventListener("click", () => {
@@ -341,7 +361,7 @@
       verAcDia = acdia;
       el.querySelectorAll(".pf-modo button").forEach((x) => x.classList.toggle("ativo", (x.dataset.modo === "acdia") === acdia));
       const d = el.querySelector("#pfGrafDica");
-      if (d) d.innerHTML = verAcDia ? dicaAcDia(fc) : `Acumulado do mês por dia útil · azul = realizado · cinza tracejado = forecast · verde = ${esc(ctx.rfMeta || "meta")} · pontilhado laranja = forecast inicial (botão acima do gráfico)`;
+      if (d) d.innerHTML = verAcDia ? dicaAcDia(fc) : dicaAcum(fc, ctx.rfMeta);
       grafico(fc, ctx);
     };
     // o botão do forecast inicial continua sempre visível; na visão de acurácia, ele volta ao acumulado já com a linha
@@ -358,10 +378,11 @@
   let verAcDia = false;
   const CORES_AC = [[0.9, "#0027BD"], [0.75, "#8A9BE6"], [0, "#FE952B"]];
   const corAc = (v) => (CORES_AC.find(([m]) => v >= m) || CORES_AC[2])[1];
+  const dicaAcum = (fc, rfMeta) => `Acumulado do mês por dia útil · azul = realizado${fc.fechado ? "" : " · cinza tracejado = forecast"} · verde = ${esc(rfMeta || "meta")}${fc.inicial ? " · pontilhado laranja = forecast inicial (botão acima do gráfico)" : ""}`;
   function dicaAcDia(fc) {
     const D = fc.inicial && fc.inicial.diaria; if (!D) return "";
     return `Acurácia de cada dia = 1 − |forecast inicial do dia − arrecadado| ÷ arrecadado · barras: azul 90% ou mais, lilás 75% a 90%, laranja abaixo de 75%
-      · mês até ${dm(fc.data)}: <b>${pct(D.ac)}</b>${fc.inicial.acDiaHist != null ? ` · média dos últimos ${fc.inicial.hist.length} meses fechados: <b>${pct(fc.inicial.acDiaHist)}</b>` : ""}
+      · ${fc.fechado ? "mês inteiro" : `mês até ${dm(fc.data)}`}: <b>${pct(D.ac)}</b>${fc.inicial.acDiaHist != null ? ` · média dos últimos ${fc.inicial.hist.length} meses fechados: <b>${pct(fc.inicial.acDiaHist)}</b>` : ""}
       · o 1º dia útil é a base do forecast inicial e fica de fora.`;
   }
   function graficoAcDia(fc, ctx, g) {
@@ -399,6 +420,7 @@
       metaA.push(ctx.meta ? so / 1e6 : null);
     }
     const fmt = (v) => N2.format(v);
+    if (fc.fechado) prev.fill(null);
     const ds = [g.linha("Realizado", real, g.COR.real, { order: 1, pointRadius: 2 }), g.linha("Forecast", prev, "#9AA0B4", { order: 2, borderDash: [6, 4], pointRadius: 2, pointBorderColor: "#9AA0B4", pointBackgroundColor: "#FFFFFF" })];
     if (ctx.meta) ds.push(g.linha(ctx.rfMeta, metaA, g.COR.orcBorda, { order: 3, pointRadius: 0, borderWidth: 2 }));
     const I = fc.inicial, fi = FI();
@@ -436,7 +458,7 @@
       data: { labels: rot, datasets: ds },
       plugins: [rotulos],
       options: { maintainAspectRatio: false, layout: { padding: { top: 16, right: 30, bottom: 4 } }, interaction: { mode: "index", intersect: false },
-        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: R$ ${fmt(c.parsed.y)} Mi` } } },
+        plugins: { legend: { position: "bottom", labels: { filter: (it) => !(fc.fechado && it.text === "Forecast") } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: R$ ${fmt(c.parsed.y)} Mi` } } },
         scales: { y: { beginAtZero: true, title: { display: true, text: "R$ milhões (acumulado)" }, grid: { color: g.COR.grade }, border: { display: false } }, x: { grid: { display: false } } } },
     });
   }

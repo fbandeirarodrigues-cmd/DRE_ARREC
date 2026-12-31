@@ -63,6 +63,13 @@
       const fc = ctx.forecast ? ctx.forecast(sup, ym) : null;
       if (!fc) return "";
       const meta = temOrc ? o.total : null, d = meta ? fc.total / meta - 1 : null;
+      if (fc.fechado) { // mês fechado: o que o forecast previu contra o realizado
+        const I = fc.inicial, acF = 1 - Math.abs(fc.eFinal), acI = I ? 1 - Math.abs(I.eIniMes) : null;
+        return `<div class="op-rf op-fc" title="Mês fechado. Forecast final = projeção feita no penúltimo dia útil; inicial = feita no 1º dia útil (${I ? dm(I.data) : "—"}). Acurácia = 100% − |forecast ÷ realizado − 1|.">
+          <div class="op-rot">Forecast – mês (fechado)</div><div class="op-rf-v">${mi(fc.final)}</div>
+          <div class="op-rf-d">Acurácia <b>${N1p.format(acF * 100)}%</b> vs realizado ${mi(fc.realizado)}</div>
+          <div class="op-rf-t">${I ? `Inicial ${mi(I.total)} · acurácia ${N1p.format(acI * 100)}%${I.diaria ? ` · diária ${N1p.format(I.diaria.ac * 100)}%` : ""}` : "&nbsp;"}</div></div>`;
+      }
       return `<div class="op-rf op-fc" title="Forecast do fechamento do mês: realizado até ${dm(dataRef)} + projeção dos ${fc.n - fc.du} dias úteis restantes (vencimento por carteira + curva de pagamento).">
         <div class="op-rot">Forecast – mês</div><div class="op-rf-v">${mi(fc.total)}</div>
         <div class="op-rf-d">${meta ? `${seta(d)} vs ${esc(rf)}` : "&nbsp;"}</div>

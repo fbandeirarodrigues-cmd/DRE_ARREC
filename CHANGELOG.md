@@ -11,6 +11,11 @@ Os **dados** não entram no repositório. O histórico diário dos números fica
 ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia vai para
 `Historico_painel/Painel_Arrecadacao_AAAAMMDD.html`, ao lado da planilha.
 
+## 3.36.0 — 31/12/2026
+- Forecast continua quando o mês fecha: no One Page o card "Forecast – mês (fechado)" mostra o forecast final (penúltimo dia útil) e o inicial com a acurácia contra o realizado; na aba Arrecadação o botão "Forecast inicial" do gráfico diário e a linha do forecast nos KPIs continuam.
+- Aba Forecast: seletor "Mês" no topo com os últimos 13 meses. Mês fechado mostra meta, realizado, forecast final, forecast inicial (com acurácia diária) e resultado vs meta, com o gráfico acumulado e o de acurácia diária. As listas para fechar a meta ficam só no mês em andamento.
+- Premissas: item "Mês fechado" nas métricas.
+
 ## 3.35.0 — 30/12/2026
 - Forecast: a distribuição pelos dias passa a ser escolhida por carteira. O total de cada carteira continua vindo do vencimento; o formato pelos dias é o que mais acertou os 12 meses anteriores: curva do vencimento, vencimento ajustado por dia da semana, emenda de feriado e posição no mês, perfil dos meses anteriores, valor igual em todos os dias (carteiras que pagam em bloco, como o faturão do Público) ou metade vencimento e metade perfil. A escolha é refeita a cada mês. O total do mês não muda.
 - Aba Forecast: acurácia diária do forecast inicial (1 − soma dos erros de cada dia ÷ arrecadado) no card do Forecast inicial e na tabela dos meses fechados.
