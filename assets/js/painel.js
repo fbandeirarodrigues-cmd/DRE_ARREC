@@ -1283,7 +1283,7 @@
 
   // Forecast e Perfil de Pagamento: abre no último mês da base (em andamento ou recém-fechado); o seletor mostra os 12 meses
   // anteriores (mês fechado = o que o forecast previu × realizado). Meta = RF3 mais recente com orçamento no mês
-  let fcYmSel = null;
+  let fcYmSel = null; const fcRfAno = {}; // RF escolhido para a meta de cada ano
   function renderForecast() {
     if (!cli.res && cli.estado !== "lendo" && cli.estado !== "erro") carregarClientes();
     const sup = F.sup, c = modelo.corte(sup), ymAtual = c ? c.ym : F.ym;
@@ -1302,6 +1302,16 @@
     const rfMeta = rfs[0] || null, meta = rfMeta ? orcRef(f, rfMeta, ym).total : null;
     const fc = ym > ymAtual ? forecastFuturo(sup, ym) : forecast(sup, ym);
     const anual = forecastAnual(sup, +ym.slice(0, 4));
+    // meta do ano: escolhida nos botões (RF do ano); padrão = o RF3 do ano anterior (a meta do ano), senão o mais recente.
+    // Mês sem orçado no RF: fechado usa o realizado como meta (marcado com *); em aberto fica sem meta.
+    let rfsAno = [], rfAno = null, metaAno = null;
+    if (anual) {
+      const ano = String(anual.ano), yy = String(+ano.slice(2) - 1).padStart(2, "0");
+      rfsAno = [...new Set(modelo.rfsDoAno(sup, ano).map((q) => q.rf))].filter((r) => anual.meses.some((x) => orcRef(f, r, x.ym).total != null)).sort((a, b) => ordRF(a) - ordRF(b));
+      rfAno = rfsAno.includes(fcRfAno[ano]) ? fcRfAno[ano] : rfsAno.includes("RF3T" + yy) ? "RF3T" + yy : rfsAno[rfsAno.length - 1] || null;
+      if (rfAno) metaAno = anual.meses.map((x) => { const v = orcRef(f, rfAno, x.ym).total;
+        return v != null ? { rf: rfAno, v } : x.fechado ? { rf: rfAno, v: x.real, real: true } : null; });
+    }
     const dia = modelo.diario(f, ym), orcD = rfMeta ? modelo.orcamentoDiario(f, rfMeta, ym) : {};
     const util = (d) => window.Feriados.diaUtil(d);
     const datas = [...new Set([...Object.keys(dia).filter((d) => dia[d].arr > 0.01 && (!fc || d <= fc.data)), ...Object.keys(orcD), ...(fc ? fc.dias.map((x) => x.data).filter(Boolean) : [])])].filter(util).sort();
@@ -1314,18 +1324,14 @@
     if (T && !window.__BASE_EMBUTIDA) T.carregar().then((novo) => { if (novo && F.aba === "forecast") renderForecast(); }).catch(() => {});
     window.AbaForecast.render($("#abaFc"), {
       sup, sups: modelo.diretorias(), ym, ymAtual, meses: mesesFc, fc, meta, rfMeta, diasMes, hist, anual,
-      // meta do ano: o RF3 mais recente com orçamento nos 12 meses
-      metaAno: anual ? (() => { const rs = [...new Set(modelo.rfsDoAno(sup, String(anual.ano)).map((q) => q.rf))].filter((r) => /^RF3/.test(r) && anual.meses.every((x) => orcRef(f, r, x.ym).total != null)).sort((a, b) => ordRF(b) - ordRF(a));
-        if (rs.length) return anual.meses.map((x) => ({ rf: rs[0], v: orcRef(f, rs[0], x.ym).total }));
-        // sem RF3 com os 12 meses: a meta de cada mês pelo RF3 mais recente com orçamento nele (o total do ano fica sem meta)
-        return anual.meses.map((x) => { const r = [...new Set(modelo.rfsDoAno(sup, String(anual.ano)).map((q) => q.rf))].filter((q) => /^RF3/.test(q) && orcRef(f, q, x.ym).total != null).sort((a, b) => ordRF(b) - ordRF(a))[0];
-          return r ? { rf: r, v: orcRef(f, r, x.ym).total } : null; }); })() : null,
+      rfsAno, rfAno, metaAno,
       perfil: res && res.perfil && res.perfil.meses && res.perfil.meses.length ? res.perfil : null,
       fechar: res && res.fechar ? res.fechar : null, sdcData: res && res.arquivos && res.arquivos.sdc ? res.arquivos.sdc.data : null,
       clientesMsg: cli.estado === "lendo" ? "Lendo os arquivos \"Acomp. de Arrecadação\"…" : cli.estado === "erro" ? "Não foi possível ler os arquivos \"Acomp. de Arrecadação\"." : null,
       executivo: res && window.Clientes.executivo ? (l) => window.Clientes.executivo(res, l) : null,
       trat: window.OnePage && window.OnePage.tratativa ? window.OnePage.tratativa : null,
       aoMudar: (k, v) => { if (k === "redesenhar") { renderForecast(); return; } if (k === "ym") { fcYmSel = v; renderForecast(); return; }
+        if (k === "rfano") { fcRfAno[ym.slice(0, 4)] = v; renderForecast(); return; }
         if (k === "ano") { // ano do filtro: o mês em andamento, se for dele; senão dezembro (ano passado) ou janeiro (ano futuro)
           const doAno = mesesFc.filter((x) => x.startsWith(v + "-")); fcYmSel = doAno.includes(ymAtual) ? ymAtual : v < ymAtual.slice(0, 4) ? doAno[0] : doAno[doAno.length - 1]; renderForecast(); return; } if (k === "sup") { F.sup = v; F.car = F.cur = "TODOS"; } mudou(); },
     });

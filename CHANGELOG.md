@@ -14,6 +14,7 @@ ao clicar em **⬇ Baixar HTML independente** com a pasta conectada, uma cópia 
 ## 3.37.1 — 31/12/2026
 - Aba Forecast: filtro "Ano" ao lado do "Mês" (o Mês lista só os meses do ano escolhido). Os botões Mensal / Acumulado / Trimestral do forecast do ano ficam acima do gráfico, no mesmo formato dos botões do gráfico do mês.
 - Meta do ano seguinte: o orçamento de arrecadação da planilha do RF agora entra também nos meses que a Arrecadação Diária ainda não tem no calendário (dias úteis pelos feriados). Com isso, a meta de 2027 do RF3T26 aparece no forecast do ano e no card "% da meta do ano".
+- Botões "Meta" no forecast do ano: escolhem o RF da meta (RF3 do ano anterior, RF1, RF2, RF3 do ano). Abre no RF3 do ano anterior (2027 → RF3T26). Mês fechado sem orçado no RF escolhido usa o realizado como meta (*).
 
 ## 3.37.0 — 31/12/2026
 - Aba Forecast: forecast do ano em barras, com botões Mensal, Acumulado e Trimestral. Laranja = forecast inicial (fixo no ano), azul = realizado quando o mês fecha, cinza = forecast atual dos meses em aberto; verde = meta do ano, quando o orçamento tem os 12 meses. Cards: inicial, atual, realizado no ano, acurácia do inicial e atual vs meta.
